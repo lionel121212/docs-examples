@@ -397,8 +397,9 @@ local function buildWorld()
 	buildHouse(world)
 	fence(world, Vector3.new(-40, 0, 40), Vector3.new(-8, 0, 40), 4)
 	stall(world, CFrame.new(-2, 0, 50) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
-	giant(world, "dragon", CFrame.new(-74, 0, 58) * CFrame.Angles(0, math.rad(-140), 0), 5, Color3.fromRGB(255, 120, 40))
-	giant(world, "unicorn", CFrame.new(84, 0, 60) * CFrame.Angles(0, math.rad(150), 0), 5, Color3.fromRGB(190, 120, 255))
+	-- animals face -Z; turn them to look at the start area
+	giant(world, "dragon", CFrame.new(-66, 0, 54) * CFrame.Angles(0, math.rad(-52), 0), 6, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(74, 0, 56) * CFrame.Angles(0, math.rad(54), 0), 6, Color3.fromRGB(190, 120, 255))
 	local paths = Instance.new("Folder")
 	paths.Name = "Arrows"
 	paths.Parent = world

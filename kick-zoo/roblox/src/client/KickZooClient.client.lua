@@ -842,7 +842,7 @@ end)
 local MUSIC = { 1839893369, 1844390070, 9043824232 } -- free tracks from the Roblox audio library
 local music = new("Sound", { Name = "KickZooMusic", Volume = 0.3, Parent = game:GetService("SoundService") })
 local musicOn = true
-local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 40, 0.5, 140), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(16, 6), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
 musicBtn.Activated:Connect(function()
 	musicOn = not musicOn
 	musicBtn.Text = musicOn and "🔊" or "🔇"
@@ -858,10 +858,17 @@ task.spawn(function()
 		i = i % #MUSIC + 1
 		music.SoundId = "rbxassetid://" .. MUSIC[i]
 		music.TimePosition = 0
-		if musicOn then
-			music:Play()
+		local t0 = os.clock()
+		while not music.IsLoaded and os.clock() - t0 < 10 do
+			task.wait(0.2)
 		end
-		music.Ended:Wait()
+		if music.IsLoaded then
+			music:Play()
+			if not musicOn then
+				music:Pause()
+			end
+			music.Ended:Wait()
+		end
 	end
 end)
 
