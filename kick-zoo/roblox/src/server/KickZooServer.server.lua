@@ -6,6 +6,7 @@ local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("KickZoo")
 local Config = require(Shared.Config)
@@ -46,6 +47,9 @@ AdminFn.Parent = remotes
 local GuardFn = Instance.new("RemoteFunction")
 GuardFn.Name = "Guard"
 GuardFn.Parent = remotes
+local StoreFn = Instance.new("RemoteFunction")
+StoreFn.Name = "Store"
+StoreFn.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -318,9 +322,20 @@ local function stall(parent, cf, colorA, colorB, title, promptName, actionText, 
 	end
 	-- things on display
 	if kind == "balls" then
+		local templates = ReplicatedStorage:FindFirstChild("KickZooBalls")
 		for i, b in ipairs(Config.BALLS) do
-			local ball = block("ShowBall", Vector3.new(1.3, 1.3, 1.3), cf * CFrame.new(-6.4 + (i - 1) * 1.6, 5.65, -2), b.color, m, b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic)
-			ball.Shape = Enum.PartType.Ball
+			local at = cf * CFrame.new(-6.4 + (i - 1) * 1.6, 5.65, -2)
+			local tpl = templates and templates:FindFirstChild(b.id)
+			if tpl then
+				local show = tpl:Clone()
+				show.Name = "ShowBall"
+				show:ScaleTo(0.68)
+				show:PivotTo(at * CFrame.Angles(0, i * 0.7, 0.3))
+				show.Parent = m
+			else
+				local ball = block("ShowBall", Vector3.new(1.3, 1.3, 1.3), at, b.color, m, b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic)
+				ball.Shape = Enum.PartType.Ball
+			end
 		end
 	else
 		for i, c in ipairs({ Color3.fromRGB(255, 90, 90), Color3.fromRGB(80, 200, 90), Color3.fromRGB(170, 90, 255), Color3.fromRGB(255, 190, 40) }) do
@@ -755,7 +770,7 @@ local function buildWorld()
 	-- the plaza behind the bases: shops, the house and the giant statues
 	buildHouse(world)
 	local PZ = Config.PLAZA_Z
-	stall(world, CFrame.new(-30, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop", "shop")
+	stall(world, CFrame.new(-30, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "UPGRADES", "ShopPrompt", "Upgrades", "shop")
 	stall(world, CFrame.new(30, 0, PZ + 10), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls", "balls")
 	-- animals face -Z; turn them to look at the plaza
 	giant(world, "dragon", CFrame.new(-120, 0, PZ + 14) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
@@ -793,7 +808,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {}, tread = 1 }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {}, tread = 1, passes = {}, boosts = {}, receipts = {} }
 end
 
 -- the giant that walks next to you: the one you picked, or your best one.
@@ -819,6 +834,25 @@ local function worn(p)
 	return Config.wornPets(p.pets, guardOf(p))
 end
 
+-- potions that are still running: { luck = 2, money = 2, power = 1.5 }
+local function activeBoosts(p)
+	local now, out = os.time(), {}
+	for kind, b in pairs(p.boosts or {}) do
+		if type(b) == "table" and (b.t or 0) > now then
+			out[kind] = b.m
+		end
+	end
+	return out
+end
+
+local function storeMult(p, kind)
+	return Config.storeMult(kind, p.passes, activeBoosts(p))
+end
+
+local function slotsOf(p)
+	return Config.carrySlots(p.up.slots + Config.extraSlots(p.passes))
+end
+
 local function incomeOf(p)
 	local total = 0
 	for id, n in pairs(p.zoo) do
@@ -833,7 +867,7 @@ local function incomeOf(p)
 			total = total + a.income * Config.GIANT_INCOME * n
 		end
 	end
-	return total * Config.incomeMult(worn(p))
+	return total * Config.incomeMult(worn(p)) * storeMult(p, "money")
 end
 
 local function countIn(list, id)
@@ -867,6 +901,14 @@ local function publish(player)
 	player:SetAttribute("Giant", guardOf(p))
 	player:SetAttribute("Ball", p.ball)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
+	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
+	local nowS, nowT = workspace:GetServerTimeNow(), os.time()
+	for _, kind in ipairs({ "luck", "money", "power" }) do
+		local b = p.boosts[kind]
+		local on = type(b) == "table" and (b.t or 0) > nowT
+		player:SetAttribute("BoostEnd_" .. kind, on and (nowS + b.t - nowT) or nil)
+		player:SetAttribute("BoostMult_" .. kind, on and b.m or nil)
+	end
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then
 		ls.Money.Value = math.floor(p.money)
@@ -1014,9 +1056,28 @@ Players.PlayerAdded:Connect(function(player)
 					end
 				end
 			end
+			if type(data.passes) == "table" then
+				for id, v in pairs(data.passes) do
+					if Config.STORE_BY_ID[id] and v then
+						p.passes[id] = true
+					end
+				end
+			end
+			if type(data.boosts) == "table" then
+				for kind, b in pairs(data.boosts) do
+					if type(b) == "table" and tonumber(b.t) and tonumber(b.m) then
+						p.boosts[kind] = { t = tonumber(b.t), m = tonumber(b.m) }
+					end
+				end
+			end
+			if type(data.receipts) == "table" then
+				for _, r in ipairs(data.receipts) do
+					table.insert(p.receipts, tostring(r))
+				end
+			end
 			if type(data.pets) == "table" then
 				for _, id in ipairs(data.pets) do
-					if type(id) == "string" and #p.pets < Config.carrySlots(p.up.slots) and countIn(p.pets, id) < (p.zoo[id] or 0) then
+					if type(id) == "string" and #p.pets < slotsOf(p) and countIn(p.pets, id) < (p.zoo[id] or 0) then
 						table.insert(p.pets, id)
 					end
 				end
@@ -1188,12 +1249,12 @@ KickFn.OnServerInvoke = function(player, power)
 	power = math.clamp(power, 0, 1)
 	local ball = Config.BALL_BY_ID[p.ball] or Config.BALLS[1]
 	local dist, perfect = Config.kickDistance(power, p.strength, worn(p))
-	dist = math.clamp(dist * ball.dist, 6, Config.MAX_DISTANCE)
+	dist = math.clamp(dist * ball.dist * storeMult(p, "power"), 6, Config.MAX_DISTANCE)
 	local zone = Config.zoneAt(dist)
 	if dist > zone.to - 2 then
 		dist = zone.to - 2 -- never land in the river between two worlds
 	end
-	local luck = Config.totalLuck(p.up.luck, worn(p)) * ball.luck * (p.adminLuck or 1)
+	local luck = Config.totalLuck(p.up.luck, worn(p)) * ball.luck * (p.adminLuck or 1) * storeMult(p, "luck")
 	local animal
 	if p.forceNext and Config.ANIMAL_BY_ID[p.forceNext] then
 		animal = Config.ANIMAL_BY_ID[p.forceNext]
@@ -1354,7 +1415,7 @@ CarryFn.OnServerInvoke = function(player, id)
 	if not p or type(id) ~= "string" or not Config.ANIMAL_BY_ID[id] then
 		return false
 	end
-	if #p.pets >= Config.carrySlots(p.up.slots) then
+	if #p.pets >= slotsOf(p) then
 		return false, "full"
 	end
 	if countIn(p.pets, id) >= (p.zoo[id] or 0) then
@@ -1383,4 +1444,153 @@ DropFn.OnServerInvoke = function(player, id)
 	end
 	publish(player)
 	return true
+end
+
+-------------------------------------------------------------------- Robux store
+do
+	local StoreFx = Instance.new("RemoteEvent")
+	StoreFx.Name = "StoreFx"
+	StoreFx.Parent = remotes
+
+	-- the animals an egg can hatch: worlds you have reached, plus the next one
+	local function eggAnimal(p, kind)
+		local reach = 1
+		for i, z in ipairs(Config.ZONES) do
+			if p.best >= z.from then
+				reach = i
+			end
+		end
+		reach = math.min(reach + 1, #Config.ZONES)
+		local allowed, pool, best = {}, {}, nil
+		for i = 1, reach do
+			allowed[Config.ZONES[i].id] = true
+		end
+		for _, a in ipairs(Config.ANIMALS) do
+			if allowed[a.zone] then
+				if a.odds >= 8 then
+					table.insert(pool, a)
+				end
+				if not best or a.odds > best.odds then
+					best = a
+				end
+			end
+		end
+		if kind == "secret" or #pool == 0 then
+			return best
+		end
+		return pool[math.random(#pool)]
+	end
+
+	local function grant(player, item)
+		local p = profiles[player]
+		if not p then
+			return false
+		end
+		if item.kind == "pass" then
+			p.passes[item.id] = true
+		elseif item.boost then
+			local now = os.time()
+			local b = p.boosts[item.boost]
+			local running = type(b) == "table" and (b.t or 0) > now
+			p.boosts[item.boost] = {
+				m = math.max(item.mult, running and b.m or 1),
+				t = (running and b.t or now) + Config.BOOST_SECS,
+			}
+		elseif item.egg == "giant" then
+			p.forceGiant = true
+			player:SetAttribute("ForceGiant", true)
+		elseif item.egg then
+			local a = eggAnimal(p, item.egg)
+			p.forceNext = a and a.id
+			player:SetAttribute("ForceNext", p.forceNext)
+		elseif item.cash then
+			p.money = p.money + math.max(item.minCash, incomeOf(p) * item.cash)
+		end
+		publish(player)
+		StoreFx:FireClient(player, item.id)
+		task.spawn(save, player)
+		return true
+	end
+
+	local byProduct, byPass = {}, {}
+	for _, it in ipairs(Config.STORE) do
+		if it.kind == "pass" and it.passId ~= 0 then
+			byPass[it.passId] = it
+		elseif it.kind == "product" and it.productId ~= 0 then
+			byProduct[it.productId] = it
+		end
+	end
+
+	-- returns true when given (test item in Studio), "prompt" when the client should open the Robux prompt
+	StoreFn.OnServerInvoke = function(player, id)
+		local item = Config.STORE_BY_ID[id]
+		local p = profiles[player]
+		if not item or not p then
+			return false
+		end
+		if item.kind == "pass" and p.passes[item.id] then
+			return false, "owned"
+		end
+		local realId = item.kind == "pass" and item.passId or item.productId
+		if realId ~= 0 then
+			return "prompt", realId
+		end
+		if RunService:IsStudio() then
+			return grant(player, item), "test"
+		end
+		return false, "soon"
+	end
+
+	MarketplaceService.ProcessReceipt = function(info)
+		local player = Players:GetPlayerByUserId(info.PlayerId)
+		local item = byProduct[info.ProductId]
+		local p = player and profiles[player]
+		if not item or not p or not p.loaded then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		local rid = tostring(info.PurchaseId)
+		if table.find(p.receipts, rid) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+		table.insert(p.receipts, rid)
+		while #p.receipts > 30 do
+			table.remove(p.receipts, 1)
+		end
+		grant(player, item)
+		local ok = pcall(function()
+			store:SetAsync("u_" .. player.UserId, p)
+		end)
+		if not ok and store then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
+		local item = byPass[passId]
+		if bought and item then
+			grant(player, item)
+		end
+	end)
+
+	-- passes bought on the website: check when you join
+	local function checkPasses(player)
+		for passId, item in pairs(byPass) do
+			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, passId)
+			local p = profiles[player]
+			if ok and owns and p and not p.passes[item.id] then
+				p.passes[item.id] = true
+				publish(player)
+			end
+		end
+	end
+	Players.PlayerAdded:Connect(function(player)
+		for _ = 1, 50 do
+			if profiles[player] then
+				break
+			end
+			task.wait(0.2)
+		end
+		checkPasses(player)
+	end)
 end

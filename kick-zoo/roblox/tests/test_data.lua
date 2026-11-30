@@ -133,5 +133,14 @@ for _, s in ipairs({ 0, 10, 50, 100, 300, 1000, 3000, 10000, 30000, 100000 }) do
 	end
 end
 
+-- Robux store: every item has a price and does something
+for _, it in ipairs(Config.STORE) do
+	check(it.robux > 0 and (it.kind == "pass" or it.kind == "product"), it.id .. " store item")
+	check(it.kind == "pass" or it.boost or it.egg or it.cash, it.id .. " does nothing")
+end
+check(Config.storeMult("money", { vip = true }, { money = 2 }) == 4, "vip and money potion stack")
+check(Config.storeMult("luck", {}, {}) == 1, "no boost is x1")
+check(Config.carrySlots(Config.extraSlots({ slots = true })) == 5, "slots pass")
+
 print(fails == 0 and "ALL CHECKS PASSED" or (fails .. " CHECK(S) FAILED"))
 os.exit(fails == 0 and 0 or 1)

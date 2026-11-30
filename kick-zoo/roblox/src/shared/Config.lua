@@ -209,6 +209,41 @@ Config.UPGRADES = {
 	},
 }
 
+-- Robux store (the SHOP button). Make each item on the Creator Dashboard
+-- (Monetization > Developer Products, or Passes for kind = "pass") and paste its id here.
+-- While an id is 0 the item is free, and only in Studio, so it can be tested.
+Config.BOOST_SECS = 15 * 60
+Config.STORE = {
+	{ id = "luck2",      kind = "product", productId = 0, robux = 29,  section = "Potions", icon = "🍀", name = "Luck Potion",       desc = "x2 luck for 15 min",            boost = "luck",  mult = 2, color = Color3.fromRGB(70, 200, 90) },
+	{ id = "luck5",      kind = "product", productId = 0, robux = 99,  section = "Potions", icon = "🌈", name = "Mega Luck Potion",  desc = "x5 luck for 15 min",            boost = "luck",  mult = 5, color = Color3.fromRGB(170, 90, 255) },
+	{ id = "money2",     kind = "product", productId = 0, robux = 29,  section = "Potions", icon = "💰", name = "Money Potion",      desc = "x2 money for 15 min",           boost = "money", mult = 2, color = Color3.fromRGB(255, 200, 40) },
+	{ id = "power2",     kind = "product", productId = 0, robux = 49,  section = "Potions", icon = "💪", name = "Power Potion",      desc = "Kick x1.5 farther for 15 min",  boost = "power", mult = 1.5, color = Color3.fromRGB(255, 110, 40) },
+	{ id = "egg_lucky",  kind = "product", productId = 0, robux = 49,  section = "Lucky Eggs", icon = "🥚", name = "Lucky Egg",      desc = "Next kick catches a rare animal", egg = "rare",   color = Color3.fromRGB(90, 190, 255) },
+	{ id = "egg_secret", kind = "product", productId = 0, robux = 149, section = "Lucky Eggs", icon = "🔮", name = "Secret Egg",     desc = "Next kick catches the rarest animal you can reach", egg = "secret", color = Color3.fromRGB(200, 70, 255) },
+	{ id = "egg_giant",  kind = "product", productId = 0, robux = 399, section = "Lucky Eggs", icon = "🐲", name = "Giant Egg",      desc = "Next kick catches a GIANT",     egg = "giant",  color = Color3.fromRGB(255, 140, 20) },
+	{ id = "cash_s",     kind = "product", productId = 0, robux = 25,  section = "Cash", icon = "💵", name = "Bag of Cash",        desc = "10 minutes of your income",     cash = 600,   minCash = 5000,   color = Color3.fromRGB(80, 200, 110) },
+	{ id = "cash_l",     kind = "product", productId = 0, robux = 99,  section = "Cash", icon = "🚚", name = "Truck of Cash",      desc = "1 hour of your income",         cash = 3600,  minCash = 50000,  color = Color3.fromRGB(40, 160, 80) },
+	{ id = "vip",        kind = "pass",    passId = 0,    robux = 199, section = "Forever", icon = "👑", name = "VIP",               desc = "x2 money forever",               color = Color3.fromRGB(255, 190, 30) },
+	{ id = "lucky",      kind = "pass",    passId = 0,    robux = 249, section = "Forever", icon = "✨", name = "Lucky Forever",     desc = "x2 luck forever",                color = Color3.fromRGB(120, 230, 120) },
+	{ id = "slots",      kind = "pass",    passId = 0,    robux = 149, section = "Forever", icon = "🎒", name = "+2 Pet Slots",      desc = "Carry 2 more animals",           color = Color3.fromRGB(90, 140, 255) },
+}
+Config.STORE_BY_ID = {}
+for _, it in ipairs(Config.STORE) do
+	Config.STORE_BY_ID[it.id] = it
+end
+
+-- boosts from passes and potions; passes = set of pass ids, boosts = { kind = multiplier } (only active ones)
+function Config.storeMult(kind, passes, boosts)
+	local m = (boosts and boosts[kind]) or 1
+	if kind == "money" and passes and passes.vip then m = m * 2 end
+	if kind == "luck" and passes and passes.lucky then m = m * 2 end
+	return m
+end
+
+function Config.extraSlots(passes)
+	return (passes and passes.slots) and 2 or 0
+end
+
 Config.UPGRADE_BY_ID = {}
 for _, u in ipairs(Config.UPGRADES) do
 	Config.UPGRADE_BY_ID[u.id] = u

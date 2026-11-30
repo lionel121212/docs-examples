@@ -160,7 +160,7 @@ local function sideButton(icon, text, color, y)
 	return btn
 end
 local zooBtn = sideButton("🐾", "Zoo", Color3.fromRGB(120, 210, 255), -120)
-local upBtn = sideButton("🛒", "Shop", Color3.fromRGB(255, 120, 120), 0)
+local storeBtn = sideButton("🛍️", "Shop", Color3.fromRGB(255, 90, 160), 0)
 local ballBtn = sideButton("⚽", "Balls", Color3.fromRGB(255, 210, 70), 120)
 local adminBtn = new("TextButton", { Text = "ADMIN", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(96, 40), Position = UDim2.fromOffset(70, 8), BackgroundColor3 = Color3.fromRGB(150, 60, 230), Visible = false, Parent = gui }, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
 
@@ -336,7 +336,7 @@ local function renderZoo()
 		label({ Text = "Power +" .. math.floor(a.power * 100 + 0.5) .. "%" .. (ab and (" | " .. ab.name) or ""), Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 116), StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = cell })
 		if n > 0 then
 			local held = countIn(pets(), a.id)
-			local canCarry = held < n and #pets() < Config.carrySlots(level("slots"))
+			local canCarry = held < n and #pets() < Config.carrySlots(level("slots") + Config.extraSlots(decode(player:GetAttribute("Passes"), {})))
 			local btn = new("TextButton", { Text = held > 0 and ("DROP (" .. held .. ")") or "CARRY", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.new(1, -20, 0, 36), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), BackgroundColor3 = held > 0 and Color3.fromRGB(232, 51, 59) or (canCarry and Color3.fromRGB(68, 209, 107) or Color3.fromRGB(107, 115, 149)), ZIndex = 13, Parent = cell }, { corner(10), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
 			btn.Activated:Connect(function()
 				if held > 0 then
@@ -351,12 +351,6 @@ local function renderZoo()
 	end
 end
 
-upBtn.Activated:Connect(function()
-	shopOpened = true
-	zooPanel.Visible = false
-	upPanel.Visible = not upPanel.Visible
-	renderUpgrades()
-end)
 zooBtn.Activated:Connect(function()
 	upPanel.Visible = false
 	zooPanel.Visible = not zooPanel.Visible
@@ -380,7 +374,19 @@ local function renderBalls()
 	local money = player:GetAttribute("Money") or 0
 	for i, b in ipairs(Config.BALLS) do
 		local row = new("Frame", { Size = UDim2.new(1, -8, 0, 84), BackgroundColor3 = Color3.fromRGB(48, 58, 99), LayoutOrder = i, ZIndex = 12, Parent = ballList }, { corner(16) })
-		new("Frame", { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(12, 14), BackgroundColor3 = b.color, ZIndex = 13, Parent = row }, { corner(28), stroke(4, b.accent) })
+		local tpl = game:GetService("ReplicatedStorage"):FindFirstChild("KickZooBalls")
+		tpl = tpl and tpl:FindFirstChild(b.id)
+		if tpl then
+			-- a little 3D view of the real ball
+			local vp = new("ViewportFrame", { Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(6, 7), BackgroundTransparency = 1, Ambient = Color3.fromRGB(170, 170, 170), LightDirection = Vector3.new(-1, -1, -1), ZIndex = 13, Parent = row })
+			local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 0.8, 4.6), Vector3.zero), Parent = vp })
+			vp.CurrentCamera = cam
+			local c = tpl:Clone()
+			c:PivotTo(CFrame.Angles(0.3, i * 0.8, 0))
+			c.Parent = vp
+		else
+			new("Frame", { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(12, 14), BackgroundColor3 = b.color, ZIndex = 13, Parent = row }, { corner(28), stroke(4, b.accent) })
+		end
 		label({ Text = b.name, Font = TITLE, Size = UDim2.new(1, -230, 0, 32), Position = UDim2.fromOffset(80, 10), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 13, Parent = row })
 		label({ Text = string.format("+%d%% distance   x%.1f luck", math.floor((b.dist - 1) * 100 + 0.5), b.luck), Size = UDim2.new(1, -230, 0, 22), Position = UDim2.fromOffset(80, 48), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = row })
 		local text, color
@@ -424,6 +430,129 @@ player:GetAttributeChangedSignal("Balls"):Connect(function()
 		renderBalls()
 	end
 end)
+
+------------------------------------------------------------ Robux store
+do
+	local MarketplaceService = game:GetService("MarketplaceService")
+	local StoreFn = Remotes:WaitForChild("Store")
+	local storePanel, storeList = panel("Shop")
+	storePanel.Name = "StorePanel"
+	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = storeList })
+	local others = { upPanel, zooPanel, ballPanel, adminPanel }
+	for _, o in ipairs(others) do
+		o:GetPropertyChangedSignal("Visible"):Connect(function()
+			if o.Visible then
+				storePanel.Visible = false
+			end
+		end)
+	end
+
+	local function render()
+		for _, c in ipairs(storeList:GetChildren()) do
+			if c:IsA("Frame") or c:IsA("TextLabel") then
+				c:Destroy()
+			end
+		end
+		local passes = decode(player:GetAttribute("Passes"), {})
+		local order, lastSection, grid = 0, nil, nil
+		for _, it in ipairs(Config.STORE) do
+			if it.section ~= lastSection then
+				lastSection = it.section
+				order = order + 1
+				label({ Text = it.section, Font = TITLE, Size = UDim2.new(1, -8, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 74), StrokeT = 3, LayoutOrder = order, ZIndex = 12, Parent = storeList })
+				order = order + 1
+				grid = new("Frame", { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
+					new("UIGridLayout", { CellSize = UDim2.fromOffset(170, 210), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+				})
+			end
+			local owned = it.kind == "pass" and passes[it.id]
+			local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(48, 58, 99), ZIndex = 12, Parent = grid }, {
+				corner(16), stroke(3, Color3.new(0, 0, 0)),
+				new("UIGradient", { Rotation = 90, Color = ColorSequence.new(it.color:Lerp(WHITE, 0.25), it.color:Lerp(Color3.new(0, 0, 0), 0.45)) }),
+			})
+			-- glowing round icon
+			new("Frame", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), BackgroundColor3 = WHITE, BackgroundTransparency = 0.75, ZIndex = 13, Parent = card }, { corner(42), stroke(3, WHITE) })
+			label({ Text = it.icon, Size = UDim2.fromOffset(64, 64), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), StrokeT = 0, ZIndex = 14, Parent = card })
+			label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 96), StrokeT = 3, ZIndex = 13, Parent = card })
+			label({ Text = it.desc, Size = UDim2.new(1, -14, 0, 34), Position = UDim2.fromOffset(7, 122), TextWrapped = true, StrokeT = 2, ZIndex = 13, Parent = card })
+			local btn = new("TextButton", {
+				Text = owned and "OWNED" or ("R$ " .. it.robux), Font = TITLE, TextScaled = true, TextColor3 = WHITE,
+				Size = UDim2.new(1, -20, 0, 40), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
+				BackgroundColor3 = owned and Color3.fromRGB(107, 115, 149) or Color3.fromRGB(68, 209, 107), AutoButtonColor = not owned, ZIndex = 13, Parent = card,
+			}, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
+			btn.Activated:Connect(function()
+				if owned then
+					return
+				end
+				local ok, extra = StoreFn:InvokeServer(it.id)
+				if ok == "prompt" then
+					if it.kind == "pass" then
+						MarketplaceService:PromptGamePassPurchase(player, extra)
+					else
+						MarketplaceService:PromptProductPurchase(player, extra)
+					end
+				elseif not ok and extra == "soon" then
+					showMessage("Coming soon!")
+				end
+			end)
+		end
+	end
+
+	storeBtn.Activated:Connect(function()
+		if storePanel.Visible then
+			storePanel.Visible = false
+			return
+		end
+		for _, o in ipairs(others) do
+			o.Visible = false
+		end
+		render()
+		storePanel.Visible = true
+	end)
+	player:GetAttributeChangedSignal("Passes"):Connect(function()
+		if storePanel.Visible then
+			render()
+		end
+	end)
+
+	-- what you just got
+	local THANKS = {
+		luck = "🍀 Luck boost on! Kick now!", money = "💰 Money boost on!", power = "💪 Power boost on! Kick far!",
+		rare = "🥚 Your next kick hatches a RARE animal!", secret = "🔮 Your next kick hatches a SECRET animal!", giant = "🐲 Your next kick hatches a GIANT!",
+	}
+	Remotes:WaitForChild("StoreFx").OnClientEvent:Connect(function(id)
+		local it = Config.STORE_BY_ID[id]
+		if not it then
+			return
+		end
+		storePanel.Visible = false
+		showMessage(THANKS[it.boost or it.egg or ""] or ("Thanks! You got " .. it.name .. "!"))
+	end)
+
+	-- running potions: little timers under the money
+	local chips = new("Frame", { Size = UDim2.fromOffset(150, 120), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), BackgroundTransparency = 1, Parent = gui }, {
+		new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Right }),
+	})
+	local ICON = { luck = "🍀", money = "💰", power = "💪" }
+	local chipFor = {}
+	for _, kind in ipairs({ "luck", "money", "power" }) do
+		local chip = new("Frame", { Size = UDim2.fromOffset(150, 34), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Visible = false, Parent = chips }, { corner(12), stroke(3, Color3.new(0, 0, 0)) })
+		chipFor[kind] = label({ Text = "", Size = UDim2.new(1, -12, 1, -8), Position = UDim2.fromOffset(6, 4), StrokeT = 2, Parent = chip })
+	end
+	task.spawn(function()
+		while true do
+			local now = workspace:GetServerTimeNow()
+			for kind, lbl in pairs(chipFor) do
+				local left = (player:GetAttribute("BoostEnd_" .. kind) or 0) - now
+				lbl.Parent.Visible = left > 0
+				if left > 0 then
+					lbl.Text = string.format("%s x%s  %d:%02d", ICON[kind], tostring(player:GetAttribute("BoostMult_" .. kind) or 1), math.floor(left / 60), math.floor(left % 60))
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
 
 ------------------------------------------------------------ admin panel
 local adminLuckLabel
@@ -534,27 +663,72 @@ local function makeBall()
 	end
 	local ball = { model = model, parts = parts, offsets = offsets, cfs = {} }
 	function ball:place(cf)
+		self.lastCF = cf
+		table.clear(self.cfs)
 		for i = 1, #self.parts do
 			self.cfs[i] = cf * self.offsets[i]
 		end
 		workspace:BulkMoveTo(self.parts, self.cfs, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	-- the real ball models (KickZooBalls in ReplicatedStorage); the plain sphere is the fallback
+	local templates = game:GetService("ReplicatedStorage"):FindFirstChild("KickZooBalls")
+	ball.procedural = { table.unpack(parts) }
+	ball.procOffsets = { table.unpack(offsets) }
 	function ball:show(on)
+		self.shown = on
 		for _, p in ipairs(self.parts) do
-			p.Transparency = on and 0 or 1
+			p.Transparency = on and (p:GetAttribute("T") or 0) or 1
+		end
+		for _, e in ipairs(self.effects or {}) do
+			e.Enabled = on
 		end
 		self.trail.Enabled = on and self.flying == true
 	end
 	-- paint the ball like one of the balls from the BALLS shop
 	function ball:skin(id)
 		local b = Config.BALL_BY_ID[id or "classic"] or Config.BALLS[1]
-		for i, p in ipairs(self.parts) do
-			p.Color = (i == 1) and b.color or b.accent
-			p.Material = b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		if self.skinModel then
+			self.skinModel:Destroy()
+			self.skinModel = nil
+		end
+		local tpl = templates and templates:FindFirstChild(b.id)
+		if tpl then
+			local m = tpl:Clone()
+			local pivot = m:GetPivot()
+			self.parts, self.offsets, self.effects = { main }, { CFrame.new() }, {}
+			main:SetAttribute("T", 1)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+					d:SetAttribute("T", d.Transparency)
+					table.insert(self.parts, d)
+					table.insert(self.offsets, pivot:ToObjectSpace(d.CFrame))
+				elseif d:IsA("ParticleEmitter") or d:IsA("Fire") or d:IsA("Light") then
+					table.insert(self.effects, d)
+				end
+			end
+			m.Parent = self.model
+			self.skinModel = m
+			for _, p in ipairs(self.procedural) do
+				if p ~= main then
+					p.Transparency = 1
+				end
+			end
+		else
+			self.parts, self.offsets, self.effects = self.procedural, self.procOffsets, {}
+			main:SetAttribute("T", nil)
+			for i, p in ipairs(self.parts) do
+				p.Color = (i == 1) and b.color or b.accent
+				p.Material = b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+			end
 		end
 		self.trail.Color = ColorSequence.new(b.color, b.accent)
-		self.glow.Enabled = b.neon == true
+		self.glow.Enabled = b.neon == true and not tpl
 		self.glow.Color = b.color
+		if self.lastCF then
+			self:place(self.lastCF)
+		end
+		self:show(self.shown ~= false)
 	end
 	local a0 = new("Attachment", { Position = Vector3.new(0, 0.6, 0), Parent = main })
 	local a1 = new("Attachment", { Position = Vector3.new(0, -0.6, 0), Parent = main })
@@ -842,7 +1016,7 @@ end)
 local function refreshCarry()
 	local list = pets()
 	local fx2 = Config.petEffects(Config.wornPets(list, player:GetAttribute("Giant")))
-	carryLabel.Text = "Carrying " .. #list .. "/" .. Config.carrySlots(level("slots"))
+	carryLabel.Text = "Carrying " .. #list .. "/" .. Config.carrySlots(level("slots") + Config.extraSlots(decode(player:GetAttribute("Passes"), {})))
 	powerLabel.Text = string.format("Kick power x%.2f", fx2.mult)
 	local names = {}
 	for id in pairs(fx2.abilities) do
@@ -1525,7 +1699,7 @@ local function finishKick()
 end
 
 local function tryKick()
-	if not ready or upPanel.Visible or zooPanel.Visible or ballPanel.Visible or adminPanel.Visible or onTread then
+	if not ready or gui.StorePanel.Visible or upPanel.Visible or zooPanel.Visible or ballPanel.Visible or adminPanel.Visible or onTread then
 		return
 	end
 	local char = player.Character
@@ -1975,7 +2149,7 @@ local function currentStep()
 	elseif n < 4 then
 		return "Kick again - go farther!", GUIDE.kick
 	elseif not shopOpened and (player:GetAttribute("Money") or 0) >= 60 then
-		return "Buy upgrades at the SHOP (press R)", GUIDE.shop
+		return "Buy upgrades at the UPGRADES stall (press R)", GUIDE.shop
 	end
 	return nil, nil
 end
