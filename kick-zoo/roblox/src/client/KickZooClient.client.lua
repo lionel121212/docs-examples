@@ -22,6 +22,7 @@ local AnnounceFx = Remotes:WaitForChild("Announce")
 local LevelUpFx = Remotes:WaitForChild("TreadLevelUp")
 local BallFn = Remotes:WaitForChild("Ball")
 local AdminFn = Remotes:WaitForChild("Admin")
+local GuardFn = Remotes:WaitForChild("Guard")
 local Lighting = game:GetService("Lighting")
 
 local camera = workspace.CurrentCamera
@@ -212,7 +213,7 @@ local ballPanel, ballList = panel("Balls")
 new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = ballList })
 local adminPanel, adminList = panel("Admin Panel")
 new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = adminList })
-new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 186), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = zooList })
+new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 212), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = zooList })
 
 ---------------------------------------------------------------------- state
 local function zoo()
@@ -301,6 +302,7 @@ local function renderUpgrades()
 	end
 end
 
+local refreshPenRef -- set once the zoo pen exists
 local function renderZoo()
 	for _, c in ipairs(zooList:GetChildren()) do
 		if c:IsA("Frame") then
@@ -316,6 +318,12 @@ local function renderZoo()
 		local gn = decode(player:GetAttribute("Giants"), {})[a.id]
 		if gn and gn > 0 then
 			new("TextLabel", { Text = "GIANT x" .. gn, Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = Color3.fromRGB(255, 160, 20), Size = UDim2.fromOffset(86, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -6), Rotation = 8, ZIndex = 14, Parent = cell }, { corner(8), stroke(2, Color3.new(0, 0, 0)) })
+			-- the giant can follow you or live in your zoo pen
+			local following = player:GetAttribute("Giant") == a.id
+			local gb = new("TextButton", { Text = following and "GIANT: TO ZOO" or "GIANT: FOLLOW", Font = FONT, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = following and Color3.fromRGB(150, 90, 230) or Color3.fromRGB(255, 160, 20), Size = UDim2.new(1, -20, 0, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), ZIndex = 14, Parent = cell }, { corner(8), new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }) })
+			gb.Activated:Connect(function()
+				GuardFn:InvokeServer(not following and a.id or nil)
+			end)
 		end
 		local zoneName = Config.zoneAt(0).name
 		for _, zz in ipairs(Config.ZONES) do
@@ -502,11 +510,16 @@ end)
 player:GetAttributeChangedSignal("IsAdmin"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("AdminLuck"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("ForceNext"):Connect(refreshAdmin)
-player:GetAttributeChangedSignal("Giants"):Connect(function()
+local function onGiantsChanged()
+	if refreshPenRef then
+		refreshPenRef()
+	end
 	if zooPanel.Visible then
 		renderZoo()
 	end
-end)
+end
+player:GetAttributeChangedSignal("Giants"):Connect(onGiantsChanged)
+player:GetAttributeChangedSignal("Giant"):Connect(onGiantsChanged)
 refreshAdmin()
 
 ------------------------------------------------------------------- the ball
@@ -654,7 +667,41 @@ local function refreshPen()
 			pen[a.id] = nil
 		end
 	end
+	-- GIANTS live in the pen too (except the one that follows you)
+	local giants = decode(player:GetAttribute("Giants"), {})
+	local guardId = player:GetAttribute("Giant")
+	for _, a in ipairs(Config.ANIMALS) do
+		local key = "G_" .. a.id
+		local n = (giants[a.id] or 0) - ((guardId == a.id) and 1 or 0)
+		local entry = pen[key]
+		if n > 0 then
+			if not entry then
+				local scale = Config.PEN_GIANT_SCALE
+				local rig = BlockRig.new(ModelData.animals[a.id], penFolder, "Giant_" .. a.id, { scale = scale })
+				rig:play("Idle")
+				local bb = new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 6 + 4 * scale, 0), MaxDistance = 160, Adornee = rig.parts[1], Parent = rig.model })
+				local prompt = new("ProximityPrompt", { ActionText = "Follow me", ObjectText = "GIANT " .. a.name, KeyboardKeyCode = Enum.KeyCode.R, HoldDuration = 0, MaxActivationDistance = 16, RequiresLineOfSight = false, Parent = rig.parts[1] })
+				prompt.Triggered:Connect(function()
+					GuardFn:InvokeServer(a.id)
+				end)
+				entry = { rig = rig, giant = true, margin = 5, text = label({ Text = "", TextColor3 = Color3.fromRGB(255, 205, 40), Size = UDim2.fromScale(1, 1), Parent = bb }) }
+				pen[key] = entry
+			end
+			if not entry.pos then
+				local c = (PEN_MIN + PEN_MAX) / 2
+				entry.pos = Vector3.new(c.X, 0, c.Z + (math.random() - 0.5) * 10)
+				entry.wait = math.random() * 2
+				entry.yaw = math.random() * math.pi * 2
+				entry.rig:setCFrame(CFrame.new(entry.pos) * CFrame.Angles(0, entry.yaw, 0))
+			end
+			entry.text.Text = "GIANT " .. string.upper(a.name) .. (n > 1 and (" x" .. n) or "")
+		elseif entry then
+			entry.rig:destroy()
+			pen[key] = nil
+		end
+	end
 end
+refreshPenRef = refreshPen
 
 ----------------------------------------------------------- carried animals
 -- every player's carried animals ride on their head, stacked up
@@ -712,6 +759,14 @@ local function stepGuards(dt)
 			if not g then
 				g = { id = id, rig = BlockRig.new(ModelData.animals[id], fx, "Giant_" .. id, { scale = Config.GIANT_SCALE }), pos = hrp.Position, yaw = 0, t = 0 }
 				g.rig:play("Idle")
+				if plr == player then
+					-- walk your giant home and leave it in your zoo pen
+					local prompt = new("ProximityPrompt", { ActionText = "Put in my zoo", ObjectText = "GIANT " .. Config.ANIMAL_BY_ID[id].name, KeyboardKeyCode = Enum.KeyCode.G, HoldDuration = 0.3, MaxActivationDistance = 18, RequiresLineOfSight = false, Parent = g.rig.parts[1] })
+					prompt.Triggered:Connect(function()
+						GuardFn:InvokeServer(nil)
+						showMessage("Your GIANT is now in your zoo!")
+					end)
+				end
 				guards[plr] = g
 			end
 			local groundY = hrp.Position.Y - hum.HipHeight - hrp.Size.Y / 2
@@ -899,6 +954,16 @@ local EPIC = {
 	polar_bear = { tier = "LEGENDARY!", color = Color3.fromRGB(130, 220, 255), words = { "ICE COLD!", "FROZEN!" }, effect = "snow" },
 	dragon     = { tier = "MYTHIC!",    color = Color3.fromRGB(255, 60, 40),   words = { "KABOOM!", "FIRE KICK!" }, effect = "boom" },
 	unicorn    = { tier = "SECRET!!",   color = Color3.fromRGB(255, 120, 230), words = { "RAINBOW MAGIC!", "IMPOSSIBLE!" }, effect = "rainbow" },
+	crystal_wolf = { tier = "RARE!",      color = Color3.fromRGB(80, 240, 230),  words = { "AWOOO!", "CRYSTAL CLAWS!" }, effect = "shards" },
+	golem        = { tier = "EPIC!",      color = Color3.fromRGB(130, 200, 255), words = { "ROCK SOLID!", "EARTHQUAKE!" }, effect = "quake" },
+	griffin      = { tier = "EPIC!",      color = Color3.fromRGB(255, 215, 110), words = { "SKY KING!", "WINGS UP!" }, effect = "swirl" },
+	thunderbird  = { tier = "LEGENDARY!", color = Color3.fromRGB(255, 250, 120), words = { "ZAP ZAP!", "THUNDER!" }, effect = "lightning" },
+	shark        = { tier = "EPIC!",      color = Color3.fromRGB(70, 170, 255),  words = { "CHOMP!", "SPLASH!" }, effect = "splash" },
+	kraken       = { tier = "MYTHIC!",    color = Color3.fromRGB(190, 70, 255),  words = { "RELEASE IT!", "EIGHT ARMS!" }, effect = "tentacles" },
+	sun_tiger    = { tier = "LEGENDARY!", color = Color3.fromRGB(255, 170, 40),  words = { "ROAR!", "SUN POWER!" }, effect = "sunburst" },
+	phoenix      = { tier = "MYTHIC!!",   color = Color3.fromRGB(255, 110, 30),  words = { "REBORN IN FIRE!", "PHOENIX!" }, effect = "phoenix" },
+	void_cat     = { tier = "SECRET!!",   color = Color3.fromRGB(160, 70, 255),  words = { "MEOW...?", "FROM THE VOID!" }, effect = "void" },
+	mecha_rex    = { tier = "ULTRA SECRET!!!", color = Color3.fromRGB(0, 230, 255), words = { "SYSTEM ONLINE!", "ROCKET STOMP!" }, effect = "rockets" },
 }
 local RAINBOW = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 160, 40), Color3.fromRGB(255, 230, 50), Color3.fromRGB(80, 230, 90), Color3.fromRGB(60, 170, 255), Color3.fromRGB(130, 90, 255), Color3.fromRGB(230, 90, 255) }
 local epicGui = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 30, Parent = gui })
@@ -1020,6 +1085,188 @@ local function playEffect(kind, pos, color)
 		new("PointLight", { Color = Color3.fromRGB(255, 100, 30), Range = 40, Brightness = 5, Parent = f })
 		task.delay(4.5, function()
 			f:Destroy()
+		end)
+	elseif kind == "shards" then
+		-- crystal shards shoot out of the ground in a ring and spin
+		for i = 1, 14 do
+			local a = i / 14 * math.pi * 2
+			local col = (i % 3 == 0) and Color3.fromRGB(230, 120, 255) or color
+			local sh = fxPart({ Material = Enum.Material.Neon, Color = col, Transparency = 0.1, Size = Vector3.new(1.6, 8, 1.6), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 9, -6, math.sin(a) * 9)) * CFrame.Angles(math.cos(a) * 0.5, 0, math.sin(a) * 0.5) })
+			TweenService:Create(sh, TweenInfo.new(0.4 + i * 0.03, Enum.EasingStyle.Back), { CFrame = sh.CFrame + Vector3.new(0, 9, 0) }):Play()
+			task.delay(4.3, function()
+				TweenService:Create(sh, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+				task.wait(0.3)
+				sh:Destroy()
+			end)
+		end
+		sparkleAt(pos, color, 4)
+	elseif kind == "quake" then
+		-- rocks burst up, the ground shakes hard
+		for i = 1, 12 do
+			task.delay(i * 0.12, function()
+				shakeT = 0.4
+				local rock = fxPart({ Material = Enum.Material.Slate, Color = Color3.fromRGB(110, 115, 130), Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(pos + Vector3.new(math.random(-12, 12), 0, math.random(-12, 12))) })
+				TweenService:Create(rock, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = rock.CFrame * CFrame.new(0, 14, 0) * CFrame.Angles(3, 2, 1) }):Play()
+				task.delay(1.1, function()
+					rock:Destroy()
+				end)
+			end)
+		end
+		screenFlash(color, 0.6)
+	elseif kind == "lightning" then
+		-- lightning bolts strike all around with white flashes
+		for i = 1, 9 do
+			task.delay(i * 0.35, function()
+				local base = pos + Vector3.new(math.random(-16, 16), 0, math.random(-16, 16))
+				local y = 60
+				local parts = {}
+				while y > 0 do
+					local seg = fxPart({ Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 255, 170), Size = Vector3.new(1, 9, 1), CFrame = CFrame.new(base + Vector3.new(math.random(-2, 2), y - 4.5, math.random(-2, 2))) * CFrame.Angles(math.random() * 0.8 - 0.4, 0, math.random() * 0.8 - 0.4) })
+					table.insert(parts, seg)
+					y = y - 8
+				end
+				new("PointLight", { Color = Color3.fromRGB(255, 255, 200), Range = 50, Brightness = 8, Parent = parts[#parts] })
+				screenFlash(WHITE, 0.45)
+				shakeT = 0.25
+				task.delay(0.18, function()
+					for _, sp in ipairs(parts) do
+						sp:Destroy()
+					end
+				end)
+			end)
+		end
+		epicCC.TintColor = Color3.fromRGB(170, 180, 255)
+		TweenService:Create(epicCC, TweenInfo.new(4), { TintColor = WHITE }):Play()
+	elseif kind == "splash" then
+		-- water columns burst up in a circle
+		for i = 1, 10 do
+			local a = i / 10 * math.pi * 2
+			local w = fxPart({ Material = Enum.Material.Glass, Color = Color3.fromRGB(80, 180, 255), Transparency = 0.3, Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 3, 3), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 10, 0, math.sin(a) * 10)) * CFrame.Angles(0, 0, math.pi / 2) })
+			TweenService:Create(w, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = Vector3.new(26, 3, 3), CFrame = w.CFrame + Vector3.new(0, 13, 0) }):Play()
+			task.delay(3.8, function()
+				TweenService:Create(w, TweenInfo.new(0.5), { Size = Vector3.new(1, 3, 3), CFrame = w.CFrame - Vector3.new(0, 13, 0), Transparency = 1 }):Play()
+				task.wait(0.5)
+				w:Destroy()
+			end)
+		end
+		epicCC.TintColor = Color3.fromRGB(170, 220, 255)
+		TweenService:Create(epicCC, TweenInfo.new(4), { TintColor = WHITE }):Play()
+	elseif kind == "tentacles" then
+		-- giant purple tentacles rise out of the ground and wave
+		local tents = {}
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			local segs = {}
+			for k = 1, 6 do
+				segs[k] = fxPart({ Material = Enum.Material.SmoothPlastic, Color = (k % 2 == 0) and Color3.fromRGB(150, 50, 220) or Color3.fromRGB(190, 90, 255), Size = Vector3.new(3.2 - k * 0.35, 3.4, 3.2 - k * 0.35) })
+			end
+			tents[i] = { a = a, segs = segs }
+		end
+		local t0 = os.clock()
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local t = os.clock() - t0
+			local rise = math.min(1, t / 0.8) * (t > 4.2 and math.max(0, 1 - (t - 4.2) / 0.5) or 1)
+			for i, tn in ipairs(tents) do
+				local cf = CFrame.new(pos + Vector3.new(math.cos(tn.a) * 13, -18 + rise * 18, math.sin(tn.a) * 13))
+				for k, sg in ipairs(tn.segs) do
+					cf = cf * CFrame.Angles(math.sin(t * 3 + i + k * 0.6) * 0.25, 0, math.cos(t * 2.5 + i) * 0.2) * CFrame.new(0, 3.2, 0)
+					sg.CFrame = cf
+				end
+			end
+			if t > 4.8 then
+				conn:Disconnect()
+				for _, tn in ipairs(tents) do
+					for _, sg in ipairs(tn.segs) do
+						sg:Destroy()
+					end
+				end
+			end
+		end)
+		shakeT = 0.8
+		epicCC.TintColor = Color3.fromRGB(210, 170, 255)
+		TweenService:Create(epicCC, TweenInfo.new(4.5), { TintColor = WHITE }):Play()
+	elseif kind == "sunburst" then
+		-- golden beams turn around the animal like sun rays
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			beam(pos + Vector3.new(math.cos(a) * 12, 0, math.sin(a) * 12), (i % 2 == 0) and Color3.fromRGB(255, 220, 60) or Color3.fromRGB(255, 140, 30), i * 0.08, 4)
+		end
+		screenFlash(Color3.fromRGB(255, 220, 120), 0.2)
+		sparkleAt(pos, Color3.fromRGB(255, 220, 80), 4)
+	elseif kind == "phoenix" then
+		-- a ring of fire, then a huge pillar of flame and burning sparks
+		local ring = {}
+		for i = 1, 16 do
+			local a = i / 16 * math.pi * 2
+			local f = fxPart({ Transparency = 1, Size = Vector3.new(2, 1, 2), CFrame = CFrame.new(pos + Vector3.new(math.cos(a) * 12, 0, math.sin(a) * 12)) })
+			new("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 220, 80), Color3.fromRGB(255, 60, 20)), LightEmission = 1, Rate = 30, Lifetime = NumberRange.new(0.6, 1.2), Speed = NumberRange.new(4, 9), Size = NumberSequence.new(3, 0.4), Parent = f })
+			ring[i] = f
+		end
+		task.delay(0.8, function()
+			local pillar = fxPart({ Transparency = 1, Size = Vector3.new(8, 1, 8), CFrame = CFrame.new(pos) })
+			new("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 80, 20)), LightEmission = 1, Rate = 120, Lifetime = NumberRange.new(1.5, 2.2), Speed = NumberRange.new(25, 40), SpreadAngle = Vector2.new(12, 12), Size = NumberSequence.new(6, 1), Parent = pillar })
+			new("PointLight", { Color = Color3.fromRGB(255, 120, 30), Range = 60, Brightness = 8, Parent = pillar })
+			screenFlash(Color3.fromRGB(255, 120, 30), 0.15)
+			shakeT = 0.6
+			task.delay(3.4, function()
+				pillar:Destroy()
+			end)
+		end)
+		task.delay(4.5, function()
+			for _, f in ipairs(ring) do
+				f:Destroy()
+			end
+		end)
+		epicCC.TintColor = Color3.fromRGB(255, 200, 160)
+		TweenService:Create(epicCC, TweenInfo.new(4.5), { TintColor = WHITE }):Play()
+	elseif kind == "void" then
+		-- everything goes dark, a purple portal opens, cubes get pulled in
+		local tween = TweenService:Create(epicCC, TweenInfo.new(0.4), { Brightness = -0.35, TintColor = Color3.fromRGB(190, 150, 255) })
+		tween:Play()
+		local portal = fxPart({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = color, Transparency = 0.2, Size = Vector3.new(0.5, 1, 1), CFrame = CFrame.new(pos + Vector3.new(0, 10, 8)) * CFrame.Angles(0, math.pi / 2, 0) })
+		new("PointLight", { Color = color, Range = 50, Brightness = 6, Parent = portal })
+		TweenService:Create(portal, TweenInfo.new(0.7, Enum.EasingStyle.Back), { Size = Vector3.new(0.5, 22, 22) }):Play()
+		for i = 1, 20 do
+			task.delay(0.5 + i * 0.12, function()
+				local start = pos + Vector3.new(math.random(-25, 25), math.random(0, 20), math.random(-25, 25))
+				local c = fxPart({ Material = Enum.Material.Neon, Color = (i % 2 == 0) and color or Color3.fromRGB(0, 230, 255), Size = Vector3.new(1.4, 1.4, 1.4), CFrame = CFrame.new(start) })
+				TweenService:Create(c, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = portal.CFrame, Size = Vector3.new(0.2, 0.2, 0.2) }):Play()
+				task.delay(0.85, function()
+					c:Destroy()
+				end)
+			end)
+		end
+		task.delay(4.2, function()
+			TweenService:Create(portal, TweenInfo.new(0.4), { Size = Vector3.new(0.5, 1, 1), Transparency = 1 }):Play()
+			TweenService:Create(epicCC, TweenInfo.new(0.6), { Brightness = 0, TintColor = WHITE }):Play()
+			task.wait(0.5)
+			portal:Destroy()
+		end)
+	elseif kind == "rockets" then
+		-- rockets fly up and explode like fireworks, neon scan lines
+		for i = 1, 10 do
+			task.delay(i * 0.3, function()
+				local start = pos + Vector3.new(math.random(-14, 14), 0, math.random(-14, 14))
+				local rk = fxPart({ Material = Enum.Material.Neon, Color = (i % 2 == 0) and color or Color3.fromRGB(255, 80, 60), Size = Vector3.new(1, 3, 1), CFrame = CFrame.new(start) })
+				new("ParticleEmitter", { Texture = "rbxasset://textures/particles/fire_main.dds", LightEmission = 1, Rate = 60, Lifetime = NumberRange.new(0.3, 0.5), Speed = NumberRange.new(2, 4), EmissionDirection = Enum.NormalId.Bottom, Size = NumberSequence.new(1.5, 0), Parent = rk })
+				local top = start + Vector3.new(0, 35 + math.random() * 15, 0)
+				TweenService:Create(rk, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(top) }):Play()
+				task.delay(0.7, function()
+					rk:Destroy()
+					local e = new("Explosion", { Position = top, BlastPressure = 0, BlastRadius = 6, DestroyJointRadiusPercent = 0, ExplosionType = Enum.ExplosionType.NoCraters })
+					e.Parent = workspace
+					sparkleAt(top - Vector3.new(0, 3, 0), (i % 2 == 0) and color or Color3.fromRGB(255, 230, 80), 1.2)
+					shakeT = 0.2
+				end)
+			end)
+		end
+		task.spawn(function()
+			for k = 1, 8 do
+				epicCC.TintColor = (k % 2 == 0) and Color3.fromRGB(170, 255, 255) or WHITE
+				task.wait(0.25)
+			end
+			epicCC.TintColor = WHITE
 		end)
 	elseif kind == "rainbow" then
 		-- rainbow beams all around, stars, and the whole screen changes colour
@@ -1616,7 +1863,8 @@ local function stepPen(dt)
 				e.hop = 0
 			else
 				if not e.target then
-					e.target = Vector3.new(PEN_MIN.X + math.random() * (PEN_MAX.X - PEN_MIN.X), 0, PEN_MIN.Z + math.random() * (PEN_MAX.Z - PEN_MIN.Z))
+					local m = e.margin or 0
+					e.target = Vector3.new(PEN_MIN.X + m + math.random() * (PEN_MAX.X - PEN_MIN.X - 2 * m), 0, PEN_MIN.Z + m + math.random() * (PEN_MAX.Z - PEN_MIN.Z - 2 * m))
 				end
 				local d = e.target - e.pos
 				if d.Magnitude < 0.5 then
@@ -1629,7 +1877,7 @@ local function stepPen(dt)
 						end)
 					end
 				else
-					local step = math.min(d.Magnitude, 5 * dt)
+					local step = math.min(d.Magnitude, (e.giant and 3.5 or 5) * dt)
 					e.pos = e.pos + d.Unit * step
 					-- animals face -Z, so turn -Z towards where they walk
 					e.yaw = math.atan2(-d.X, -d.Z)

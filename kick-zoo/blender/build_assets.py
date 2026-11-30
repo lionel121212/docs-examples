@@ -633,6 +633,167 @@ def unicorn():
                      tail=(0.75, pink), neck=0.32, extras=ex)
 
 
+# ---- far-away worlds: bigger, cooler, glowing creatures -------------------
+@animal
+def crystal_wolf():
+    fur, dark, teal, pink = hexc("#9fe3f0"), hexc("#3b5a78"), hexc("#3ff5e6"), hexc("#d77bff")
+    ex = [("head", (0, -0.3, -0.08), (0.22, 0.22, 0.16), fur, {}),
+          ("head", (0, -0.42, -0.04), (0.08, 0.03, 0.06), dark, {})]
+    for s in (1, -1):
+        ex.append(("head", (s * 0.13, 0.04, 0.3), (0.12, 0.08, 0.26), fur, {"taper": 0.1}))
+        ex.append(("head", (s * 0.13, -0.24, 0.06), (0.09, 0.02, 0.05), teal, {"emit": 2.0}))
+    for i, (h, col) in enumerate(((0.32, teal), (0.42, pink), (0.36, teal), (0.26, pink))):
+        ex.append(("body", (0, -0.36 + i * 0.24, 0.98 + h / 2), (0.14, 0.14, h), col, {"taper": 0.15, "emit": 1.5}))
+    ex.append(("tail", (0, 1.05, 0.95), (0.16, 0.2, 0.3), teal, {"taper": 0.1, "emit": 1.5}))
+    return quadruped("CrystalWolf", (0.55, 1.15, 0.45), 0.5, (0.44, 0.48, 0.4), fur, leg_color=dark,
+                     tail=(0.55, fur), extras=ex)
+
+
+@animal
+def golem():
+    stone, dark, gem, gem2 = hexc("#8a93a6"), hexc("#5a6274"), hexc("#46c8ff"), hexc("#ff5ad1")
+    ex = [("body", (0, -0.51, 1.05), (0.4, 0.04, 0.4), gem, {"emit": 2.5}),
+          ("head", (0, 0.0, 0.26), (0.3, 0.3, 0.12), dark, {})]
+    for s in (1, -1):
+        ex.append(("body", (s * 0.72, -0.1, 1.15), (0.36, 0.5, 0.4), dark, {}))      # shoulders
+        ex.append(("body", (s * 0.78, -0.2, 0.7), (0.3, 0.32, 0.6), stone, {}))      # arms
+        ex.append(("body", (s * 0.78, -0.24, 0.32), (0.4, 0.42, 0.3), dark, {}))     # fists
+        ex.append(("body", (s * 0.72, -0.1, 1.4), (0.14, 0.14, 0.22), gem2, {"taper": 0.2, "emit": 2.0}))
+        ex.append(("head", (s * 0.11, -0.24, 0.04), (0.09, 0.02, 0.06), gem, {"emit": 3.0}))
+    return quadruped("Golem", (1.1, 0.95, 0.85), 0.42, (0.5, 0.46, 0.44), stone, leg_color=dark, extras=ex)
+
+
+@animal
+def griffin():
+    gold, white, beak, brown = hexc("#e2a84a"), hexc("#f6f3ea"), hexc("#ffb020"), hexc("#8a5a2b")
+    ex = [("head", (0, -0.3, -0.08), (0.16, 0.22, 0.12), beak, {}),
+          ("head", (0, -0.38, -0.16), (0.1, 0.08, 0.1), beak, {}),
+          ("head", (0, 0.12, 0.24), (0.12, 0.22, 0.16), white, {"taper": 0.3}),
+          ("body", (0, -0.62, 1.12), (0.62, 0.22, 0.4), white, {})]
+    for s in (1, -1):
+        ex.append(("wing.L" if s > 0 else "wing.R", (s * 1.25, 0.25, 1.32), (0.75, 0.5, 0.05), white, {}))
+    return quadruped("Griffin", (0.75, 1.3, 0.6), 0.6, (0.46, 0.46, 0.44), gold, head_color=white, leg_color=beak,
+                     tail=(0.75, gold), wings=(1.3, brown), neck=0.2,
+                     extras=ex + [("tail", (0, 1.38, 1.2), (0.18, 0.18, 0.22), brown, {})])
+
+
+@animal
+def thunderbird():
+    blue, deep, volt = hexc("#2f6bff"), hexc("#16307a"), hexc("#fff35a")
+    ex = [("head", (0, -0.3, -0.04), (0.16, 0.18, 0.1), volt, {}),
+          ("body", (0, -0.36, 0.62), (0.5, 0.04, 0.12), volt, {"emit": 2.0}),
+          ("body", (0, -0.36, 0.9), (0.4, 0.04, 0.12), volt, {"emit": 2.0})]
+    for i in range(3):
+        ex.append(("head", (0, 0.05 + i * 0.1, 0.28 + i * 0.05), (0.07, 0.08, 0.3), volt, {"taper": 0.2, "emit": 2.0}))
+    for s, bone in ((1, "wing.L"), (-1, "wing.R")):
+        for i in range(4):
+            ex.append((bone, (s * (0.55 + i * 0.32), 0.02, 1.15 - i * 0.05), (0.32, 0.55 - i * 0.06, 0.05), volt if i == 3 else blue, {"emit": 2.0} if i == 3 else {}))
+    for i, col in enumerate((blue, volt, blue)):
+        ex.append(("body", ((i - 1) * 0.16, 0.5, 0.75 - abs(i - 1) * 0.05), (0.12, 0.6, 0.06), col, {"rot": (0.5, 0, 0)}))
+    return biped("Thunderbird", (0.75, 0.7, 0.85), 0.22, (0.55, 0.5, 0.48), blue, head_color=blue,
+                 leg_color=deep, wing_color=blue, extras=ex)
+
+
+@animal
+def shark():
+    grey, belly, fin = hexc("#5d86b0"), hexc("#f1f5fa"), hexc("#3f6690")
+    ex = [("body", (0, -0.1, 0.48), (0.58, 1.3, 0.04), belly, {}),
+          ("body", (0, 0.05, 1.12), (0.1, 0.42, 0.5), fin, {"taper": 0.15}),
+          ("head", (0, -0.12, -0.18), (0.5, 0.42, 0.14), belly, {})]
+    for i in range(5):
+        ex.append(("head", (-0.16 + i * 0.08, -0.33, -0.12), (0.05, 0.02, 0.08), (1, 1, 1), {"taper": 0.1}))
+    for s in (1, -1):
+        ex.append(("body", (s * 0.4, -0.3, 0.6), (0.3, 0.25, 0.05), fin, {}))
+    return quadruped("Shark", (0.6, 1.45, 0.6), 0.16, (0.56, 0.6, 0.48), grey, leg_color=fin,
+                     tail=(0.6, grey), extras=ex + [("tail", (0, 1.35, 1.0), (0.08, 0.3, 0.6), fin, {"taper": 0.2})])
+
+
+@animal
+def kraken():
+    purple, light, glow = hexc("#8a3cd6"), hexc("#c58bff"), hexc("#7dffea")
+    ex = [("head", (0, 0.05, 0.42), (0.75, 0.7, 0.3), purple, {"taper": 0.55})]
+    for s in (1, -1):
+        ex.append(("head", (s * 0.22, -0.43, 0.05), (0.18, 0.03, 0.2), glow, {"emit": 2.5}))
+    for i in range(6):
+        a = i / 6 * 2 * math.pi
+        x, y = math.cos(a) * 0.55, math.sin(a) * 0.55
+        ex.append(("body", (x, y, 0.32), (0.18, 0.18, 0.5), purple, {"rot": (-y * 0.9, x * 0.9, 0)}))
+        ex.append(("body", (x * 1.45, y * 1.45, 0.12), (0.14, 0.14, 0.4), light, {"rot": (-y * 1.6, x * 1.6, 0)}))
+    for i in range(5):
+        ex.append(("body", (-0.3 + i * 0.15, -0.5, 0.72), (0.07, 0.02, 0.07), light, {}))
+    return quadruped("Kraken", (0.95, 0.95, 0.55), 0.4, (0.95, 0.85, 0.75), purple, leg_color=light,
+                     neck=-0.25, extras=ex)
+
+
+@animal
+def sun_tiger():
+    orange, black, gold, white = hexc("#ff9a1f"), hexc("#1d1208"), hexc("#ffd84a"), hexc("#fff3dc")
+    ex = [("head", (0, -0.27, -0.1), (0.26, 0.16, 0.18), white, {}),
+          ("head", (0, -0.36, -0.04), (0.1, 0.02, 0.06), black, {}),
+          ("head", (0, 0.06, 0.0), (0.78, 0.12, 0.74), gold, {"emit": 1.6})]     # glowing sun mane
+    for s in (1, -1):
+        ex.append(("head", (s * 0.18, 0.0, 0.28), (0.12, 0.08, 0.14), orange, {"taper": 0.3}))
+    for i in range(5):
+        ex.append(("body", (0, -0.5 + i * 0.25, 1.21), (0.7, 0.07, 0.04), black, {}))
+    ex.append(("tail", (0, 1.35, 1.2), (0.2, 0.2, 0.3), gold, {"taper": 0.1, "emit": 2.5}))
+    return quadruped("SunTiger", (0.68, 1.35, 0.58), 0.62, (0.52, 0.5, 0.46), orange, leg_color=orange,
+                     tail=(0.8, orange), extras=ex)
+
+
+@animal
+def phoenix():
+    red, orange, gold, yellow = hexc("#ff3d1f"), hexc("#ff8a1a"), hexc("#ffcc33"), hexc("#fff27a")
+    ex = [("head", (0, -0.27, -0.04), (0.14, 0.16, 0.1), gold, {})]
+    for i, (col, h) in enumerate(((yellow, 0.34), (orange, 0.44), (red, 0.36))):
+        ex.append(("head", (0, -0.08 + i * 0.12, 0.28 + h / 2 - 0.1), (0.08, 0.1, h), col, {"taper": 0.15, "emit": 2.0}))
+    for s, bone in ((1, "wing.L"), (-1, "wing.R")):
+        for i, col in enumerate((red, orange, gold, yellow)):
+            ex.append((bone, (s * (0.5 + i * 0.3), 0.05, 1.05 + i * 0.12), (0.32, 0.6 - i * 0.08, 0.05), col, {"emit": 1.2 + i * 0.4}))
+    for i, col in enumerate((red, orange, gold, orange, red)):
+        ex.append(("body", ((i - 2) * 0.12, 0.62 + abs(i - 2) * -0.05, 0.42 - abs(i - 2) * 0.04), (0.09, 0.9, 0.05), col, {"rot": (0.35, 0, (i - 2) * 0.25), "emit": 1.5}))
+    ex.append(("body", (0, -0.36, 0.72), (0.4, 0.04, 0.45), gold, {}))
+    return biped("Phoenix", (0.62, 0.6, 0.72), 0.24, (0.48, 0.44, 0.42), red, head_color=orange,
+                 leg_color=gold, wing_color=red, extras=ex)
+
+
+@animal
+def void_cat():
+    black, purple, cyan = hexc("#1a1030"), hexc("#b04dff"), hexc("#29f0ff")
+    ex = [("head", (0, -0.25, -0.1), (0.18, 0.08, 0.1), hexc("#2c1d4a"), {})]
+    for s in (1, -1):
+        ex.append(("head", (s * 0.15, 0.02, 0.27), (0.14, 0.08, 0.2), black, {"taper": 0.1}))
+        ex.append(("head", (s * 0.15, -0.006, 0.26), (0.07, 0.02, 0.12), purple, {"taper": 0.1, "emit": 2.0}))
+        ex.append(("head", (s * 0.12, -0.235, 0.05), (0.1, 0.02, 0.08), cyan, {"emit": 3.0}))
+    for i, (x, y, z) in enumerate(((0.2, -0.3, 0.92), (-0.15, 0.1, 0.95), (0.1, 0.35, 0.9), (-0.22, -0.4, 0.7), (0.26, 0.2, 0.7))):
+        ex.append(("body", (x, y, z), (0.06, 0.06, 0.06), (1, 1, 1) if i % 2 else cyan, {"emit": 3.0}))
+    ex.append(("tail", (0, 0.95, 1.05), (0.14, 0.14, 0.22), purple, {"emit": 2.5}))
+    return quadruped("VoidCat", (0.5, 0.95, 0.42), 0.42, (0.46, 0.4, 0.38), black,
+                     tail=(0.7, black), extras=ex)
+
+
+@animal
+def mecha_rex():
+    steel, dark, cyan, red = hexc("#9aa6ba"), hexc("#4a5366"), hexc("#28e8ff"), hexc("#ff4a3a")
+    ex = [("head", (0, -0.35, -0.1), (0.62, 0.5, 0.34), steel, {}),       # long snout
+          ("head", (0, -0.36, -0.32), (0.56, 0.46, 0.1), dark, {}),       # jaw
+          ("head", (0, -0.06, 0.06), (0.7, 0.04, 0.1), cyan, {"emit": 3.0})]  # visor
+    for i in range(6):
+        ex.append(("head", (-0.24 + i * 0.096, -0.59, -0.26), (0.05, 0.03, 0.08), (1, 1, 1), {}))
+    for s in (1, -1):
+        ex.append(("body", (s * 0.42, -0.42, 1.0), (0.1, 0.24, 0.1), dark, {"rot": (0.6, 0, 0)}))   # tiny arms
+        ex.append(("leg.fl" if s > 0 else "leg.fr", (s * 0.3, 0.05, 0.3), (0.3, 0.42, 0.42), steel, {}))  # thighs
+        ex.append(("leg.fl" if s > 0 else "leg.fr", (s * 0.3, -0.08, 0.05), (0.3, 0.42, 0.1), dark, {}))   # feet
+        ex.append(("body", (s * 0.2, 0.52, 1.25), (0.2, 0.2, 0.5), dark, {}))                     # rocket packs
+        ex.append(("body", (s * 0.2, 0.52, 0.95), (0.14, 0.14, 0.1), hexc("#ff9a1a"), {"emit": 3.0}))
+    for i in range(3):
+        ex.append(("body", (0, 0.62 + i * 0.36, 0.9 - i * 0.14), (0.42 - i * 0.1, 0.42, 0.36 - i * 0.07), steel, {}))
+    ex.append(("body", (0, -0.47, 0.95), (0.3, 0.04, 0.3), red, {"emit": 2.0}))                   # chest core
+    for i in range(4):
+        ex.append(("body", (0, -0.2 + i * 0.25, 1.65), (0.08, 0.16, 0.2), cyan, {"taper": 0.2, "emit": 2.0}))
+    return biped("MechaRex", (0.8, 0.9, 1.0), 0.45, (0.6, 0.62, 0.48), steel, head_color=steel,
+                 leg_color=dark, wing_color=dark, extras=ex)
+
+
 # ------------------------------------------------------------------- props ---
 def build_props():
     reset_scene()

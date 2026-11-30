@@ -106,7 +106,14 @@ end
 -- balance: the first kick stays in the meadow, lots of strength + strong pets reach cosmic
 local d0 = Config.kickDistance(1, 0, {})
 check(Config.zoneAt(d0).id == "meadow", "first perfect kick should land in the meadow, got " .. d0)
-check(Config.zoneAt(Config.kickDistance(1, 20000, { "unicorn", "dragon", "lion" })).id == "cosmic", "max power reaches cosmic")
+local dc = Config.kickDistance(1, 20000, { "unicorn", "dragon", "lion" })
+check(dc >= 560, "strong pets reach cosmic or farther, got " .. dc)
+local dv = Config.kickDistance(1, 200000, { "mecha_rex", "phoenix", "void_cat" })
+check(Config.zoneAt(dv).id == "void", "the best pets reach the Neon Void, got " .. dv)
+check(Config.ZONES[#Config.ZONES].to >= Config.MAX_DISTANCE, "zones cover the whole field")
+for i = 2, #Config.ZONES do
+	check(Config.ZONES[i].from == Config.ZONES[i - 1].to, "zones touch " .. Config.ZONES[i].id)
+end
 check(Config.kickDistance(0, 0, {}) >= 6, "weakest kick is at least 6 m")
 check(Config.kickDistance(1, 100, { "chick" }) > Config.kickDistance(1, 100, {}), "a carried animal adds power")
 check(Config.walkSpeed({ "bunny" }) > Config.walkSpeed({}), "bunny hop is faster")

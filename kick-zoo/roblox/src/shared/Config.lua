@@ -6,7 +6,7 @@ Config.KICK_LINE_Z = 0           -- distance is measured from here towards -Z
 Config.KICK_AREA = { minZ = -6, maxZ = 70, halfX = 38 }
 Config.KICK_COOLDOWN = 3.6       -- seconds between kicks (server-enforced)
 Config.PERFECT_AT = 0.88         -- meter value that counts as a "PERFECT" kick
-Config.MAX_DISTANCE = 815
+Config.MAX_DISTANCE = 3300
 Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
 Config.FIELD_Y = -14             -- the field lies this far below the kick platform
 
@@ -24,8 +24,9 @@ Config.BASE_WIDTH = 50
 -- positions inside a base (x across, z back from the cliff edge)
 Config.BASE_PAD = Vector3.new(0, 0, 6)
 Config.BASE_TREAD = Vector3.new(-14, 0, 28)
-Config.BASE_PEN_MIN = Vector3.new(5, 0, 16)
-Config.BASE_PEN_MAX = Vector3.new(21, 0, 42)
+Config.BASE_PEN_MIN = Vector3.new(4, 0, 15)   -- big pen: room for giants too
+Config.BASE_PEN_MAX = Vector3.new(21, 0, 48)
+Config.PEN_GIANT_SCALE = 1.7      -- giants in the pen are a bit smaller than the one that follows you
 Config.BASE_SPAWN = Vector3.new(-4, 3, 46)
 Config.BASE_Z = 10               -- bases start this far back from the cliff edge
 Config.PLAZA_Z = 76              -- shops and the spawn are right behind the bases
@@ -74,6 +75,9 @@ Config.BALLS = {
 	{ id = "fire",    name = "Fire Ball",    cost = 20000,    dist = 1.35, luck = 1.3, color = Color3.fromRGB(255, 120, 30),  accent = Color3.fromRGB(255, 220, 60), neon = true },
 	{ id = "ice",     name = "Ice Ball",     cost = 250000,   dist = 1.55, luck = 1.5, color = Color3.fromRGB(150, 230, 255), accent = Color3.fromRGB(255, 255, 255), neon = true },
 	{ id = "galaxy",  name = "Galaxy Ball",  cost = 4000000,  dist = 1.80, luck = 2.0, color = Color3.fromRGB(130, 70, 230),  accent = Color3.fromRGB(255, 120, 230), neon = true },
+	{ id = "storm",   name = "Storm Ball",   cost = 300000000,      dist = 2.10, luck = 2.6, color = Color3.fromRGB(90, 120, 255), accent = Color3.fromRGB(255, 255, 120), neon = true },
+	{ id = "sun",     name = "Sun Ball",     cost = 40000000000,    dist = 2.50, luck = 3.4, color = Color3.fromRGB(255, 200, 40), accent = Color3.fromRGB(255, 90, 20), neon = true },
+	{ id = "void",    name = "Void Ball",    cost = 5000000000000,  dist = 3.00, luck = 4.5, color = Color3.fromRGB(30, 10, 50),  accent = Color3.fromRGB(180, 80, 255), neon = true },
 }
 Config.BALL_BY_ID = {}
 for _, b in ipairs(Config.BALLS) do
@@ -98,6 +102,11 @@ Config.ZONES = {
 	{ id = "snow",   name = "Snow",   from = 200, to = 360, material = "Snow",        color = Color3.fromRGB(240, 248, 255), props = { "Pine", "SnowRock" } },
 	{ id = "lava",   name = "Lava",   from = 360, to = 560, material = "CrackedLava", color = Color3.fromRGB(110, 40, 30),   props = { "LavaRock" } },
 	{ id = "cosmic", name = "Cosmic", from = 560, to = 820, material = "Salt",        color = Color3.fromRGB(120, 80, 220),  props = { "Crystal" } },
+	{ id = "crystal", name = "Crystal Caves", from = 820,  to = 1150, material = "Glacier", color = Color3.fromRGB(70, 200, 210),  props = { "Crystal", "SnowRock" } },
+	{ id = "thunder", name = "Thunder Peaks", from = 1150, to = 1550, material = "Slate",   color = Color3.fromRGB(90, 100, 130),  props = { "Pine", "SnowRock" } },
+	{ id = "ocean",   name = "Coral Ocean",   from = 1550, to = 2000, material = "Sand",    color = Color3.fromRGB(255, 225, 160), props = { "Bush", "SnowRock" } },
+	{ id = "sun",     name = "Sun Temple",    from = 2000, to = 2600, material = "Sand",    color = Color3.fromRGB(255, 190, 70),  props = { "Cactus", "Skull" } },
+	{ id = "void",    name = "Neon Void",     from = 2600, to = 3320, material = "Slate",   color = Color3.fromRGB(35, 25, 60),    props = { "Crystal", "LavaRock" } },
 }
 
 -- odds   = "1 in N" inside its zone
@@ -115,6 +124,17 @@ Config.ANIMALS = {
 	{ id = "lion",       name = "Lion",       zone = "lava",   odds = 6,   income = 1500,  power = 5.00, ability = "king" },
 	{ id = "dragon",     name = "Dragon",     zone = "lava",   odds = 60,  income = 12000, power = 12.0, ability = "fire" },
 	{ id = "unicorn",    name = "Unicorn",    zone = "cosmic", odds = 150, income = 80000, power = 30.0, ability = "rainbow" },
+	-- far away worlds: much cooler (and much richer) creatures
+	{ id = "crystal_wolf", name = "Crystal Wolf", zone = "crystal", odds = 5,   income = 250000,       power = 45,   ability = "shard" },
+	{ id = "golem",        name = "Gem Golem",    zone = "crystal", odds = 30,  income = 1200000,      power = 70,   ability = "stone" },
+	{ id = "griffin",      name = "Griffin",      zone = "thunder", odds = 6,   income = 4000000,      power = 100,  ability = "glide" },
+	{ id = "thunderbird",  name = "Thunderbird",  zone = "thunder", odds = 40,  income = 20000000,     power = 160,  ability = "storm" },
+	{ id = "shark",        name = "Shark",        zone = "ocean",   odds = 6,   income = 60000000,     power = 220,  ability = "chomp" },
+	{ id = "kraken",       name = "Kraken",       zone = "ocean",   odds = 50,  income = 300000000,    power = 350,  ability = "tentacle" },
+	{ id = "sun_tiger",    name = "Sun Tiger",    zone = "sun",     odds = 8,   income = 1000000000,   power = 500,  ability = "sunpounce" },
+	{ id = "phoenix",      name = "Phoenix",      zone = "sun",     odds = 70,  income = 6000000000,   power = 800,  ability = "rebirth" },
+	{ id = "void_cat",     name = "Void Cat",     zone = "void",    odds = 10,  income = 20000000000,  power = 1200, ability = "phase" },
+	{ id = "mecha_rex",    name = "Mecha Rex",    zone = "void",    odds = 150, income = 150000000000, power = 2000, ability = "rocket" },
 }
 
 Config.ABILITIES = {
@@ -127,6 +147,16 @@ Config.ABILITIES = {
 	king      = { name = "King's Roar",  desc = "+50% money from your zoo" },
 	fire      = { name = "Fire Kick",    desc = "Flaming ball flies 25% farther" },
 	rainbow   = { name = "Rainbow Magic", desc = "Every animal you catch counts twice" },
+	shard     = { name = "Crystal Shards", desc = "Rare animals x2 more likely" },
+	stone     = { name = "Rock Solid",   desc = "+100% money from your zoo" },
+	glide     = { name = "Sky Glide",    desc = "The ball glides 20% farther" },
+	storm     = { name = "Lightning Kick", desc = "Every kick is a bit stronger (+30%)" },
+	chomp     = { name = "Feeding Frenzy", desc = "+150% money from your zoo" },
+	tentacle  = { name = "Ink Cloud",    desc = "Power meter 40% slower" },
+	sunpounce = { name = "Sun Pounce",   desc = "The ball flies 30% farther" },
+	rebirth   = { name = "Rebirth Flame", desc = "Giant animals x3 more likely" },
+	phase     = { name = "Phase Shift",  desc = "Rare animals x3 more likely" },
+	rocket    = { name = "Rocket Boost", desc = "The ball flies 50% farther" },
 }
 
 Config.ANIMAL_BY_ID = {}
@@ -141,6 +171,9 @@ Config.TREADMILLS = {
 	{ id = "gold",    name = "Gold",    gain = 25,  cost = 6000,    color = Color3.fromRGB(255, 200, 40) },
 	{ id = "diamond", name = "Diamond", gain = 120, cost = 150000,  color = Color3.fromRGB(90, 240, 255) },
 	{ id = "rainbow", name = "Rainbow", gain = 600, cost = 3000000, color = Color3.fromRGB(255, 90, 200) },
+	{ id = "crystal", name = "Crystal", gain = 4000,  cost = 200000000,    color = Color3.fromRGB(70, 230, 230) },
+	{ id = "solar",   name = "Solar",   gain = 30000, cost = 20000000000,  color = Color3.fromRGB(255, 170, 40) },
+	{ id = "void",    name = "Void",    gain = 250000, cost = 2000000000000, color = Color3.fromRGB(140, 60, 255) },
 }
 Config.TREADMILL_BY_ID = {}
 for _, t in ipairs(Config.TREADMILLS) do
@@ -199,7 +232,7 @@ function Config.kickPower(strength, pets)
 end
 
 function Config.maxDistance(power)
-	return math.min(800, 38 * (math.max(power, 10) / 10) ^ 0.42)
+	return math.min(Config.MAX_DISTANCE - 15, 38 * (math.max(power, 10) / 10) ^ 0.42)
 end
 
 function Config.perfectAt(abilities)
@@ -214,6 +247,10 @@ function Config.kickDistance(meter, strength, pets)
 	if perfect then d = d * 1.15 end
 	if fx.abilities.fire then d = d * 1.25 end
 	if fx.abilities.iceslide then d = d * 1.15 end
+	if fx.abilities.glide then d = d * 1.2 end
+	if fx.abilities.storm then d = d * 1.3 end
+	if fx.abilities.sunpounce then d = d * 1.3 end
+	if fx.abilities.rocket then d = d * 1.5 end
 	return math.clamp(d, 6, Config.MAX_DISTANCE), perfect
 end
 
@@ -222,6 +259,8 @@ function Config.incomeMult(pets)
 	local m = 1
 	if ab.piggybank then m = m * 1.2 end
 	if ab.king then m = m * 1.5 end
+	if ab.stone then m = m * 2 end
+	if ab.chomp then m = m * 2.5 end
 	return m
 end
 
@@ -233,14 +272,19 @@ end
 -- luck with the Lucky Tail ability
 function Config.totalLuck(luckLevel, pets)
 	local m = Config.luckMult(luckLevel)
-	if Config.petEffects(pets).abilities.lucky then m = m * 1.5 end
+	local ab = Config.petEffects(pets).abilities
+	if ab.lucky then m = m * 1.5 end
+	if ab.shard then m = m * 2 end
+	if ab.phase then m = m * 3 end
 	return m
 end
 
 -- meter speed with Slow and Steady
 function Config.totalMeterSpeed(meterLevel, pets)
 	local s = Config.meterSpeed(meterLevel)
-	if Config.petEffects(pets).abilities.calm then s = s * 0.7 end
+	local ab = Config.petEffects(pets).abilities
+	if ab.calm then s = s * 0.7 end
+	if ab.tentacle then s = s * 0.6 end
 	return s
 end
 

@@ -43,6 +43,9 @@ BallFn.Parent = remotes
 local AdminFn = Instance.new("RemoteFunction")
 AdminFn.Name = "Admin"
 AdminFn.Parent = remotes
+local GuardFn = Instance.new("RemoteFunction")
+GuardFn.Name = "Guard"
+GuardFn.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -377,7 +380,7 @@ local function buildBiome(parent, rng, z, W, SIDE)
 		BlockRig.buildStatic(ModelData.props[name], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), folder, name, { studs = true, scale = scale })
 	end
 	-- lots of the zone's own props (trees, cacti, pines, rocks, crystals), big and small
-	local count = math.floor((z.to - z.from) / 7)
+	local count = math.floor((z.to - z.from) / (z.from >= 800 and 13 or 7))
 	for _ = 1, count do
 		for _, s in ipairs({ -1, 1 }) do
 			prop(z.props[rng:NextInteger(1, #z.props)], spot(s, 6), 1 + rng:NextNumber() * 1.8)
@@ -411,6 +414,66 @@ local function buildBiome(parent, rng, z, W, SIDE)
 				fire(crater)
 				local pool = block("LavaPool", Vector3.new(24, 0.4, 14), CFrame.new(pos + Vector3.new(-s * 10, 0.1, 32)), Color3.fromRGB(255, 90, 20), folder, Enum.Material.Neon)
 				glow(pool, Color3.fromRGB(255, 100, 30), 20)
+			elseif z.id == "crystal" then
+				-- giant crystal clusters and a glowing cave arch
+				for k = 1, 5 do
+					local h = 10 + rng:NextNumber() * 22
+					local c = block("BigCrystal", Vector3.new(4 + rng:NextNumber() * 3, h, 4 + rng:NextNumber() * 3), CFrame.new(pos + Vector3.new(rng:NextNumber(-12, 12), h / 2 - 1, rng:NextNumber(-12, 12))) * CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber() * 3, rng:NextNumber(-0.35, 0.35)), ({ Color3.fromRGB(80, 240, 230), Color3.fromRGB(120, 160, 255), Color3.fromRGB(230, 120, 255) })[rng:NextInteger(1, 3)], folder, Enum.Material.Neon)
+					c.Transparency = 0.15
+					if k == 1 then glow(c, c.Color, 28) end
+				end
+				local rock = Color3.fromRGB(60, 70, 90)
+				brick("CaveArch", Vector3.new(6, 26, 8), CFrame.new(pos + Vector3.new(-14, 13, 34)), rock, folder)
+				brick("CaveArch", Vector3.new(6, 26, 8), CFrame.new(pos + Vector3.new(14, 13, 34)), rock, folder)
+				brick("CaveArch", Vector3.new(34, 6, 8), CFrame.new(pos + Vector3.new(0, 28, 34)), rock, folder)
+			elseif z.id == "thunder" then
+				local top = stepped(folder, pos, Vector2.new(44, 40), 11, 6, Color3.fromRGB(80, 86, 110), Color3.fromRGB(230, 240, 255), "Peak")
+				local cloud = brick("StormCloud", Vector3.new(40, 8, 26), CFrame.new(top.Position + Vector3.new(0, 26, 0)), Color3.fromRGB(70, 74, 96), folder)
+				cloud.CanCollide = false
+				-- a zig-zag lightning bolt from the cloud to the peak
+				local y = cloud.Position.Y - 4
+				for k = 1, 4 do
+					local bolt = block("Lightning", Vector3.new(1.2, 6, 1.2), CFrame.new(top.Position + Vector3.new((k % 2 == 0) and 2 or -2, y - top.Position.Y - 3, 0)) * CFrame.Angles(0, 0, (k % 2 == 0) and 0.5 or -0.5), Color3.fromRGB(255, 250, 120), folder, Enum.Material.Neon)
+					bolt.CanCollide = false
+					if k == 2 then glow(bolt, Color3.fromRGB(255, 250, 150), 40) end
+					y = y - 5.5
+				end
+			elseif z.id == "ocean" then
+				local sea = block("Sea", Vector3.new(60, 0.6, 56), CFrame.new(pos + Vector3.new(0, 0.2, 0)), Color3.fromRGB(40, 150, 255), folder, Enum.Material.Glass)
+				sea.Transparency = 0.2
+				for _ = 1, 8 do
+					local h = 3 + rng:NextNumber() * 7
+					brick("Coral", Vector3.new(2, h, 2), CFrame.new(pos + Vector3.new(rng:NextNumber(-24, 24), h / 2, rng:NextNumber(-22, 22))), ({ Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 160, 60), Color3.fromRGB(180, 90, 255), Color3.fromRGB(255, 230, 80) })[rng:NextInteger(1, 4)], folder)
+				end
+				-- a little sunken ship
+				local wood = Color3.fromRGB(130, 82, 40)
+				local hull = brick("Ship", Vector3.new(10, 5, 24), CFrame.new(pos + Vector3.new(-s * 14, 2, 10)) * CFrame.Angles(0, 0.4, 0.25), wood, folder)
+				brick("Mast", Vector3.new(1.2, 20, 1.2), hull.CFrame * CFrame.new(0, 12, 0), wood, folder)
+				brick("Sail", Vector3.new(9, 9, 0.4), hull.CFrame * CFrame.new(0, 14, -0.8), Color3.fromRGB(245, 240, 225), folder)
+			elseif z.id == "sun" then
+				local top = stepped(folder, pos, Vector2.new(42, 42), 8, 4, Color3.fromRGB(230, 175, 70), Color3.fromRGB(255, 220, 90), "Temple")
+				local sun = block("SunOrb", Vector3.new(8, 8, 8), top.CFrame * CFrame.new(0, 8, 0), Color3.fromRGB(255, 200, 40), folder, Enum.Material.Neon)
+				sun.Shape = Enum.PartType.Ball
+				glow(sun, Color3.fromRGB(255, 190, 60), 50)
+				fire(sun, Color3.fromRGB(255, 200, 60))
+				for _, ox in ipairs({ -18, 18 }) do
+					brick("Pillar", Vector3.new(3, 16, 3), CFrame.new(pos + Vector3.new(ox, 8, 30)), Color3.fromRGB(250, 235, 200), folder)
+					brick("PillarTop", Vector3.new(5, 1.5, 5), CFrame.new(pos + Vector3.new(ox, 16.7, 30)), Color3.fromRGB(255, 200, 60), folder)
+				end
+			elseif z.id == "void" then
+				for k = 1, 4 do
+					local h = 16 + rng:NextNumber() * 26
+					local col = ({ Color3.fromRGB(170, 70, 255), Color3.fromRGB(0, 230, 255), Color3.fromRGB(255, 60, 200) })[rng:NextInteger(1, 3)]
+					brick("VoidPillar", Vector3.new(5, h, 5), CFrame.new(pos + Vector3.new(rng:NextNumber(-18, 18), h / 2, rng:NextNumber(-18, 18))), Color3.fromRGB(25, 18, 40), folder)
+					local cube = block("FloatCube", Vector3.new(5, 5, 5), CFrame.new(pos + Vector3.new(rng:NextNumber(-20, 20), 30 + rng:NextNumber() * 30, rng:NextNumber(-20, 20))) * CFrame.Angles(rng:NextNumber() * 3, rng:NextNumber() * 3, 0), col, folder, Enum.Material.Neon)
+					cube.CanCollide = false
+					if k == 1 then glow(cube, col, 40) end
+				end
+				local portal = block("Portal", Vector3.new(1, 22, 22), CFrame.new(pos + Vector3.new(0, 13, 32)) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(150, 60, 255), folder, Enum.Material.Neon)
+				portal.Shape = Enum.PartType.Cylinder
+				portal.CFrame = CFrame.new(pos + Vector3.new(0, 13, 32)) * CFrame.Angles(0, math.pi / 2, 0)
+				portal.Transparency = 0.25
+				glow(portal, Color3.fromRGB(170, 80, 255), 50)
 			else
 				local island = brick("Island", Vector3.new(20, 4, 20), CFrame.new(pos + Vector3.new(0, 24 + rng:NextNumber() * 14, 0)), Color3.fromRGB(120, 80, 220), folder)
 				local c = block("Crystal", Vector3.new(3, 10, 3), island.CFrame * CFrame.new(0, 7, 0) * CFrame.Angles(0, 0.6, 0.2), Color3.fromRGB(255, 120, 230), folder, Enum.Material.Neon)
@@ -459,7 +522,7 @@ local function buildWorld()
 		local c2 = z.color:Lerp(Color3.new(0, 0, 0), 0.12)
 		local len = z.to - z.from
 		local row = 0
-		local FT = 20
+		local FT = z.from >= 800 and 30 or 20
 		for d = z.from, z.to - 1, FT do
 			local l = math.min(FT, z.to - d)
 			for ix = 0, W / FT - 1 do
@@ -548,7 +611,7 @@ local function buildWorld()
 	end
 
 	-- distance markers every 50 m
-	for d = 50, 800, 50 do
+	for d = 50, Config.MAX_DISTANCE - 20, 50 do
 		block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, FY + 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.4
 		local sign = brick("Marker", Vector3.new(5, 3, 0.6), CFrame.new(-W / 2 - 4, FY + 2.5, -d), Color3.fromRGB(40, 40, 52), world)
 		signText(sign, Enum.NormalId.Back, d .. " m", nil, Color3.new(1, 1, 1))
@@ -657,13 +720,19 @@ local function publish(player)
 	player:SetAttribute("Best", p.best)
 	player:SetAttribute("Balls", HttpService:JSONEncode(p.balls))
 	player:SetAttribute("Giants", HttpService:JSONEncode(p.giants))
-	-- your best giant walks next to you
+	-- the giant that walks next to you: the one you picked, or your best one.
+	-- p.guard == "" means every giant stays in your zoo pen.
 	local bestId, bestIncome = nil, -1
 	for id, n in pairs(p.giants) do
 		local a = Config.ANIMAL_BY_ID[id]
 		if a and n > 0 and a.income > bestIncome then
 			bestId, bestIncome = id, a.income
 		end
+	end
+	if p.guard == "" then
+		bestId = nil
+	elseif p.guard and (p.giants[p.guard] or 0) > 0 then
+		bestId = p.guard
 	end
 	player:SetAttribute("Giant", bestId)
 	player:SetAttribute("Ball", p.ball)
@@ -789,6 +858,9 @@ Players.PlayerAdded:Connect(function(player)
 						p.giants[id] = tonumber(n) or 0
 					end
 				end
+			end
+			if type(data.guard) == "string" and (data.guard == "" or Config.ANIMAL_BY_ID[data.guard]) then
+				p.guard = data.guard
 			end
 			if type(data.balls) == "table" then
 				for id, v in pairs(data.balls) do
@@ -1002,7 +1074,8 @@ KickFn.OnServerInvoke = function(player, power)
 	else
 		animal = rollAnimal(zone, luck)
 	end
-	local isGiant = p.forceGiant or math.random() < Config.giantChance(luck)
+	local giantLuck = luck * (Config.petEffects(p.pets).abilities.rebirth and 3 or 1)
+	local isGiant = p.forceGiant or math.random() < Config.giantChance(giantLuck)
 	p.forceGiant = nil
 	player:SetAttribute("ForceGiant", nil)
 	local isNew = (p.zoo[animal.id] or 0) == 0
@@ -1085,6 +1158,23 @@ BallFn.OnServerInvoke = function(player, id)
 	return true
 end
 
+-- giants: follow you (id) or stay in your zoo pen (nil)
+GuardFn.OnServerInvoke = function(player, id)
+	local p = profiles[player]
+	if not p then
+		return false
+	end
+	if id == nil then
+		p.guard = ""
+	elseif type(id) == "string" and (p.giants[id] or 0) > 0 then
+		p.guard = id
+	else
+		return false
+	end
+	publish(player)
+	return true
+end
+
 -- admin panel (only for the game's admins and in Studio)
 AdminFn.OnServerInvoke = function(player, action, arg)
 	local p = profiles[player]
@@ -1104,9 +1194,9 @@ AdminFn.OnServerInvoke = function(player, action, arg)
 	elseif action == "givegiant" and Config.ANIMAL_BY_ID[arg] then
 		p.giants[arg] = (p.giants[arg] or 0) + 1
 	elseif action == "money" then
-		p.money = p.money + 1000000
+		p.money = p.money + math.max(1000000, p.money * 9)
 	elseif action == "strength" then
-		p.strength = p.strength + 1000
+		p.strength = p.strength + math.max(1000, p.strength * 4)
 	elseif action == "reset" then
 		local keepAdmin = p.adminLuck
 		local fresh = newProfile()
