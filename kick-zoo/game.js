@@ -145,7 +145,15 @@ async function loadAll() {
   const list = [['player', 'assets/player.glb'], ['ball', 'assets/ball.glb'], ['props', 'assets/props.glb'],
     ...ANIMALS.map(a => [a.id, `assets/animals/${a.id}.glb`])];
   let done = 0;
-  await Promise.all(list.map(([k, url]) => loader.loadAsync(url).then(g => {
+  // Hosts that can't serve .glb get one JSON bundle of base64 GLBs (tools/pack_assets.py).
+  let packed = null;
+  if (window.KZ_PACKED) packed = await (await fetch('assets/packed.json')).json();
+  const load = url => {
+    if (!packed) return loader.loadAsync(url);
+    const bin = Uint8Array.from(atob(packed[url]), c => c.charCodeAt(0));
+    return loader.parseAsync(bin.buffer, '');
+  };
+  await Promise.all(list.map(([k, url]) => load(url).then(g => {
     assets[k] = g; done++; loadBar.style.width = `${(done / list.length) * 100}%`;
   })));
 }
