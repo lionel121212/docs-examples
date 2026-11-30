@@ -2,6 +2,7 @@
 -- Roblox types are stubbed just enough for the data modules to load.
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end }
 math.clamp = function(x, a, b) return math.max(a, math.min(b, x)) end
+Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
 
 local Config = dofile("src/shared/Config.lua")
 local ModelData = dofile("src/shared/ModelData.lua")
@@ -13,6 +14,18 @@ local function check(cond, msg)
 		fails = fails + 1
 		print("FAIL: " .. msg)
 	end
+end
+
+-- kick pads, balls and the power kick clip
+check(#Config.PADS >= 4, "need several kick pads for multiplayer")
+check(Config.padAt(Vector3.new(0, 3, 5)) == 3, "standing on the middle pad")
+check(Config.padAt(Vector3.new(7, 3, 5)) == nil, "between pads is not a pad")
+check(Config.padAt(Vector3.new(0, 3, 20)) == nil, "far from pads")
+check(AnimData.avatar.PowerKick ~= nil and AnimData.powerKickContact < AnimData.avatar.PowerKick.len, "PowerKick clip + contact")
+local lastCost = -1
+for _, b in ipairs(Config.BALLS) do
+	check(b.cost > lastCost and b.dist >= 1 and b.luck >= 1, "ball " .. b.id .. " cost/bonus order")
+	lastCost = b.cost
 end
 
 -- every animal in the config has a Blender model with all three clips
