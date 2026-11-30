@@ -375,7 +375,25 @@ def build_ball():
 
 
 # ----------------------------------------------------------------- animals ---
-def eyes(head_c, head_s, color=(0.05, 0.05, 0.05), spread=0.55, h=0.12, white=True):
+def shade(color, f):
+    """f < 1 darkens, f > 1 lightens towards white."""
+    if f <= 1:
+        return tuple(c * f for c in color[:3])
+    t = min(1.0, f - 1)
+    return tuple(c + (1 - c) * t for c in color[:3])
+
+
+def rounded(name, center, size, color, r=0.12, **kw):
+    """Chamfered box: one core box plus two crossing boxes, so edges look rounded
+    instead of sharp. The first box keeps the full height (used as the main part)."""
+    x, y, z = size
+    d = min(size) * r
+    return [box(name, center, (x - 2 * d, y - 2 * d, z), color, **kw),
+            box(name + "_w", center, (x, y - 2 * d, z - 2 * d), color, **kw),
+            box(name + "_d", center, (x - 2 * d, y, z - 2 * d), color, **kw)]
+
+
+def eyes(head_c, head_s, color=(0.05, 0.05, 0.05), spread=0.55, h=0.12, white=True, blush=True):
     hx, hy, hz = head_c
     sx, sy, sz = head_s
     out = []
@@ -383,7 +401,12 @@ def eyes(head_c, head_s, color=(0.05, 0.05, 0.05), spread=0.55, h=0.12, white=Tr
         x = hx + s * sx * spread * 0.5
         if white:
             out.append(box("eyew", (x, hy - sy / 2 - 0.006, hz + sz * h), (sx * 0.22, 0.02, sz * 0.26), (1, 1, 1)))
-        out.append(box("eye", (x - s * sx * 0.03, hy - sy / 2 - 0.018, hz + sz * h - 0.01), (sx * 0.12, 0.02, sz * 0.16), color))
+        px, pz = x - s * sx * 0.03, hz + sz * h - 0.01
+        out.append(box("eye", (px, hy - sy / 2 - 0.018, pz), (sx * 0.12, 0.02, sz * 0.16), color))
+        # sparkle: tiny white highlight in the pupil's top corner
+        out.append(box("eyeglint", (px + sx * 0.025, hy - sy / 2 - 0.03, pz + sz * 0.04), (sx * 0.045, 0.02, sz * 0.05), (1, 1, 1)))
+        if blush:
+            out.append(box("blush", (hx + s * sx * 0.36, hy - sy / 2 - 0.008, hz - sz * 0.1), (sx * 0.13, 0.02, sz * 0.07), (1.0, 0.55, 0.65)))
     return out
 
 
@@ -412,20 +435,42 @@ def quadruped(name, body, leg_h, head, color, head_color=None, leg_color=None,
         bones.append(("wing.R", (-bw / 2, 0, leg_h + bh), (-bw / 2 - wings[0], 0, leg_h + bh + 0.1), "body"))
     arm = make_armature(name, bones)
 
-    parts = [(box("body", (0, 0, bz), body, color), "body"),
-             (box("head", head_c, head, head_color or color), "head")]
-    parts += [(e, "head") for e in eyes(head_c, head)]
+    hc = head_color or color
+    b3, h3 = rounded("body", (0, 0, bz), body, color), rounded("head", head_c, head, hc)
+    parts = [(b3[0], "body"), (h3[0], "head")] + [(o, "body") for o in b3[1:]] + [(o, "head") for o in h3[1:]]
+    parts += [(e, "head") for e in eyes(head_c, head, blush=name not in NO_BLUSH)]
+    # lighter chest / belly patch on the front and under the body
+    parts.append((box("chest", (0, -bd / 2 - 0.008, bz - bh * 0.06), (bw * 0.55, 0.02, bh * 0.6), shade(color, 1.45)), "body"))
+    parts.append((box("belly", (0, 0.0, leg_h - 0.006), (bw * 0.6, bd * 0.7, 0.02), shade(color, 1.35)), "body"))
+    # little mouth under the face
+    parts.append((box("mouth", (0, head_c[1] - hd / 2 - 0.012, head_c[2] - hh * 0.3), (hw * 0.16, 0.02, 0.022), (0.12, 0.05, 0.05)), "head"))
     if neck > 0:
         parts.append((box("neck", (0, -bd / 2 + 0.05, leg_h + bh + neck / 2), (hw * 0.6, hd * 0.6, neck + 0.1), color), "body"))
     for tag, x, y in (("fl", lx, -ly), ("fr", -lx, -ly), ("bl", lx, ly), ("br", -lx, ly)):
-        parts.append((box("leg", (x, y, leg_h / 2), (0.2, 0.2, leg_h + 0.02), leg_color or color), "leg." + tag))
+        lc = leg_color or color
+        parts.append((box("leg", (x, y, leg_h / 2), (0.2, 0.2, leg_h + 0.02), lc), "leg." + tag))
+        # chunky thigh / shoulder where the leg meets the body
+        th = min(0.32, leg_h * 0.55)
+        parts.append((box("thigh", (x, y, leg_h - th / 2 + 0.06), (0.26, 0.3 if tag[0] == "b" else 0.26, th), color), "leg." + tag))
+        # paw with a lighter pad and three toe slits
+        if name in NO_PAWS:
+            continue
+        parts.append((box("paw", (x, y - 0.03, 0.05), (0.26, 0.3, 0.1), shade(lc, 0.82)), "leg." + tag))
+        for t in (-0.065, 0.0, 0.065):
+            parts.append((box("toe", (x + t, y - 0.03 - 0.152, 0.055), (0.022, 0.012, 0.06), shade(lc, 0.45)), "leg." + tag))
     if tail:
         L, tc = tail
         parts.append((box("tail", (0, bd / 2 + L / 2, bz + bh * 0.32), (0.14, L, 0.14), tc, rot=(0.45, 0, 0)), "tail"))
+        parts.append((box("tailbase", (0, bd / 2 + 0.06, bz + bh * 0.24), (0.2, 0.16, 0.2), tc, rot=(0.45, 0, 0)), "tail"))
     if wings:
         L, wc = wings
-        parts.append((box("wingL", (bw / 2 + L / 2, 0, leg_h + bh + 0.05), (L, bd * 0.6, 0.06), wc), "wing.L"))
-        parts.append((box("wingR", (-bw / 2 - L / 2, 0, leg_h + bh + 0.05), (L, bd * 0.6, 0.06), wc), "wing.R"))
+        for s_, bone in ((1, "wing.L"), (-1, "wing.R")):
+            wz = leg_h + bh + 0.05
+            parts.append((box("wing", (s_ * (bw / 2 + L / 2), 0, wz), (L, bd * 0.6, 0.06), wc), bone))
+            parts.append((box("wingbone", (s_ * (bw / 2 + L / 2), -bd * 0.3, wz + 0.04), (L, 0.08, 0.08), shade(wc, 0.7)), bone))
+            for i in range(4):  # feather tips along the back edge
+                fx = s_ * (bw / 2 + L * (0.18 + i * 0.24))
+                parts.append((box("feather", (fx, bd * 0.3 + 0.07, wz - 0.01), (L * 0.2, 0.16 + 0.03 * i, 0.04), shade(wc, 1.25 if i % 2 else 0.85)), bone))
     for bone, c, s, col, kw in extras:
         c = tuple(c[i] + (head_c[i] if bone == "head" else 0) for i in range(3))
         parts.append((box("x", c, s, col, **kw), bone))
@@ -454,14 +499,24 @@ def biped(name, body, leg_h, head, color, head_color=None, leg_color=(1, 0.6, 0.
     ]
     arm = make_armature(name, bones)
     wc = wing_color or color
-    parts = [(box("body", (0, 0, bz), body, color), "body"),
-             (box("head", head_c, head, head_color or color), "head"),
+    b3, h3 = rounded("body", (0, 0, bz), body, color), rounded("head", head_c, head, head_color or color)
+    parts = [(b3[0], "body"), (h3[0], "head"),
              (box("wingL", (bw / 2 + 0.04, 0.02, bz), (0.08, bd * 0.7, bh * 0.6), wc), "wing.L"),
              (box("wingR", (-bw / 2 - 0.04, 0.02, bz), (0.08, bd * 0.7, bh * 0.6), wc), "wing.R")]
-    parts += [(e, "head") for e in eyes(head_c, head)]
+    parts += [(o, "body") for o in b3[1:]] + [(o, "head") for o in h3[1:]]
+    for s_, bone in ((1, "wing.L"), (-1, "wing.R")):
+        # layered feathers: a lighter inner layer and three tips hanging below
+        parts.append((box("wingin", (s_ * (bw / 2 + 0.085), 0.0, bz + bh * 0.08), (0.03, bd * 0.5, bh * 0.36), shade(wc, 1.3)), bone))
+        for i in range(3):
+            parts.append((box("feather", (s_ * (bw / 2 + 0.04), -bd * 0.15 + i * bd * 0.18, bz - bh * 0.32), (0.07, bd * 0.15, bh * (0.18 - 0.03 * i)), shade(wc, 0.8)), bone))
+    parts += [(e, "head") for e in eyes(head_c, head, blush=name not in NO_BLUSH)]
+    if name not in NO_BELLY:
+        parts.append((box("belly", (0, -bd / 2 - 0.008, bz - bh * 0.1), (bw * 0.6, 0.02, bh * 0.55), shade(color, 1.4)), "body"))
     for tag, x in (("fl", 0.14), ("fr", -0.14)):
         parts.append((box("leg", (x, 0, leg_h / 2), (0.08, 0.08, leg_h + 0.02), leg_color), "leg." + tag))
         parts.append((box("foot", (x, -0.07, 0.03), (0.16, 0.2, 0.06), leg_color), "leg." + tag))
+        for t in (-0.05, 0.0, 0.05):  # three toes sticking out front
+            parts.append((box("toe", (x + t, -0.19, 0.025), (0.035, 0.06, 0.05), shade(leg_color, 0.8)), "leg." + tag))
     for bone, c, s, col, kw in extras:
         c = tuple(c[i] + (head_c[i] if bone == "head" else 0) for i in range(3))
         parts.append((box("x", c, s, col, **kw), bone))
@@ -523,6 +578,9 @@ def animal_clips(arm, quad, has_tail, has_wings):
 
 
 ANIMALS = {}
+NO_BLUSH = {"Golem", "MechaRex", "Shark", "Kraken"}
+NO_PAWS = {"Shark", "Kraken", "Turtle"}
+NO_BELLY = {"Penguin"}
 
 
 def animal(fn):
@@ -605,6 +663,15 @@ def lion():
     ex = [("head", (0, 0.07, 0.0), (0.8, 0.22, 0.78), m, {}),
           ("head", (0, -0.29, -0.08), (0.26, 0.14, 0.18), hexc("#ffe0a0"), {}),
           ("head", (0, -0.365, -0.02), (0.1, 0.02, 0.07), b, {})]
+    for i in range(14):  # fluffy mane tufts all around the face
+        a = i / 14 * 2 * math.pi
+        ex.append(("head", (math.cos(a) * 0.43, 0.1, math.sin(a) * 0.41), (0.2, 0.2, 0.17),
+                   m if i % 2 else shade(m, 0.78), {"rot": (0, -a, 0)}))
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.2, 0.08, 0.26), (0.13, 0.08, 0.13), y, {"taper": 0.4}))     # ears
+        ex.append(("head", (sd * 0.2, 0.035, 0.26), (0.07, 0.02, 0.08), hexc("#ffc8a0"), {}))
+        for k in range(3):
+            ex.append(("head", (sd * (0.06 + k * 0.025), -0.365, -0.09 - k * 0.02), (0.014, 0.012, 0.014), b, {}))
     return quadruped("Lion", (0.75, 1.3, 0.62), 0.55, (0.56, 0.5, 0.5), y,
                      tail=(0.7, y), extras=ex + [("tail", (0, 1.32, 1.15), (0.16, 0.16, 0.2), m, {})])
 
@@ -618,6 +685,11 @@ def dragon():
         ex.append(("head", (s * 0.15, 0.08, 0.36), (0.09, 0.09, 0.3), gold, {"taper": 0.1}))
     for i in range(4):
         ex.append(("body", (0, -0.5 + i * 0.33, 1.42), (0.1, 0.14, 0.18), gold, {"taper": 0.2}))
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.1, -0.475, -0.17), (0.04, 0.02, 0.07), (1, 1, 0.92), {}))     # fangs
+        ex.append(("head", (sd * 0.07, -0.476, 0.0), (0.035, 0.02, 0.03), (0.15, 0.02, 0.03), {}))  # nostrils
+    for i in range(4):
+        ex.append(("body", (0, -0.4 + i * 0.27, 0.575), (0.5, 0.2, 0.02), hexc("#ffd98a"), {}))   # belly plates
     return quadruped("Dragon", (0.9, 1.5, 0.75), 0.6, (0.6, 0.58, 0.5), r, leg_color=d,
                      tail=(1.0, r), wings=(1.1, hexc("#ff7a1a")), neck=0.25, extras=ex)
 
