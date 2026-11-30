@@ -29,6 +29,12 @@ CarryFn.Parent = remotes
 local DropFn = Instance.new("RemoteFunction")
 DropFn.Name = "Drop"
 DropFn.Parent = remotes
+local AnnounceFx = Instance.new("RemoteEvent")
+AnnounceFx.Name = "Announce"
+AnnounceFx.Parent = remotes
+local LevelUpFx = Instance.new("RemoteEvent")
+LevelUpFx.Name = "TreadLevelUp"
+LevelUpFx.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -440,7 +446,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
 end
 
 local function incomeOf(p)
@@ -472,6 +478,7 @@ local function publish(player)
 	player:SetAttribute("Money", p.money)
 	player:SetAttribute("Income", incomeOf(p))
 	player:SetAttribute("Strength", p.strength)
+	player:SetAttribute("TreadLevel", p.tlevel or 0)
 	for k, v in pairs(p.up) do
 		player:SetAttribute("Up_" .. k, v)
 	end
@@ -523,6 +530,7 @@ Players.PlayerAdded:Connect(function(player)
 			p.money = tonumber(data.money) or 0
 			p.best = tonumber(data.best) or 0
 			p.strength = tonumber(data.strength) or 0
+			p.tlevel = tonumber(data.tlevel) or 0
 			if type(data.treads) == "table" then
 				for id, v in pairs(data.treads) do
 					if Config.TREADMILL_BY_ID[id] and v then
@@ -589,8 +597,22 @@ task.spawn(function()
 		for player, p in pairs(profiles) do
 			local id = onTreadmill(player)
 			if id and p.treads[id] then
-				p.strength = p.strength + Config.TREADMILL_BY_ID[id].gain
+				local gain = Config.TREADMILL_BY_ID[id].gain
+				p.reps = (p.reps or 0) + 1
+				p.strength = p.strength + gain
+				-- every 5 reps: LEVEL UP with a bonus of 5 more reps
+				if p.reps % 5 == 0 then
+					local bonus = gain * 5
+					p.strength = p.strength + bonus
+					p.tlevel = (p.tlevel or 0) + 1
+					player:SetAttribute("TreadLevel", p.tlevel)
+					LevelUpFx:FireClient(player, bonus)
+				end
+				player:SetAttribute("TreadReps", p.reps)
 				player:SetAttribute("Strength", p.strength)
+			else
+				p.reps = 0
+				player:SetAttribute("TreadReps", 0)
 			end
 		end
 	end
@@ -696,6 +718,10 @@ KickFn.OnServerInvoke = function(player, power)
 		if other ~= player then
 			KickFx:FireClient(other, player, result)
 		end
+	end
+	-- rare catch: tell the whole server (after the ball lands)
+	if animal.odds >= 25 then
+		AnnounceFx:FireAllClients(player.DisplayName, animal.id, result.odds, Config.flightTime(dist) + 0.5)
 	end
 	return result
 end

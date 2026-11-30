@@ -8828,6 +8828,12 @@ CarryFn.Parent = remotes
 local DropFn = Instance.new("RemoteFunction")
 DropFn.Name = "Drop"
 DropFn.Parent = remotes
+local AnnounceFx = Instance.new("RemoteEvent")
+AnnounceFx.Name = "Announce"
+AnnounceFx.Parent = remotes
+local LevelUpFx = Instance.new("RemoteEvent")
+LevelUpFx.Name = "TreadLevelUp"
+LevelUpFx.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -9196,8 +9202,9 @@ local function buildWorld()
 	buildHouse(world)
 	fence(world, Vector3.new(-40, 0, 40), Vector3.new(-8, 0, 40), 4)
 	stall(world, CFrame.new(-2, 0, 50) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
-	giant(world, "dragon", CFrame.new(-74, 0, 58) * CFrame.Angles(0, math.rad(-140), 0), 5, Color3.fromRGB(255, 120, 40))
-	giant(world, "unicorn", CFrame.new(84, 0, 60) * CFrame.Angles(0, math.rad(150), 0), 5, Color3.fromRGB(190, 120, 255))
+	-- animals face -Z; turn them to look at the start area
+	giant(world, "dragon", CFrame.new(-66, 0, 54) * CFrame.Angles(0, math.rad(-52), 0), 6, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(74, 0, 56) * CFrame.Angles(0, math.rad(54), 0), 6, Color3.fromRGB(190, 120, 255))
 	local paths = Instance.new("Folder")
 	paths.Name = "Arrows"
 	paths.Parent = world
@@ -9238,7 +9245,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
 end
 
 local function incomeOf(p)
@@ -9270,6 +9277,7 @@ local function publish(player)
 	player:SetAttribute("Money", p.money)
 	player:SetAttribute("Income", incomeOf(p))
 	player:SetAttribute("Strength", p.strength)
+	player:SetAttribute("TreadLevel", p.tlevel or 0)
 	for k, v in pairs(p.up) do
 		player:SetAttribute("Up_" .. k, v)
 	end
@@ -9321,6 +9329,7 @@ Players.PlayerAdded:Connect(function(player)
 			p.money = tonumber(data.money) or 0
 			p.best = tonumber(data.best) or 0
 			p.strength = tonumber(data.strength) or 0
+			p.tlevel = tonumber(data.tlevel) or 0
 			if type(data.treads) == "table" then
 				for id, v in pairs(data.treads) do
 					if Config.TREADMILL_BY_ID[id] and v then
@@ -9387,8 +9396,22 @@ task.spawn(function()
 		for player, p in pairs(profiles) do
 			local id = onTreadmill(player)
 			if id and p.treads[id] then
-				p.strength = p.strength + Config.TREADMILL_BY_ID[id].gain
+				local gain = Config.TREADMILL_BY_ID[id].gain
+				p.reps = (p.reps or 0) + 1
+				p.strength = p.strength + gain
+				-- every 5 reps: LEVEL UP with a bonus of 5 more reps
+				if p.reps % 5 == 0 then
+					local bonus = gain * 5
+					p.strength = p.strength + bonus
+					p.tlevel = (p.tlevel or 0) + 1
+					player:SetAttribute("TreadLevel", p.tlevel)
+					LevelUpFx:FireClient(player, bonus)
+				end
+				player:SetAttribute("TreadReps", p.reps)
 				player:SetAttribute("Strength", p.strength)
+			else
+				p.reps = 0
+				player:SetAttribute("TreadReps", 0)
 			end
 		end
 	end
@@ -9495,6 +9518,10 @@ KickFn.OnServerInvoke = function(player, power)
 			KickFx:FireClient(other, player, result)
 		end
 	end
+	-- rare catch: tell the whole server (after the ball lands)
+	if animal.odds >= 25 then
+		AnnounceFx:FireAllClients(player.DisplayName, animal.id, result.odds, Config.flightTime(dist) + 0.5)
+	end
 	return result
 end
 
@@ -9576,6 +9603,8 @@ local BuyFn = Remotes:WaitForChild("Buy")
 local KickFx = Remotes:WaitForChild("KickFx")
 local CarryFn = Remotes:WaitForChild("Carry")
 local DropFn = Remotes:WaitForChild("Drop")
+local AnnounceFx = Remotes:WaitForChild("Announce")
+local LevelUpFx = Remotes:WaitForChild("TreadLevelUp")
 
 local camera = workspace.CurrentCamera
 local fx = Instance.new("Folder")
@@ -9646,7 +9675,31 @@ local carryLabel = label({ Text = "Carrying 0/3", Size = UDim2.new(1, -20, 0, 26
 local powerLabel = label({ Text = "Kick power x1", Size = UDim2.new(1, -110, 0, 20), Position = UDim2.fromOffset(10, 36), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), Parent = carryChip })
 local abilityLabel = label({ Text = "Pick up animals in your zoo!", Size = UDim2.new(1, -110, 0, 18), Position = UDim2.fromOffset(10, 60), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), Parent = carryChip })
 local dropBtn = new("TextButton", { Text = "DROP", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(84, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), BackgroundColor3 = Color3.fromRGB(232, 51, 59), Parent = carryChip }, { corner(12), stroke(2), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
-local treadHint = label({ Text = "Running! Jump to get off", Size = UDim2.fromOffset(420, 28), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), TextColor3 = Color3.fromRGB(255, 170, 60), Visible = false, Parent = gui })
+-- treadmill: STOP button and level bar (shown while running)
+local treadHint = new("Frame", { Size = UDim2.fromOffset(360, 120), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local stopBtn = new("TextButton", { Text = "STOP", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(160, 56), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(230, 40, 120), Parent = treadHint }, { corner(14), stroke(4, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+local levelBar = new("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.fromOffset(0, 72), BackgroundColor3 = Color3.fromRGB(30, 30, 40), Parent = treadHint }, { corner(17), stroke(3, Color3.new(0, 0, 0)) })
+local levelFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(60, 170, 255), Parent = levelBar }, { corner(17) })
+local levelText = label({ Text = "Level 1", Size = UDim2.new(0.5, -12, 1, -8), Position = UDim2.fromOffset(12, 4), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Parent = levelBar })
+local repText = label({ Text = "0/5", Size = UDim2.new(0.5, -12, 1, -8), Position = UDim2.new(0.5, 0, 0, 4), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 2, Parent = levelBar })
+local levelUpLabel = label({ Text = "LEVEL UP!", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(520, 80), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), TextColor3 = Color3.fromRGB(255, 220, 40), StrokeT = 5, Visible = false, Parent = gui })
+local levelUpSub = label({ Text = "Kick Power +5", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, 0, 0.45, 0), Position = UDim2.fromScale(0, 1), TextColor3 = Color3.fromRGB(80, 200, 255), StrokeT = 3, Parent = levelUpLabel })
+
+-- tutorial: what to do next, at the top of the screen
+local stepLabel = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(640, 44), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), StrokeT = 4, Parent = gui })
+
+-- cinematic bars + zone banner while the ball flies
+local barTop = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, -0.1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+local barBottom = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+local zoneBanner = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(500, 70), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.11), TextColor3 = Color3.fromRGB(255, 240, 120), StrokeT = 4, Visible = false, Parent = gui })
+
+-- rare catch announcement for the whole server
+local announce = new("Frame", { Size = UDim2.fromOffset(460, 120), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), BackgroundColor3 = Color3.fromRGB(60, 220, 210), Visible = false, ZIndex = 20, Parent = gui }, { corner(18), stroke(4, Color3.new(0, 0, 0)), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(120, 255, 230), Color3.fromRGB(40, 190, 200)) }) })
+label({ Text = "🍀", Size = UDim2.fromOffset(110, 110), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 40), StrokeT = 0, ZIndex = 22, Parent = announce })
+local annWho = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, -90, 0, 26), Position = UDim2.fromOffset(70, 8), StrokeT = 2, ZIndex = 21, Parent = announce })
+local annWhat = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, -90, 0, 44), Position = UDim2.fromOffset(70, 34), StrokeT = 3, ZIndex = 21, Parent = announce })
+local annOdds = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, -90, 0, 26), Position = UDim2.fromOffset(70, 82), StrokeT = 2, ZIndex = 21, Parent = announce })
+label({ Text = "INSANE LUCK!", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(190, 34), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 30, 0, 0), Rotation = 8, TextColor3 = Color3.fromRGB(120, 255, 80), StrokeT = 3, ZIndex = 23, Parent = announce })
 
 -- distance chip (visible while the ball flies)
 local distChip = new("Frame", { Size = UDim2.fromOffset(170, 64), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false, Parent = gui }, { corner(16) })
@@ -9689,9 +9742,10 @@ local message = label({ Text = "", Size = UDim2.fromOffset(460, 34), AnchorPoint
 local perfectLabel = label({ Text = "PERFECT!", Size = UDim2.fromOffset(300, 70), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Rotation = -6, TextColor3 = Color3.fromRGB(255, 207, 51), StrokeT = 4, Visible = false, Parent = gui })
 
 -- catch popup
-local popup = new("Frame", { Size = UDim2.fromOffset(360, 150), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.12), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local popup = new("Frame", { Size = UDim2.fromOffset(380, 150), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.58), BackgroundTransparency = 1, Visible = false, Parent = gui })
 local oddsPill = new("TextLabel", { Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 207, 51), Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(58, 37, 0), Text = "1 in 3", Parent = popup }, { corner(16), new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }) })
-local popName = label({ Text = "", Size = UDim2.new(1, 0, 0, 52), Position = UDim2.fromOffset(0, 36), StrokeT = 4, Parent = popup })
+local popName = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 36), StrokeT = 4, Parent = popup })
+local newBadge = new("TextLabel", { Text = "NEW!", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(110, 46), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 20, 0, 70), Rotation = -12, BackgroundColor3 = Color3.fromRGB(255, 140, 20), Visible = false, Parent = popup }, { corner(10), stroke(4, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
 local popNew = label({ Text = "", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 90), TextColor3 = Color3.fromRGB(255, 207, 51), Parent = popup })
 local popEarn = label({ Text = "", Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 116), TextColor3 = Color3.fromRGB(125, 255, 138), Parent = popup })
 
@@ -9731,6 +9785,8 @@ end
 local function level(id)
 	return player:GetAttribute("Up_" .. id) or 0
 end
+
+local carriedOnce, shopOpened = false, false -- tutorial progress
 
 local function decode(raw, default)
 	if not raw then
@@ -9843,6 +9899,7 @@ local function renderZoo()
 end
 
 upBtn.Activated:Connect(function()
+	shopOpened = true
 	zooPanel.Visible = false
 	upPanel.Visible = not upPanel.Visible
 	renderUpgrades()
@@ -9963,8 +10020,12 @@ local function refreshPen()
 				entry = { rig = rig, text = label({ Text = "", Size = UDim2.fromScale(1, 1), Parent = bb }) }
 				pen[a.id] = entry
 			end
-			local col, row = i % 2, math.floor(i / 2)
-			entry.rig:setCFrame(CFrame.new(23 + col * 11, 0, 13 + row * 7) * CFrame.Angles(0, math.pi / 2, 0))
+			if not entry.pos then
+				entry.pos = Vector3.new(20 + math.random() * 18, 0, 12 + math.random() * 28)
+				entry.wait = math.random() * 2
+				entry.yaw = math.random() * math.pi * 2
+				entry.rig:setCFrame(CFrame.new(entry.pos) * CFrame.Angles(0, entry.yaw, 0))
+			end
 			entry.text.Text = a.name .. " x" .. n
 			i = i + 1
 		elseif entry then
@@ -10105,7 +10166,8 @@ local function showPopup(result)
 	local a = Config.ANIMAL_BY_ID[result.animal]
 	oddsPill.Text = "1 in " .. result.odds
 	popName.Text = a.name
-	popNew.Text = result.isNew and "NEW ANIMAL!" or ("You have " .. (result.count or 1))
+	popNew.Text = result.isNew and "" or ("You have " .. (result.count or 1))
+	newBadge.Visible = result.isNew == true
 	popEarn.Text = "+$" .. Config.format(a.income * (result.gained or 1)) .. "/s" .. ((result.gained or 1) > 1 and "  (x2 Rainbow!)" or "")
 	popup.Visible = true
 end
@@ -10125,7 +10187,23 @@ local function launch(ball, startCF, result, mine)
 		camMode = "follow"
 		camera.CameraType = Enum.CameraType.Scriptable
 		distChip.Visible = true
+		setBars(true)
+		f.lastZone = nil
 	end
+end
+
+local revealPos = nil
+local function setBars(on)
+	TweenService:Create(barTop, TweenInfo.new(0.35), { Position = UDim2.fromScale(0, on and 0 or -0.1) }):Play()
+	TweenService:Create(barBottom, TweenInfo.new(0.35), { Position = UDim2.fromScale(0, on and 0.9 or 1) }):Play()
+end
+
+local function sparkleAt(pos, color, seconds)
+	local p = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(6, 6, 6), CFrame = CFrame.new(pos + Vector3.new(0, 3, 0)), Parent = fx })
+	new("ParticleEmitter", { Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = ColorSequence.new(color), LightEmission = 1, Rate = 40, Lifetime = NumberRange.new(0.8, 1.4), Speed = NumberRange.new(3, 7), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.8), Parent = p })
+	task.delay(seconds, function()
+		p:Destroy()
+	end)
 end
 
 local function onLanded(f)
@@ -10133,6 +10211,10 @@ local function onLanded(f)
 	local animalPos = Vector3.new(f.land.X, 0, f.land.Z - 3)
 	if f.mine then
 		spawnAnimal(result.animal, animalPos, 12)
+		revealPos = animalPos
+		camMode = "reveal"
+		zoneBanner.Visible = false
+		sparkleAt(animalPos, Color3.fromRGB(255, 240, 150), 3)
 		showPopup(result)
 		if result.isNew then
 			zooDot.Visible = true
@@ -10141,8 +10223,9 @@ local function onLanded(f)
 		task.delay(0.7, function()
 			f.ball:show(false)
 		end)
-		task.delay(2.7, function()
+		task.delay(3.2, function()
 			popup.Visible = false
+			setBars(false)
 			camMode = "return"
 			camReturnT = 0
 		end)
@@ -10294,12 +10377,21 @@ local function refreshStrength()
 	local s = player:GetAttribute("Strength") or 0
 	strLabel.Text = Config.format(s)
 	if s > lastStrength and onTread then
-		strGain.Text = "+" .. Config.format(s - lastStrength) .. " Strength"
-		strGain.Position = UDim2.fromScale(0.5, 0.42)
-		strGain.TextTransparency = 0
-		strGain.Visible = true
-		TweenService:Create(strGain, TweenInfo.new(0.45), { Position = UDim2.fromScale(0.5, 0.36), TextTransparency = 0.6 }):Play()
+		local head = player.Character and player.Character:FindFirstChild("Head")
+		if head then
+			local bb = new("BillboardGui", { Size = UDim2.fromOffset(160, 40), StudsOffsetWorldSpace = Vector3.new(math.random() * 2 - 1, 2, 0), AlwaysOnTop = true, Adornee = head, Parent = gui })
+			local l = label({ Text = "+" .. Config.format(s - lastStrength) .. " 💪", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(80, 200, 255), StrokeT = 3, Parent = bb })
+			TweenService:Create(bb, TweenInfo.new(0.9), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 3, 0) }):Play()
+			TweenService:Create(l, TweenInfo.new(0.9), { TextTransparency = 1 }):Play()
+			task.delay(0.95, function()
+				bb:Destroy()
+			end)
+		end
+		local reps = player:GetAttribute("TreadReps") or 0
+		repText.Text = (reps % 5) .. "/5"
+		levelFill:TweenSize(UDim2.fromScale((reps % 5) / 5, 1), Enum.EasingDirection.Out, Enum.EasingStyle.Quad, 0.25, true)
 	end
+	levelText.Text = "Level " .. ((player:GetAttribute("TreadLevel") or 0) + 1)
 	lastStrength = s
 end
 player:GetAttributeChangedSignal("Strength"):Connect(refreshStrength)
@@ -10380,6 +10472,37 @@ local function stepTread()
 	end
 end
 
+stopBtn.Activated:Connect(function()
+	local hrp, hum = groundUnder(player.Character)
+	leaveTread(hrp, hum)
+end)
+
+LevelUpFx.OnClientEvent:Connect(function(bonus)
+	levelUpSub.Text = "Kick Power +" .. Config.format(bonus)
+	levelUpLabel.Size = UDim2.fromOffset(260, 40)
+	levelUpLabel.Visible = true
+	TweenService:Create(levelUpLabel, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(520, 80) }):Play()
+	task.delay(1.6, function()
+		levelUpLabel.Visible = false
+	end)
+end)
+
+AnnounceFx.OnClientEvent:Connect(function(who, animalId, odds, delaySec)
+	task.delay(delaySec or 0, function()
+		local a = Config.ANIMAL_BY_ID[animalId]
+		if not a then
+			return
+		end
+		annWho.Text = string.upper(who) .. " CAUGHT"
+		annWhat.Text = string.upper(a.name)
+		annOdds.Text = "1 in " .. odds
+		announce.Visible = true
+		task.delay(4, function()
+			announce.Visible = false
+		end)
+	end)
+end)
+
 UserInputService.JumpRequest:Connect(function()
 	if onTread then
 		local hrp, hum = groundUnder(player.Character)
@@ -10390,6 +10513,7 @@ end)
 -- the SHOP stall opens the shop
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "ShopPrompt" then
+		shopOpened = true
 		zooPanel.Visible = false
 		upPanel.Visible = true
 		renderUpgrades()
@@ -10400,7 +10524,7 @@ end)
 local MUSIC = { 1839893369, 1844390070, 9043824232 } -- free tracks from the Roblox audio library
 local music = new("Sound", { Name = "KickZooMusic", Volume = 0.3, Parent = game:GetService("SoundService") })
 local musicOn = true
-local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 40, 0.5, 140), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(16, 6), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
 musicBtn.Activated:Connect(function()
 	musicOn = not musicOn
 	musicBtn.Text = musicOn and "🔊" or "🔇"
@@ -10416,10 +10540,17 @@ task.spawn(function()
 		i = i % #MUSIC + 1
 		music.SoundId = "rbxassetid://" .. MUSIC[i]
 		music.TimePosition = 0
-		if musicOn then
-			music:Play()
+		local t0 = os.clock()
+		while not music.IsLoaded and os.clock() - t0 < 10 do
+			task.wait(0.2)
 		end
-		music.Ended:Wait()
+		if music.IsLoaded then
+			music:Play()
+			if not musicOn then
+				music:Pause()
+			end
+			music.Ended:Wait()
+		end
 	end
 end)
 
@@ -10428,6 +10559,135 @@ refreshPen()
 refreshCarry()
 refreshStrength()
 refreshTreads()
+
+------------------------------------------------------- pen animals wander
+local PEN_MIN, PEN_MAX = Vector3.new(20, 0, 12), Vector3.new(38, 0, 40)
+local function stepPen(dt)
+	for _, e in pairs(pen) do
+		if e.pos then
+			if e.wait > 0 then
+				e.wait = e.wait - dt
+				e.hop = 0
+			else
+				if not e.target then
+					e.target = Vector3.new(PEN_MIN.X + math.random() * (PEN_MAX.X - PEN_MIN.X), 0, PEN_MIN.Z + math.random() * (PEN_MAX.Z - PEN_MIN.Z))
+				end
+				local d = e.target - e.pos
+				if d.Magnitude < 0.5 then
+					e.target = nil
+					e.wait = 1 + math.random() * 3
+					if math.random() < 0.4 then
+						e.rig:play("Eat", { loop = false })
+						task.delay(1.2, function()
+							e.rig:play("Idle")
+						end)
+					end
+				else
+					local step = math.min(d.Magnitude, 5 * dt)
+					e.pos = e.pos + d.Unit * step
+					-- animals face -Z, so turn -Z towards where they walk
+					e.yaw = math.atan2(-d.X, -d.Z)
+					e.hop = (e.hop or 0) + dt * 10
+				end
+			end
+			local y = math.abs(math.sin(e.hop or 0)) * 0.5
+			e.rig:setCFrame(CFrame.new(e.pos + Vector3.new(0, y, 0)) * CFrame.Angles(0, e.yaw, 0))
+		end
+	end
+end
+
+----------------------------------------------------------------- tutorial
+local GUIDE = {
+	kick = Vector3.new(0, 0, 4),
+	pen = Vector3.new(29, 0, 26),
+	tread = Vector3.new(-37, 0, 32),
+	shop = Vector3.new(-2, 0, 45),
+}
+local guideMarker = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Parent = fx })
+local markerGui = new("BillboardGui", { Size = UDim2.fromOffset(70, 70), AlwaysOnTop = true, Adornee = guideMarker, Enabled = false, Parent = gui })
+label({ Text = "▼", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(255, 214, 10), StrokeT = 4, Parent = markerGui })
+local chevrons = {}
+for i = 1, 8 do
+	local m = new("Model", { Name = "GuideArrow", Parent = fx })
+	local bars = {}
+	for _, s in ipairs({ -1, 1 }) do
+		table.insert(bars, { s = s, part = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 214, 10), Size = Vector3.new(0.7, 0.15, 1.9), Parent = m }) })
+	end
+	chevrons[i] = bars
+end
+local guideT = 0
+
+local function totalZoo()
+	local n = 0
+	for _, c in pairs(zoo()) do
+		n = n + c
+	end
+	return n
+end
+
+local function currentStep()
+	local n = totalZoo()
+	if #pets() > 0 then
+		carriedOnce = true
+	end
+	if n == 0 then
+		return "Press KICK when the marker is at the top!", nil
+	elseif not carriedOnce then
+		return "Pick up your animal in MY ZOO (press R)", GUIDE.pen
+	elseif (player:GetAttribute("Strength") or 0) < 10 then
+		return "Run on the treadmill to get stronger!", GUIDE.tread
+	elseif n < 4 then
+		return "Kick again - go farther!", GUIDE.kick
+	elseif not shopOpened and (player:GetAttribute("Money") or 0) >= 60 then
+		return "Buy upgrades at the SHOP (press R)", GUIDE.shop
+	end
+	return nil, nil
+end
+
+local function hideChevrons()
+	for _, bars in ipairs(chevrons) do
+		for _, b in ipairs(bars) do
+			b.part.Transparency = 1
+		end
+	end
+end
+
+local function stepGuide(dt)
+	guideT = guideT + dt
+	local text, target = currentStep()
+	local busy = not ready or onTread or camMode ~= "player"
+	stepLabel.Text = text or ""
+	stepLabel.Visible = text ~= nil and camMode == "player" and not onTread
+	local hrp = groundUnder(player.Character)
+	if busy or not target or not hrp then
+		markerGui.Enabled = false
+		hideChevrons()
+		return
+	end
+	guideMarker.CFrame = CFrame.new(target + Vector3.new(0, 7 + math.sin(guideT * 4) * 0.8, 0))
+	markerGui.Enabled = true
+	local from = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
+	local d = target - from
+	local dist = d.Magnitude
+	local dir = dist > 0.01 and d.Unit or Vector3.new(0, 0, -1)
+	local slide = (guideT * 4) % 3
+	for i, bars in ipairs(chevrons) do
+		local along = 3 + (i - 1) * 3 + slide
+		if along < dist - 2 then
+			local pos = from + dir * along + Vector3.new(0, 0.15, 0)
+			local cf = CFrame.lookAt(pos, pos + dir)
+			for _, b in ipairs(bars) do
+				b.part.Transparency = 0.1
+				b.part.CFrame = cf * CFrame.new(b.s * 0.55, 0, 0) * CFrame.Angles(0, b.s * math.rad(45), 0)
+			end
+		else
+			for _, b in ipairs(bars) do
+				b.part.Transparency = 1
+			end
+		end
+	end
+end
+hint.Visible = false
 
 ---------------------------------------------------------------------- loop
 RunService.RenderStepped:Connect(function(dt)
@@ -10464,7 +10724,16 @@ RunService.RenderStepped:Connect(function(dt)
 			camTarget = pos
 			local d = math.max(0, Config.KICK_LINE_Z - pos.Z)
 			distLabel.Text = math.floor(d) .. " m"
-			zoneLabel.Text = Config.zoneAt(d).name
+			local z = Config.zoneAt(d)
+			zoneLabel.Text = z.name
+			if f.lastZone ~= z.id then
+				f.lastZone = z.id
+				zoneBanner.Text = z.name
+				zoneBanner.TextColor3 = z.color:Lerp(WHITE, 0.35)
+				zoneBanner.Size = UDim2.fromOffset(300, 40)
+				zoneBanner.Visible = true
+				TweenService:Create(zoneBanner, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(500, 70) }):Play()
+			end
 		end
 		if t >= 1 then
 			table.remove(flights, i)
@@ -10476,6 +10745,9 @@ RunService.RenderStepped:Connect(function(dt)
 	if camMode == "follow" and camTarget then
 		local want = CFrame.lookAt(camTarget + Vector3.new(-7, 7 + math.max(0, camTarget.Y) * 0.35, 18), camTarget + Vector3.new(0, 0, -10))
 		camera.CFrame = camera.CFrame:Lerp(want, 1 - 0.002 ^ dt)
+	elseif camMode == "reveal" and revealPos then
+		local want = CFrame.lookAt(revealPos + Vector3.new(4, 5, 11), revealPos + Vector3.new(0, 2.5, 0))
+		camera.CFrame = camera.CFrame:Lerp(want, 1 - 0.01 ^ dt)
 	elseif camMode == "return" then
 		camReturnT = camReturnT + dt
 		local hrp = groundUnder(player.Character)
@@ -10493,6 +10765,8 @@ RunService.RenderStepped:Connect(function(dt)
 
 	stepTread()
 	placeCarried()
+	stepPen(dt)
+	stepGuide(dt)
 	BlockRig.stepAll(dt)
 end)
 
