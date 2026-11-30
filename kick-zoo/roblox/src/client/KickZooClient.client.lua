@@ -951,35 +951,64 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(promp
 end)
 
 ------------------------------------------------------------------ music
-local MUSIC = { 1839893369, 1844390070, 9043824232 } -- free tracks from the Roblox audio library
-local music = new("Sound", { Name = "KickZooMusic", Volume = 0.3, Parent = game:GetService("SoundService") })
+-- soft, relaxed free tracks from the Roblox audio library (APM)
+local MUSIC = { 1846889412, 1840993532, 1839639646, 1839893180, 1842310725 }
+local MUSIC_VOL = 0.14
+local musicGroup = new("SoundGroup", { Name = "KickZooMusicGroup", Volume = 1, Parent = game:GetService("SoundService") })
+local music = new("Sound", { Name = "KickZooMusic", Volume = 0, SoundGroup = musicGroup, Parent = game:GetService("SoundService") }, {
+	-- take the sharp highs off so it does not get tiring
+	new("EqualizerSoundEffect", { HighGain = -9, MidGain = -2, LowGain = 1 }),
+})
 local musicOn = true
 local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(16, 6), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
 musicBtn.Activated:Connect(function()
 	musicOn = not musicOn
 	musicBtn.Text = musicOn and "🔊" or "🔇"
-	if musicOn then
-		music:Resume()
-	else
-		music:Pause()
-	end
+	musicGroup.Volume = musicOn and 1 or 0
 end)
+local function fadeMusic(to, time)
+	TweenService:Create(music, TweenInfo.new(time), { Volume = to }):Play()
+end
 task.spawn(function()
-	local i = 0
+	local order = {}
+	for k = 1, #MUSIC do
+		order[k] = MUSIC[k]
+	end
+	local i = #order
 	while true do
-		i = i % #MUSIC + 1
-		music.SoundId = "rbxassetid://" .. MUSIC[i]
+		i += 1
+		if i > #order then -- reshuffle each round so it never feels repetitive
+			for k = #order, 2, -1 do
+				local j = math.random(k)
+				order[k], order[j] = order[j], order[k]
+			end
+			i = 1
+		end
+		music.SoundId = "rbxassetid://" .. order[i]
 		music.TimePosition = 0
 		local t0 = os.clock()
 		while not music.IsLoaded and os.clock() - t0 < 10 do
 			task.wait(0.2)
 		end
 		if music.IsLoaded then
+			music.Volume = 0
 			music:Play()
-			if not musicOn then
-				music:Pause()
+			fadeMusic(MUSIC_VOL, 4)
+			-- play at most ~2.5 minutes, then fade out
+			local len = math.min(music.TimeLength, 150)
+			while music.IsPlaying do
+				if music.TimePosition >= len - 4 then
+					break
+				end
+				task.wait(0.5)
 			end
-			music.Ended:Wait()
+			fadeMusic(0, 4)
+			task.wait(4)
+			music:Stop()
+			-- a quiet break between songs
+			task.wait(math.random(25, 45))
+		else
+			task.wait(2)
 		end
 	end
 end)
