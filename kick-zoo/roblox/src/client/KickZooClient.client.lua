@@ -588,6 +588,7 @@ local function showPopup(result)
 end
 
 -- start a ball flight for any kicker
+local setBars -- defined below
 local function launch(ball, startCF, result, mine)
 	local land = Vector3.new(result.landX, 1, Config.KICK_LINE_Z - result.dist)
 	local f = {
@@ -608,7 +609,7 @@ local function launch(ball, startCF, result, mine)
 end
 
 local revealPos = nil
-local function setBars(on)
+function setBars(on)
 	if on then
 		barTop.Visible = true
 		barBottom.Visible = true
