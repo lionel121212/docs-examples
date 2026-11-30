@@ -3,31 +3,47 @@ local Config = {}
 
 Config.FIELD_WIDTH = 80          -- studs
 Config.KICK_LINE_Z = 0           -- distance is measured from here towards -Z
-Config.KICK_AREA = { minZ = -6, maxZ = 46, halfX = 38 }
+Config.KICK_AREA = { minZ = -6, maxZ = 70, halfX = 38 }
 Config.KICK_COOLDOWN = 3.6       -- seconds between kicks (server-enforced)
 Config.PERFECT_AT = 0.88         -- meter value that counts as a "PERFECT" kick
 Config.MAX_DISTANCE = 815
+Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
 
 Config.ZONES = {
-	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  ground = Color3.fromRGB(95, 207, 74),  ground2 = Color3.fromRGB(82, 189, 63),  props = { "Tree", "Bush" } },
-	{ id = "desert", name = "Desert", from = 80,  to = 200, ground = Color3.fromRGB(240, 207, 114), ground2 = Color3.fromRGB(228, 192, 99), props = { "Cactus", "Skull" } },
-	{ id = "snow",   name = "Snow",   from = 200, to = 360, ground = Color3.fromRGB(238, 246, 255), ground2 = Color3.fromRGB(219, 233, 247), props = { "Pine", "SnowRock" } },
-	{ id = "lava",   name = "Lava",   from = 360, to = 560, ground = Color3.fromRGB(74, 29, 29),   ground2 = Color3.fromRGB(92, 34, 34),   props = { "LavaRock" } },
-	{ id = "cosmic", name = "Cosmic", from = 560, to = 820, ground = Color3.fromRGB(106, 63, 200), ground2 = Color3.fromRGB(90, 50, 176),  props = { "Crystal" } },
+	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  material = "Grass",       color = Color3.fromRGB(96, 196, 72),  props = { "Tree", "Bush" } },
+	{ id = "desert", name = "Desert", from = 80,  to = 200, material = "Sand",        color = Color3.fromRGB(240, 207, 120), props = { "Cactus", "Skull" } },
+	{ id = "snow",   name = "Snow",   from = 200, to = 360, material = "Snow",        color = Color3.fromRGB(240, 248, 255), props = { "Pine", "SnowRock" } },
+	{ id = "lava",   name = "Lava",   from = 360, to = 560, material = "CrackedLava", color = Color3.fromRGB(110, 40, 30),   props = { "LavaRock" } },
+	{ id = "cosmic", name = "Cosmic", from = 560, to = 820, material = "Salt",        color = Color3.fromRGB(120, 80, 220),  props = { "Crystal" } },
 }
 
--- odds = "1 in N" inside its zone, income = money per second for each one you own
+-- odds   = "1 in N" inside its zone
+-- income = money per second for each one you own
+-- power  = extra kick power while it follows you (+0.3 = +30%)
+-- ability = special power only this animal has (while it follows you)
 Config.ANIMALS = {
-	{ id = "chick",      name = "Chick",      zone = "meadow", odds = 2,   income = 1 },
-	{ id = "bunny",      name = "Bunny",      zone = "meadow", odds = 3,   income = 2 },
-	{ id = "piglet",     name = "Piglet",     zone = "meadow", odds = 8,   income = 6 },
-	{ id = "turtle",     name = "Turtle",     zone = "desert", odds = 3,   income = 15 },
-	{ id = "fox",        name = "Fox",        zone = "desert", odds = 12,  income = 45 },
-	{ id = "penguin",    name = "Penguin",    zone = "snow",   odds = 4,   income = 120 },
-	{ id = "polar_bear", name = "Polar Bear", zone = "snow",   odds = 25,  income = 500 },
-	{ id = "lion",       name = "Lion",       zone = "lava",   odds = 6,   income = 1500 },
-	{ id = "dragon",     name = "Dragon",     zone = "lava",   odds = 60,  income = 12000 },
-	{ id = "unicorn",    name = "Unicorn",    zone = "cosmic", odds = 150, income = 80000 },
+	{ id = "chick",      name = "Chick",      zone = "meadow", odds = 2,   income = 1,     power = 0.10 },
+	{ id = "bunny",      name = "Bunny",      zone = "meadow", odds = 3,   income = 2,     power = 0.15, ability = "hop" },
+	{ id = "piglet",     name = "Piglet",     zone = "meadow", odds = 8,   income = 6,     power = 0.30, ability = "piggybank" },
+	{ id = "turtle",     name = "Turtle",     zone = "desert", odds = 3,   income = 15,    power = 0.50, ability = "calm" },
+	{ id = "fox",        name = "Fox",        zone = "desert", odds = 12,  income = 45,    power = 1.00, ability = "lucky" },
+	{ id = "penguin",    name = "Penguin",    zone = "snow",   odds = 4,   income = 120,   power = 1.50, ability = "aim" },
+	{ id = "polar_bear", name = "Polar Bear", zone = "snow",   odds = 25,  income = 500,   power = 3.00, ability = "iceslide" },
+	{ id = "lion",       name = "Lion",       zone = "lava",   odds = 6,   income = 1500,  power = 5.00, ability = "king" },
+	{ id = "dragon",     name = "Dragon",     zone = "lava",   odds = 60,  income = 12000, power = 12.0, ability = "fire" },
+	{ id = "unicorn",    name = "Unicorn",    zone = "cosmic", odds = 150, income = 80000, power = 30.0, ability = "rainbow" },
+}
+
+Config.ABILITIES = {
+	hop       = { name = "Bunny Hop",    desc = "You run 50% faster" },
+	piggybank = { name = "Piggy Bank",   desc = "+20% money from your zoo" },
+	calm      = { name = "Slow and Steady", desc = "Power meter moves 30% slower" },
+	lucky     = { name = "Lucky Tail",   desc = "Rare animals x1.5 more likely" },
+	aim       = { name = "Perfect Aim",  desc = "Bigger PERFECT zone on the meter" },
+	iceslide  = { name = "Ice Slide",    desc = "The ball slides 15% farther" },
+	king      = { name = "King's Roar",  desc = "+50% money from your zoo" },
+	fire      = { name = "Fire Kick",    desc = "Flaming ball flies 25% farther" },
+	rainbow   = { name = "Rainbow Magic", desc = "Every animal you catch counts twice" },
 }
 
 Config.ANIMAL_BY_ID = {}
@@ -35,8 +51,17 @@ for _, a in ipairs(Config.ANIMALS) do
 	Config.ANIMAL_BY_ID[a.id] = a
 end
 
-function Config.maxDistance(level)
-	return math.min(800, 38 * 1.17 ^ level)
+-- Treadmills: run on them to get Strength. Better ones cost money.
+Config.TREADMILLS = {
+	{ id = "basic",   name = "Basic",   gain = 1,   cost = 0,       color = Color3.fromRGB(80, 170, 255) },
+	{ id = "silver",  name = "Silver",  gain = 5,   cost = 250,     color = Color3.fromRGB(200, 210, 225) },
+	{ id = "gold",    name = "Gold",    gain = 25,  cost = 6000,    color = Color3.fromRGB(255, 200, 40) },
+	{ id = "diamond", name = "Diamond", gain = 120, cost = 150000,  color = Color3.fromRGB(90, 240, 255) },
+	{ id = "rainbow", name = "Rainbow", gain = 600, cost = 3000000, color = Color3.fromRGB(255, 90, 200) },
+}
+Config.TREADMILL_BY_ID = {}
+for _, t in ipairs(Config.TREADMILLS) do
+	Config.TREADMILL_BY_ID[t.id] = t
 end
 
 function Config.luckMult(level)
@@ -49,9 +74,9 @@ end
 
 Config.UPGRADES = {
 	{
-		id = "leg", name = "Kick Power", max = 40,
-		cost = function(l) return math.floor(12 * 1.55 ^ l + 0.5) end,
-		desc = function(l) return string.format("Max range: %d m", math.floor(Config.maxDistance(l))) end,
+		id = "slots", name = "Pet Slots", max = 3,
+		cost = function(l) return ({ 2000, 50000, 1000000 })[l + 1] or 0 end,
+		desc = function(l) return string.format("Take %d animals with you", 3 + l) end,
 	},
 	{
 		id = "luck", name = "Luck", max = 20,
@@ -70,6 +95,53 @@ for _, u in ipairs(Config.UPGRADES) do
 	Config.UPGRADE_BY_ID[u.id] = u
 end
 
+-- What the animals that follow you add up to.
+-- pets: list of animal ids. Returns { mult = power multiplier, abilities = set }
+function Config.petEffects(pets)
+	local mult, abilities = 1, {}
+	for _, id in ipairs(pets or {}) do
+		local a = Config.ANIMAL_BY_ID[id]
+		if a then
+			mult = mult + a.power
+			if a.ability then
+				abilities[a.ability] = true
+			end
+		end
+	end
+	return { mult = mult, abilities = abilities }
+end
+
+function Config.kickPower(strength, pets)
+	return (10 + strength) * Config.petEffects(pets).mult
+end
+
+function Config.maxDistance(power)
+	return math.min(800, 38 * (math.max(power, 10) / 10) ^ 0.42)
+end
+
+function Config.perfectAt(abilities)
+	return abilities.aim and 0.78 or Config.PERFECT_AT
+end
+
+-- distance for a meter value (0..1), strength and the pets that follow you
+function Config.kickDistance(meter, strength, pets)
+	local fx = Config.petEffects(pets)
+	local perfect = meter >= Config.perfectAt(fx.abilities)
+	local d = Config.maxDistance((10 + strength) * fx.mult) * (0.15 + 0.85 * meter ^ 1.3)
+	if perfect then d = d * 1.15 end
+	if fx.abilities.fire then d = d * 1.25 end
+	if fx.abilities.iceslide then d = d * 1.15 end
+	return math.clamp(d, 6, Config.MAX_DISTANCE), perfect
+end
+
+function Config.incomeMult(pets)
+	local ab = Config.petEffects(pets).abilities
+	local m = 1
+	if ab.piggybank then m = m * 1.2 end
+	if ab.king then m = m * 1.5 end
+	return m
+end
+
 function Config.zoneAt(dist)
 	for _, z in ipairs(Config.ZONES) do
 		if dist >= z.from and dist < z.to then
@@ -77,16 +149,6 @@ function Config.zoneAt(dist)
 		end
 	end
 	return Config.ZONES[#Config.ZONES]
-end
-
--- distance for a given meter value (0..1)
-function Config.kickDistance(power, legLevel)
-	local perfect = power >= Config.PERFECT_AT
-	local d = Config.maxDistance(legLevel) * (0.15 + 0.85 * power ^ 1.3)
-	if perfect then
-		d = d * 1.15
-	end
-	return math.clamp(d, 6, Config.MAX_DISTANCE), perfect
 end
 
 function Config.flightTime(dist)

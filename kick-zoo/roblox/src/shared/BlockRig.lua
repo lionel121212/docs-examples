@@ -14,7 +14,17 @@ local function toCF(t)
 end
 BlockRig.toCF = toCF
 
-local function makePart(p, parent)
+local ACCENT = "255,0,255" -- Blender placeholder colour, replaced by opts.accent
+
+local function scaled(cf, s)
+	if s == 1 then
+		return cf
+	end
+	return CFrame.new(cf.Position * s) * cf.Rotation
+end
+
+local function makePart(p, parent, s, accent)
+	s = s or 1
 	local part = Instance.new("Part")
 	part.Anchored = true
 	part.CanCollide = false
@@ -22,20 +32,30 @@ local function makePart(p, parent)
 	part.CanTouch = false
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Size = Vector3.new(math.max(p.s[1], 0.05), math.max(p.s[2], 0.05), math.max(p.s[3], 0.05))
-	part.Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3])
+	part.Size = Vector3.new(math.max(p.s[1] * s, 0.05), math.max(p.s[2] * s, 0.05), math.max(p.s[3] * s, 0.05))
+	local key = p.c[1] .. "," .. p.c[2] .. "," .. p.c[3]
+	if accent and key == ACCENT then
+		part.Color = accent
+	else
+		part.Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3])
+	end
 	part.Material = p.n and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	part.Parent = parent
 	return part
 end
 
--- A model that never moves (trees, rocks...).
-function BlockRig.buildStatic(data, cframe, parent, name)
+-- A model that never moves (trees, rocks, treadmills...). opts: accent (Color3), collide (bool)
+function BlockRig.buildStatic(data, cframe, parent, name, opts)
+	opts = opts or {}
 	local model = Instance.new("Model")
 	model.Name = name or "Prop"
 	for _, p in ipairs(data.parts) do
-		local part = makePart(p, model)
+		local part = makePart(p, model, 1, opts.accent)
 		part.CFrame = cframe * toCF(p.cf)
+		if opts.collide then
+			part.CanCollide = true
+			part.CanQuery = true
+		end
 	end
 	model.Parent = parent
 	return model
@@ -73,10 +93,12 @@ local function sample(clip, bone, time)
 	return c1:Lerp(c2, a)
 end
 
--- An animated model (animals).
-function BlockRig.new(data, parent, name)
+-- An animated model (animals). opts: scale (number), outline (Color3)
+function BlockRig.new(data, parent, name, opts)
+	opts = opts or {}
 	local self = setmetatable({}, BlockRig)
 	self.data = data
+	self.scale = opts.scale or 1
 	self.model = Instance.new("Model")
 	self.model.Name = name or "Rig"
 	self.parts = {}
@@ -84,12 +106,20 @@ function BlockRig.new(data, parent, name)
 	self.bone = {}
 	self.cframes = {}
 	for i, p in ipairs(data.parts) do
-		self.parts[i] = makePart(p, self.model)
-		self.rest[i] = toCF(p.cf)
+		self.parts[i] = makePart(p, self.model, self.scale)
+		self.rest[i] = scaled(toCF(p.cf), self.scale)
 		self.bone[i] = p.b
 		self.cframes[i] = self.rest[i]
 	end
 	self.CFrame = IDENTITY
+	if opts.outline then
+		local h = Instance.new("Highlight")
+		h.FillTransparency = 1
+		h.OutlineColor = opts.outline
+		h.OutlineTransparency = 0
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.Parent = self.model
+	end
 	self.model.Parent = parent
 	self.cur = nil
 	self.prev = nil
@@ -161,6 +191,7 @@ function BlockRig:update(dt)
 				if prev then
 					d = sample(prev.clip, b, prev.time):Lerp(d, w)
 				end
+				d = scaled(d, self.scale)
 			end
 			boneCF[b] = d
 		end

@@ -29,7 +29,8 @@ from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 import build_assets as BA  # noqa: E402
 
 OUT = os.path.normpath(os.path.join(HERE, "..", "roblox", "src", "shared"))
-ANIMAL_SCALE = 2.5   # Blender metres -> studs for animals/props
+ANIMAL_SCALE = 3.2   # Blender metres -> studs for animals
+PROP_SCALE = 2.5     # Blender metres -> studs for props
 SAMPLE_STEP = 2      # sample every 2nd frame (15 fps) for animal clips
 
 # Blender (x, y, z) -> Roblox (-x, z, y)
@@ -164,9 +165,35 @@ def export_props():
     for root in _exported["props.glb"]:
         if root.name in ("Star", "Spot"):
             continue
-        parts = [part_entry(ob, 0, part_rest(ob), ANIMAL_SCALE) for ob in root.children if "kz_center" in ob]
+        parts = [part_entry(ob, 0, part_rest(ob), PROP_SCALE) for ob in root.children if "kz_center" in ob]
         props[root.name] = {"bones": [], "parts": parts, "clips": {}}
+    props["Treadmill"] = build_treadmill()
     return props
+
+
+ACCENT = (1.0, 0.0, 1.0)  # placeholder colour, replaced in Roblox by the treadmill tier colour
+
+
+def build_treadmill():
+    """Treadmill: the runner faces -Y (Roblox -Z), the console is in front."""
+    BA.reset_scene()
+    box = BA.box
+    dark, grey, black = BA.hexc("#2b2f3a"), BA.hexc("#9aa3b5"), BA.hexc("#111318")
+    obs = [
+        box("base", (0, 0, 0.15), (2.2, 4.2, 0.3), grey),
+        box("side.L", (1.02, 0, 0.33), (0.16, 4.2, 0.12), ACCENT),
+        box("side.R", (-1.02, 0, 0.33), (0.16, 4.2, 0.12), ACCENT),
+        box("belt", (0, 0.05, 0.32), (1.8, 3.8, 0.06), dark),
+        box("roller.F", (0, -1.95, 0.3), (1.9, 0.25, 0.25), black),
+        box("roller.B", (0, 2.0, 0.3), (1.9, 0.25, 0.25), black),
+        box("post.L", (0.95, -1.85, 1.1), (0.14, 0.14, 1.6), grey, rot=(0.2, 0, 0)),
+        box("post.R", (-0.95, -1.85, 1.1), (0.14, 0.14, 1.6), grey, rot=(0.2, 0, 0)),
+        box("rail.L", (0.95, -1.1, 1.45), (0.12, 1.5, 0.12), ACCENT),
+        box("rail.R", (-0.95, -1.1, 1.45), (0.12, 1.5, 0.12), ACCENT),
+        box("console", (0, -2.0, 1.9), (2.0, 0.35, 0.55), ACCENT, rot=(-0.35, 0, 0)),
+        box("screen", (0, -1.83, 1.95), (1.2, 0.04, 0.32), (0.25, 0.9, 1.0), emit=2.0, rot=(-0.35, 0, 0)),
+    ]
+    return {"bones": [], "parts": [part_entry(ob, 0, part_rest(ob), PROP_SCALE) for ob in obs], "clips": {}}
 
 
 # ---------------------------------------------------------- R15 avatar rig ---
@@ -227,6 +254,23 @@ def build_r15():
         c.k(f, "RightHip", swing=rhip)
         c.k(f, "RightKnee", swing=rkn)
         c.k(f, "RightAnkle", swing=0.3 * rhip / 1.7)
+    c.done()
+
+    # Run (0.67 s loop): treadmill running, legs and arms swing opposite
+    c = BA.Clip(arm, "Run")
+    for f, s in ((0, 1), (10, -1), (20, 1)):
+        c.k(f, "LeftHip", swing=0.85 * s)
+        c.k(f, "RightHip", swing=-0.85 * s)
+        c.k(f, "LeftKnee", swing=-0.25 if s > 0 else -1.3)
+        c.k(f, "RightKnee", swing=-1.3 if s > 0 else -0.25)
+        c.k(f, "LeftShoulder", swing=-0.75 * s)
+        c.k(f, "RightShoulder", swing=0.75 * s)
+        c.k(f, "LeftElbow", swing=1.0)
+        c.k(f, "RightElbow", swing=1.0)
+        c.k(f, "Waist", swing=0.15, twist=0.12 * s)
+        c.k(f, "Neck", swing=-0.1)
+    for f, z in ((0, 0), (5, 0.25), (10, 0), (15, 0.25), (20, 0)):
+        c.k(f, "Root", loc=(0, z, 0))
     c.done()
 
     # Cheer (1 s): crouch, jump with both arms up, land

@@ -25,8 +25,9 @@ end
 
 local playing = setmetatable({}, { __mode = "k" })
 
--- Returns true if the clip started (needs an R15 character).
-function AvatarAnim.play(character, clipName)
+-- Returns true if the clip started (needs an R15 character). opts.loop keeps it running until stop().
+function AvatarAnim.play(character, clipName, opts)
+	local loop = opts and opts.loop
 	local clip = AnimData.avatar[clipName]
 	if not clip or not character or not character:FindFirstChild("LowerTorso") then
 		return false
@@ -45,14 +46,17 @@ function AvatarAnim.play(character, clipName)
 	local conn
 	conn = RunService.Stepped:Connect(function(_, dt)
 		t = t + dt
-		if t >= clip.len or not character.Parent then
+		if loop and t >= clip.len then
+			t = t % clip.len
+		end
+		if (not loop and t >= clip.len) or not character.Parent then
 			conn:Disconnect()
 			if playing[character] == conn then
 				playing[character] = nil
 			end
 			return
 		end
-		local w = math.min(1, t / FADE_IN, (clip.len - t) / FADE_OUT)
+		local w = loop and 1 or math.min(1, t / FADE_IN, (clip.len - t) / FADE_OUT)
 		local f = t * clip.fps
 		local i = math.floor(f)
 		local a = f - i
@@ -65,6 +69,13 @@ function AvatarAnim.play(character, clipName)
 	end)
 	playing[character] = conn
 	return true
+end
+
+function AvatarAnim.stop(character)
+	if playing[character] then
+		playing[character]:Disconnect()
+		playing[character] = nil
+	end
 end
 
 -- Ball spin from Blender, as a rotation for time t (seconds)
