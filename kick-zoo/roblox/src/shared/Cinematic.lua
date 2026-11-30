@@ -23,6 +23,13 @@ for name, c in pairs(CineData) do
 	end
 end
 
+local Config = require(Shared.Config)
+for _, a in ipairs(Config.ANIMALS) do
+	if a.cine and not BY_ANIMAL[a.id] and CineData[a.cine] then
+		BY_ANIMAL[a.id] = a.cine
+	end
+end
+
 function Cinematic.forAnimal(id, giant)
 	return BY_ANIMAL[id] or (giant and "giant") or nil
 end

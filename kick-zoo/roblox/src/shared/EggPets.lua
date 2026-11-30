@@ -38,8 +38,8 @@ function EggPets.recolor(model, palette)
 end
 
 function EggPets.install(data)
-	for _, a in ipairs(Config.EGG_PETS) do
-		local base = data.animals[a.base]
+	for _, a in ipairs(Config.ANIMALS) do
+		local base = a.base and a.palette and data.animals[a.base]
 		if base and not data.animals[a.id] then
 			data.animals[a.id] = EggPets.recolor(base, a.palette)
 		end

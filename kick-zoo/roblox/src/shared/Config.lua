@@ -138,6 +138,11 @@ Config.ANIMALS = {
 	{ id = "phoenix",      name = "Phoenix",      zone = "sun",     odds = 70,  income = 6000000000,   power = 800,  ability = "rebirth" },
 	{ id = "void_cat",     name = "Void Cat",     zone = "void",    odds = 10,  income = 20000000000,  power = 1200, ability = "phase" },
 	{ id = "mecha_rex",    name = "Mecha Rex",    zone = "void",    odds = 150, income = 150000000000, power = 2000, ability = "rocket" },
+	-- dragons of the far worlds (recolored dragon models, see EggPets.lua)
+	{ id = "frost_dragon", name = "Frost Dragon", zone = "snow",    odds = 80,  income = 3000,          power = 6,    ability = "iceslide", base = "dragon", palette = { { 50, 110, 200 }, { 225, 245, 255 } }, cine = "volcano" },
+	{ id = "storm_dragon", name = "Storm Dragon", zone = "thunder", odds = 90,  income = 60000000,      power = 220,  ability = "storm",    base = "dragon", palette = { { 25, 25, 80 },   { 120, 220, 255 } }, cine = "storm" },
+	{ id = "sea_dragon",   name = "Sea Dragon",   zone = "ocean",   odds = 100, income = 900000000,     power = 450,  ability = "chomp",    base = "dragon", palette = { { 10, 60, 90 },   { 70, 235, 200 } },  cine = "abyss" },
+	{ id = "void_dragon",  name = "Void Dragon",  zone = "void",    odds = 300, income = 400000000000,  power = 2600, ability = "phase",    base = "dragon", palette = { { 12, 6, 24 },    { 175, 60, 255 } },  cine = "portal" },
 	-- Mystery Egg animals (Robux only, never from a kick). boost: stronger than your best animal by this much.
 	-- base/palette: a recolored copy of another animal's model (see EggPets.lua)
 	{ id = "shadow_wolf",    name = "Shadow Wolf",    zone = "egg", odds = 2,  chance = 50, boost = 0.2, income = 100,  power = 1,  ability = "shadow",    base = "crystal_wolf", palette = { { 18, 8, 32 },   { 150, 70, 235 } } },

@@ -1060,7 +1060,7 @@ local pen = {}
 local penFolder = new("Folder", { Name = "MyZoo", Parent = fx })
 local PEN_MIN, PEN_MAX = atBase(Config.BASE_PEN_MIN), atBase(Config.BASE_PEN_MAX)
 local function buildPenFence()
-	local wood, wood2 = Color3.fromRGB(212, 156, 84), Color3.fromRGB(170, 116, 58)
+	local wood, wood2 = Color3.fromRGB(210, 108, 46), Color3.fromRGB(150, 62, 24)
 	local function brickPart(size, cf, color)
 		local p = new("Part", { Size = size, CFrame = cf, Color = color, Anchored = true, Material = Enum.Material.Plastic, TopSurface = Enum.SurfaceType.Studs, BottomSurface = Enum.SurfaceType.Inlet, Parent = penFolder })
 		return p

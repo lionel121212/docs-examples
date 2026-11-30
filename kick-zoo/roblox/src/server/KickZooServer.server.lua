@@ -262,6 +262,7 @@ local function cliffRow(parent, rng, along0, along1, inner, side, axis, base)
 end
 
 -- wooden fence from a to b (on the ground)
+local FENCE_POST, FENCE_CAP, FENCE_RAIL = Color3.fromRGB(150, 62, 24), Color3.fromRGB(120, 48, 18), Color3.fromRGB(210, 108, 46)
 local function fence(parent, a, b, gap)
 	gap = gap or 5
 	local d = b - a
@@ -270,11 +271,13 @@ local function fence(parent, a, b, gap)
 	local n = math.max(1, math.floor(len / gap + 0.5))
 	for i = 0, n do
 		local p = a + dir * (len * i / n)
-		brick("FencePost", Vector3.new(1.2, 4.4, 1.2), CFrame.lookAt(p + Vector3.new(0, 2.2, 0), p + Vector3.new(0, 2.2, 0) + dir), WOOD2, parent).CanCollide = true
+		-- chunky brick posts with a cap, like toy fences
+		brick("FencePost", Vector3.new(1.6, 5, 1.6), CFrame.lookAt(p + Vector3.new(0, 2.5, 0), p + Vector3.new(0, 2.5, 0) + dir), FENCE_POST, parent).CanCollide = true
+		brick("FenceCap", Vector3.new(2, 0.6, 2), CFrame.lookAt(p + Vector3.new(0, 5.3, 0), p + Vector3.new(0, 5.3, 0) + dir), FENCE_CAP, parent)
 	end
-	for _, y in ipairs({ 1.6, 3.3 }) do
+	for _, y in ipairs({ 1.8, 3.7 }) do
 		local mid = a + d / 2 + Vector3.new(0, y, 0)
-		brick("FenceRail", Vector3.new(0.6, 0.8, len), CFrame.lookAt(mid, mid + dir), WOOD, parent).CanCollide = true
+		brick("FenceRail", Vector3.new(0.8, 1, len), CFrame.lookAt(mid, mid + dir), FENCE_RAIL, parent).CanCollide = true
 	end
 end
 
@@ -718,7 +721,7 @@ local function buildWorld()
 		if i < #Config.BASES then
 			local gx = (b.x + Config.BASES[i + 1].x) / 2
 			for k = 0, 9 do
-				brick("Path", Vector3.new(6, 0.3, 5.4), CFrame.new(gx, 0.15, Config.BASE_Z + 3 + k * 5.6), Color3.fromRGB(226, 200, 150), basesFolder)
+				brick("Path", Vector3.new(6, 0.3, 5.4), CFrame.new(gx, 0.15, Config.BASE_Z + 3 + k * 5.6), k % 2 == 0 and Color3.fromRGB(255, 160, 135) or Color3.fromRGB(255, 205, 185), basesFolder)
 			end
 			for k = 0, 5 do
 				local fz = Config.BASE_Z + 6 + k * 9
@@ -777,16 +780,32 @@ local function buildWorld()
 	giant(world, "dragon", CFrame.new(-120, 0, PZ + 14) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
 	giant(world, "unicorn", CFrame.new(120, 0, PZ + 14) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))
 
-	-- bright, colourful light
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 3
-	Lighting.OutdoorAmbient = Color3.fromRGB(165, 165, 175)
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.FogEnd = 1500
-	Lighting.FogColor = Color3.fromRGB(170, 220, 255)
+	-- a warm sunset: red, orange and purple sky with the first stars, but the ground stays bright
+	Lighting.ClockTime = 17.75
+	Lighting.GeographicLatitude = 20
+	Lighting.Brightness = 2.6
+	Lighting.Ambient = Color3.fromRGB(120, 100, 120)
+	Lighting.OutdoorAmbient = Color3.fromRGB(215, 190, 200)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.4
+	Lighting.FogEnd = 2500
+	Lighting.FogColor = Color3.fromRGB(230, 120, 110)
+	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
+	sky.StarCount = 3000
+	sky.CelestialBodiesShown = true
+	sky.Parent = Lighting
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmo.Density = 0.32
+	atmo.Offset = 0.1
+	atmo.Color = Color3.fromRGB(255, 150, 120)
+	atmo.Decay = Color3.fromRGB(130, 60, 150)
+	atmo.Glare = 0.6
+	atmo.Haze = 1.6
+	atmo.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.25
-	cc.Contrast = 0.06
+	cc.Saturation = 0.35
+	cc.Contrast = 0.08
+	cc.TintColor = Color3.fromRGB(255, 245, 240)
 	cc.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
 	bloom.Intensity = 0.35
@@ -891,6 +910,11 @@ local function publish(player)
 	end
 	player:SetAttribute("Money", p.money)
 	player:SetAttribute("Income", incomeOf(p))
+	local badge = workspace:FindFirstChild("KickZooBadges") and workspace.KickZooBadges:FindFirstChild("Badge" .. tostring(player:GetAttribute("Base")))
+	local rate = badge and badge:FindFirstChild("Rate", true)
+	if rate then
+		rate.Text = "$" .. Config.format(incomeOf(p)) .. "/s"
+	end
 	player:SetAttribute("Strength", p.strength)
 	player:SetAttribute("TreadLevel", p.tlevel or 0)
 	for k, v in pairs(p.up) do
@@ -946,6 +970,79 @@ local function baseOf(player)
 	return nil
 end
 
+-- a round profile picture with the owner's name and money per second, floating high over every base
+local function baseBadge(i, player)
+	local holder = workspace:FindFirstChild("KickZooBadges") or Instance.new("Folder")
+	holder.Name = "KickZooBadges"
+	holder.Parent = workspace
+	local old = holder:FindFirstChild("Badge" .. i)
+	if old then
+		old:Destroy()
+	end
+	local anchor = Instance.new("Part")
+	anchor.Name = "Badge" .. i
+	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(1, 1, 1)
+	anchor.Position = Config.basePos(i, Vector3.new(0, 24, 30))
+	anchor.Parent = holder
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(220, 190)
+	bb.MaxDistance = 400
+	bb.LightInfluence = 0
+	bb.Parent = anchor
+	local function text(name, y, h, color)
+		local l = Instance.new("TextLabel")
+		l.Name = name
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, 0, 0, h)
+		l.Position = UDim2.fromOffset(0, y)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextColor3 = color
+		l.Parent = bb
+		local st = Instance.new("UIStroke")
+		st.Thickness = 3
+		st.Parent = l
+		return l
+	end
+	if player then
+		local ring = Instance.new("Frame")
+		ring.Size = UDim2.fromOffset(96, 96)
+		ring.AnchorPoint = Vector2.new(0.5, 0)
+		ring.Position = UDim2.fromScale(0.5, 0)
+		ring.BackgroundColor3 = Color3.fromRGB(25, 30, 45)
+		ring.Parent = bb
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = ring
+		local st = Instance.new("UIStroke")
+		st.Thickness = 5
+		st.Color = Color3.fromRGB(255, 200, 40)
+		st.Parent = ring
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Size = UDim2.fromScale(1, 1)
+		img.Parent = ring
+		local c2 = c:Clone()
+		c2.Parent = img
+		task.spawn(function()
+			local ok, url = pcall(Players.GetUserThumbnailAsync, Players, player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+			if ok then
+				img.Image = url
+			end
+		end)
+		text("Owner", 100, 40, Color3.new(1, 1, 1)).Text = player.DisplayName
+		text("Rate", 142, 34, Color3.fromRGB(110, 255, 120)).Text = "$0/s"
+	else
+		text("Owner", 100, 44, Color3.new(1, 1, 1)).Text = "Empty Plot"
+	end
+end
+
+for i in ipairs(Config.BASES) do
+	baseBadge(i, nil)
+end
+
 local function setBaseSign(i, text)
 	local sign = workspace.KickZooWorld.Bases:FindFirstChild("BaseSign" .. i)
 	if sign then
@@ -970,6 +1067,7 @@ local function assignBase(player)
 	if not baseOwner[free] then
 		baseOwner[free] = player
 		setBaseSign(free, string.upper(player.DisplayName) .. "'S BASE")
+		baseBadge(free, player)
 	end
 	player:SetAttribute("Base", free)
 	return free
@@ -992,6 +1090,7 @@ Players.PlayerRemoving:Connect(function(player)
 	if i then
 		baseOwner[i] = nil
 		setBaseSign(i, "FREE BASE")
+		baseBadge(i, nil)
 		buildBaseTreadmill(i, 1)
 	end
 end)
