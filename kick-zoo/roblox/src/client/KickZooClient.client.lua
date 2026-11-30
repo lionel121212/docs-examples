@@ -16,6 +16,8 @@ local Remotes = Shared:WaitForChild("Remotes")
 local KickFn = Remotes:WaitForChild("Kick")
 local BuyFn = Remotes:WaitForChild("Buy")
 local KickFx = Remotes:WaitForChild("KickFx")
+local CarryFn = Remotes:WaitForChild("Carry")
+local DropFn = Remotes:WaitForChild("Drop")
 
 local camera = workspace.CurrentCamera
 local fx = Instance.new("Folder")
@@ -67,6 +69,17 @@ local gui = new("ScreenGui", { Name = "KickZooUI", ResetOnSpawn = false, IgnoreG
 local moneyChip = new("Frame", { Size = UDim2.fromOffset(190, 64), Position = UDim2.fromOffset(16, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
 local moneyLabel = label({ Text = "$0", Size = UDim2.new(1, -20, 0, 38), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(125, 255, 138), TextXAlignment = Enum.TextXAlignment.Left, Parent = moneyChip })
 local rateLabel = label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 40), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, Parent = moneyChip })
+local strChip = new("Frame", { Size = UDim2.fromOffset(190, 40), Position = UDim2.fromOffset(16, 82), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(14) })
+local strLabel = label({ Text = "Strength 0", Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 6), TextColor3 = Color3.fromRGB(255, 170, 60), TextXAlignment = Enum.TextXAlignment.Left, Parent = strChip })
+local strGain = label({ Text = "", Size = UDim2.fromOffset(200, 36), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), TextColor3 = Color3.fromRGB(255, 170, 60), Visible = false, Parent = gui })
+
+-- what you carry (top right)
+local carryChip = new("Frame", { Size = UDim2.fromOffset(220, 92), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+local carryLabel = label({ Text = "Carrying 0/3", Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, Parent = carryChip })
+local powerLabel = label({ Text = "Kick power x1", Size = UDim2.new(1, -110, 0, 20), Position = UDim2.fromOffset(10, 36), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), Parent = carryChip })
+local abilityLabel = label({ Text = "Pick up animals in your zoo!", Size = UDim2.new(1, -110, 0, 18), Position = UDim2.fromOffset(10, 60), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), Parent = carryChip })
+local dropBtn = new("TextButton", { Text = "DROP", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(84, 44), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -10, 1, -10), BackgroundColor3 = Color3.fromRGB(232, 51, 59), Parent = carryChip }, { corner(12), stroke(2), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+local treadHint = label({ Text = "Running! Jump to get off", Size = UDim2.fromOffset(420, 28), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), TextColor3 = Color3.fromRGB(255, 170, 60), Visible = false, Parent = gui })
 
 -- distance chip (visible while the ball flies)
 local distChip = new("Frame", { Size = UDim2.fromOffset(170, 64), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false, Parent = gui }, { corner(16) })
@@ -84,7 +97,7 @@ local meter = new("Frame", { Size = UDim2.new(0, 38, 0.42, 0), Position = UDim2.
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(68, 209, 107)),
 	}) }),
 })
-new("Frame", { Size = UDim2.new(1, 6, 1 - Config.PERFECT_AT, 0), Position = UDim2.fromOffset(-3, 0), BackgroundTransparency = 1, Parent = meter }, { corner(17), stroke(3, WHITE) })
+local perfectBox = new("Frame", { Size = UDim2.new(1, 6, 1 - Config.PERFECT_AT, 0), Position = UDim2.fromOffset(-3, 0), BackgroundTransparency = 1, Parent = meter }, { corner(17), stroke(3, WHITE) })
 local marker = new("Frame", { Size = UDim2.new(1.7, 0, 0, 9), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), BackgroundColor3 = WHITE, ZIndex = 3, Parent = meter }, { corner(5), stroke(2) })
 label({ Text = "POWER", Size = UDim2.fromOffset(70, 20), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 8), Parent = meter })
 
@@ -123,7 +136,7 @@ end
 local upPanel, upList = panel("Upgrades")
 new("UIListLayout", { Padding = UDim.new(0, 10), Parent = upList })
 local zooPanel, zooList = panel("My Zoo")
-new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 120), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = zooList })
+new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 186), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = zooList })
 
 ---------------------------------------------------------------------- state
 local function zoo()
@@ -137,6 +150,36 @@ end
 
 local function level(id)
 	return player:GetAttribute("Up_" .. id) or 0
+end
+
+local function decode(raw, default)
+	if not raw then
+		return default
+	end
+	local ok, t = pcall(HttpService.JSONDecode, HttpService, raw)
+	return ok and type(t) == "table" and t or default
+end
+
+local function petsOf(plr)
+	return decode(plr:GetAttribute("Pets"), {})
+end
+
+local function pets()
+	return petsOf(player)
+end
+
+local function treads()
+	return decode(player:GetAttribute("Treads"), { basic = true })
+end
+
+local function countIn(list, id)
+	local n = 0
+	for _, v in ipairs(list) do
+		if v == id then
+			n = n + 1
+		end
+	end
+	return n
 end
 
 local function flash(obj, seconds)
@@ -200,6 +243,22 @@ local function renderZoo()
 		end
 		label({ Text = zoneName .. " - 1 in " .. a.odds, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 78), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 13, Parent = cell })
 		label({ Text = "+$" .. Config.format(a.income) .. "/s", Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 97), StrokeT = 1, TextColor3 = Color3.fromRGB(125, 255, 138), ZIndex = 13, Parent = cell })
+		local ab = a.ability and Config.ABILITIES[a.ability]
+		label({ Text = "Power +" .. math.floor(a.power * 100 + 0.5) .. "%" .. (ab and (" | " .. ab.name) or ""), Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 116), StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = cell })
+		if n > 0 then
+			local held = countIn(pets(), a.id)
+			local canCarry = held < n and #pets() < Config.carrySlots(level("slots"))
+			local btn = new("TextButton", { Text = held > 0 and ("DROP (" .. held .. ")") or "CARRY", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.new(1, -20, 0, 36), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), BackgroundColor3 = held > 0 and Color3.fromRGB(232, 51, 59) or (canCarry and Color3.fromRGB(68, 209, 107) or Color3.fromRGB(107, 115, 149)), ZIndex = 13, Parent = cell }, { corner(10), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
+			btn.Activated:Connect(function()
+				if held > 0 then
+					DropFn:InvokeServer(a.id)
+				elseif canCarry then
+					CarryFn:InvokeServer(a.id)
+				else
+					showMessage("Your hands are full! Buy more Pet Slots")
+				end
+			end)
+		end
 	end
 end
 
@@ -289,15 +348,23 @@ buildPenFence()
 
 local function refreshPen()
 	local z = zoo()
+	local held = pets()
 	local i = 0
 	for _, a in ipairs(Config.ANIMALS) do
-		local n = z[a.id] or 0
+		local n = (z[a.id] or 0) - countIn(held, a.id)
+		local entry = pen[a.id]
 		if n > 0 then
-			local entry = pen[a.id]
 			if not entry then
 				local rig = BlockRig.new(ModelData.animals[a.id], penFolder, a.id)
 				rig:play("Idle")
 				local bb = new("BillboardGui", { Size = UDim2.fromOffset(140, 30), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = false, MaxDistance = 120, Adornee = rig.parts[1], Parent = rig.model })
+				local prompt = new("ProximityPrompt", { ActionText = "Pick up", ObjectText = a.name, KeyboardKeyCode = Enum.KeyCode.R, HoldDuration = 0, MaxActivationDistance = 10, RequiresLineOfSight = false, Parent = rig.parts[1] })
+				prompt.Triggered:Connect(function()
+					local ok, why = CarryFn:InvokeServer(a.id)
+					if not ok and why == "full" then
+						showMessage("Your hands are full! Buy more Pet Slots")
+					end
+				end)
 				entry = { rig = rig, text = label({ Text = "", Size = UDim2.fromScale(1, 1), Parent = bb }) }
 				pen[a.id] = entry
 			end
@@ -305,8 +372,107 @@ local function refreshPen()
 			entry.rig:setCFrame(CFrame.new(23 + col * 11, 0, 13 + row * 7) * CFrame.Angles(0, math.pi / 2, 0))
 			entry.text.Text = a.name .. " x" .. n
 			i = i + 1
+		elseif entry then
+			entry.rig:destroy()
+			pen[a.id] = nil
 		end
 	end
+end
+
+----------------------------------------------------------- carried animals
+-- every player's carried animals ride on their head, stacked up
+local carried = {}
+
+local function rigHeight(data, scale)
+	local top = 0
+	for _, p in ipairs(data.parts) do
+		top = math.max(top, p.cf[2] + p.s[2] / 2)
+	end
+	return top * scale
+end
+
+local function updateCarried(plr)
+	local list = petsOf(plr)
+	local key = table.concat(list, ",")
+	local e = carried[plr]
+	if e and e.key == key then
+		return
+	end
+	if e then
+		for _, r in ipairs(e.rigs) do
+			r.rig:destroy()
+		end
+	end
+	e = { key = key, rigs = {} }
+	local y = 0
+	for _, id in ipairs(list) do
+		local data = ModelData.animals[id]
+		if data then
+			local rig = BlockRig.new(data, fx, "Carried_" .. id, { scale = Config.PET_SCALE })
+			rig:play("Idle")
+			table.insert(e.rigs, { rig = rig, y = y })
+			y = y + rigHeight(data, Config.PET_SCALE) * 0.92
+		end
+	end
+	carried[plr] = e
+end
+
+local function placeCarried()
+	for plr, e in pairs(carried) do
+		local char = plr.Character
+		local head = char and char:FindFirstChild("Head")
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if head and hrp then
+			local _, yaw = hrp.CFrame:ToEulerAnglesYXZ()
+			local base = CFrame.new(head.Position + Vector3.new(0, head.Size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
+			for _, r in ipairs(e.rigs) do
+				r.rig:setCFrame(base * CFrame.new(0, r.y, 0))
+			end
+		else
+			for _, r in ipairs(e.rigs) do
+				r.rig:setCFrame(CFrame.new(0, -500, 0))
+			end
+		end
+	end
+end
+
+local function watchPlayer(plr)
+	plr:GetAttributeChangedSignal("Pets"):Connect(function()
+		updateCarried(plr)
+	end)
+	updateCarried(plr)
+end
+for _, plr in ipairs(Players:GetPlayers()) do
+	watchPlayer(plr)
+end
+Players.PlayerAdded:Connect(watchPlayer)
+Players.PlayerRemoving:Connect(function(plr)
+	local e = carried[plr]
+	if e then
+		for _, r in ipairs(e.rigs) do
+			r.rig:destroy()
+		end
+		carried[plr] = nil
+	end
+end)
+
+dropBtn.Activated:Connect(function()
+	DropFn:InvokeServer(nil)
+end)
+
+local function refreshCarry()
+	local list = pets()
+	local fx2 = Config.petEffects(list)
+	carryLabel.Text = "Carrying " .. #list .. "/" .. Config.carrySlots(level("slots"))
+	powerLabel.Text = string.format("Kick power x%.2f", fx2.mult)
+	local names = {}
+	for id in pairs(fx2.abilities) do
+		table.insert(names, Config.ABILITIES[id].name)
+	end
+	table.sort(names)
+	abilityLabel.Text = #names > 0 and table.concat(names, ", ") or (#list == 0 and "Pick up animals in your zoo!" or "No special power")
+	dropBtn.Visible = #list > 0
+	perfectBox.Size = UDim2.new(1, 6, 1 - Config.perfectAt(fx2.abilities), 0)
 end
 
 ----------------------------------------------------------------- flights
@@ -345,7 +511,7 @@ local function showPopup(result)
 	oddsPill.Text = "1 in " .. result.odds
 	popName.Text = a.name
 	popNew.Text = result.isNew and "NEW ANIMAL!" or ("You have " .. (result.count or 1))
-	popEarn.Text = "+$" .. Config.format(a.income) .. "/s"
+	popEarn.Text = "+$" .. Config.format(a.income * (result.gained or 1)) .. "/s" .. ((result.gained or 1) > 1 and "  (x2 Rainbow!)" or "")
 	popup.Visible = true
 end
 
@@ -396,6 +562,7 @@ end
 ------------------------------------------------------------------ kicking
 local ready = true
 local meterT, meterVal = 0, 0
+local onTread = nil   -- the treadmill you are running on
 
 local function inKickArea(pos)
 	local a = Config.KICK_AREA
@@ -411,7 +578,7 @@ local function finishKick()
 end
 
 local function tryKick()
-	if not ready or upPanel.Visible or zooPanel.Visible then
+	if not ready or upPanel.Visible or zooPanel.Visible or onTread then
 		return
 	end
 	local char = player.Character
@@ -428,14 +595,13 @@ local function tryKick()
 	kickBtn.BackgroundColor3 = Color3.fromRGB(138, 147, 184)
 	kickBtn.Text = "..."
 	local power = meterVal
-	if power >= Config.PERFECT_AT then
+	if power >= Config.perfectAt(Config.petEffects(pets()).abilities) then
 		flash(perfectLabel, 0.8)
 	end
 
 	-- face down the field and stand still for the kick
 	hrp.CFrame = CFrame.new(hrp.Position)
 	hrp.AssemblyLinearVelocity = Vector3.new()
-	local oldSpeed = hum.WalkSpeed
 	local oldJump = hum.JumpPower
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
@@ -458,7 +624,7 @@ local function tryKick()
 		end
 		task.delay(0.5, function()
 			if hum.Parent then
-				hum.WalkSpeed = oldSpeed
+				hum.WalkSpeed = Config.walkSpeed(pets())
 				hum.JumpPower = oldJump
 			end
 		end)
@@ -510,14 +676,133 @@ player:GetAttributeChangedSignal("Zoo"):Connect(function()
 		renderZoo()
 	end
 end)
+
+local function applySpeed()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and ready and not onTread then
+		hum.WalkSpeed = Config.walkSpeed(pets())
+	end
+end
+
+player:GetAttributeChangedSignal("Pets"):Connect(function()
+	refreshPen()
+	refreshCarry()
+	applySpeed()
+	if zooPanel.Visible then
+		renderZoo()
+	end
+end)
+player:GetAttributeChangedSignal("Up_slots"):Connect(refreshCarry)
+
+local lastStrength = player:GetAttribute("Strength") or 0
+local function refreshStrength()
+	local s = player:GetAttribute("Strength") or 0
+	strLabel.Text = "Strength " .. Config.format(s)
+	if s > lastStrength and onTread then
+		strGain.Text = "+" .. Config.format(s - lastStrength) .. " Strength"
+		strGain.Position = UDim2.fromScale(0.5, 0.42)
+		strGain.TextTransparency = 0
+		strGain.Visible = true
+		TweenService:Create(strGain, TweenInfo.new(0.45), { Position = UDim2.fromScale(0.5, 0.36), TextTransparency = 0.6 }):Play()
+	end
+	lastStrength = s
+end
+player:GetAttributeChangedSignal("Strength"):Connect(refreshStrength)
+
+------------------------------------------------------------- treadmills
+local treadFolder = workspace:WaitForChild("KickZooWorld"):WaitForChild("Treadmills")
+local treadCooldown = 0
+local lastBuyHint = 0
+
+local function refreshTreads()
+	local owned = treads()
+	for _, m in ipairs(treadFolder:GetChildren()) do
+		local id = m:GetAttribute("Id")
+		local zone = m:FindFirstChild("RunZone")
+		local prompt = zone and zone:FindFirstChild("BuyPrompt")
+		if prompt then
+			prompt.Enabled = not owned[id]
+		end
+	end
+end
+player:GetAttributeChangedSignal("Treads"):Connect(refreshTreads)
+
+local function leaveTread(hrp, hum)
+	if not onTread then
+		return
+	end
+	local zone = onTread
+	onTread = nil
+	treadHint.Visible = false
+	strGain.Visible = false
+	AvatarAnim.stop(player.Character)
+	treadCooldown = os.clock() + 1
+	if hum and hum.Parent then
+		hum.AutoRotate = true
+		hum.WalkSpeed = Config.walkSpeed(pets())
+	end
+	if hrp and hrp.Parent then
+		hrp.CFrame = CFrame.new(zone.Position.X, hrp.Position.Y, zone.Position.Z + 8)
+	end
+end
+
+local function stepTread()
+	local char = player.Character
+	local hrp, hum = groundUnder(char)
+	if not hrp then
+		onTread = nil
+		return
+	end
+	if onTread then
+		hrp.CFrame = CFrame.new(onTread.Position.X, hrp.Position.Y, onTread.Position.Z)
+		hrp.AssemblyLinearVelocity = Vector3.new(0, math.min(0, hrp.AssemblyLinearVelocity.Y), 0)
+		return
+	end
+	if not ready or os.clock() < treadCooldown then
+		return
+	end
+	for _, m in ipairs(treadFolder:GetChildren()) do
+		local zone = m:FindFirstChild("RunZone")
+		if zone then
+			local lp = zone.CFrame:PointToObjectSpace(hrp.Position)
+			if math.abs(lp.X) < 2.3 and math.abs(lp.Z) < 4.8 and math.abs(lp.Y) < 3 then
+				local id = m:GetAttribute("Id")
+				if treads()[id] then
+					onTread = zone
+					hum.WalkSpeed = 0
+					hum.AutoRotate = false
+					AvatarAnim.play(char, "Run", { loop = true })
+					treadHint.Visible = true
+					hint.Visible = false
+				elseif os.clock() - lastBuyHint > 2 then
+					lastBuyHint = os.clock()
+					local t = Config.TREADMILL_BY_ID[id]
+					showMessage("Buy the " .. t.name .. " treadmill for $" .. Config.format(t.cost) .. " (press R)")
+				end
+				return
+			end
+		end
+	end
+end
+
+UserInputService.JumpRequest:Connect(function()
+	if onTread then
+		local hrp, hum = groundUnder(player.Character)
+		leaveTread(hrp, hum)
+	end
+end)
+
 refreshMoney()
 refreshPen()
+refreshCarry()
+refreshStrength()
+refreshTreads()
 
 ---------------------------------------------------------------------- loop
 RunService.RenderStepped:Connect(function(dt)
 	-- power meter
 	if ready then
-		meterT = meterT + dt * Config.meterSpeed(level("meter"))
+		meterT = meterT + dt * Config.totalMeterSpeed(level("meter"), pets())
 		meterVal = 0.5 - 0.5 * math.cos(meterT * math.pi)
 	end
 	marker.Position = UDim2.fromScale(0.5, 1 - meterVal)
@@ -575,10 +860,18 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
+	stepTread()
+	placeCarried()
 	BlockRig.stepAll(dt)
 end)
 
-player.CharacterAdded:Connect(function()
+player.CharacterAdded:Connect(function(char)
+	onTread = nil
+	treadHint.Visible = false
+	local hum = char:WaitForChild("Humanoid", 5)
+	if hum then
+		hum.WalkSpeed = Config.walkSpeed(pets())
+	end
 	if camMode ~= "player" then
 		camMode = "player"
 		camera.CameraType = Enum.CameraType.Custom

@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("KickZoo")
 local Config = require(Shared.Config)
 local ModelData = require(Shared.ModelData)
 local BlockRig = require(Shared.BlockRig)
+local HouseData = require(Shared.HouseData)
 
 -------------------------------------------------------------------- remotes
 local remotes = Instance.new("Folder")
@@ -22,6 +23,12 @@ BuyFn.Parent = remotes
 local KickFx = Instance.new("RemoteEvent")
 KickFx.Name = "KickFx"
 KickFx.Parent = remotes
+local CarryFn = Instance.new("RemoteFunction")
+CarryFn.Name = "Carry"
+CarryFn.Parent = remotes
+local DropFn = Instance.new("RemoteFunction")
+DropFn.Name = "Drop"
+DropFn.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -65,6 +72,54 @@ local function signText(part, face, text, bg, fg)
 	return label
 end
 
+-- treadmills: a row on the left of the start area, the runner faces down the field
+local treadmills = {}
+local buyTreadmill -- defined with the economy below
+local function buildTreadmills(world)
+	local folder = Instance.new("Folder")
+	folder.Name = "Treadmills"
+	folder.Parent = world
+	local title = block("TreadSign", Vector3.new(30, 4, 0.6), CFrame.new(-24, 11, 23.5), Color3.fromRGB(47, 107, 255), folder)
+	signText(title, Enum.NormalId.Back, "TREADMILLS - get stronger!", nil, Color3.new(1, 1, 1))
+	signText(title, Enum.NormalId.Front, "TREADMILLS", nil, Color3.new(1, 1, 1))
+	for i, t in ipairs(Config.TREADMILLS) do
+		local cf = CFrame.new(-37 + (i - 1) * 6.5, 0, 32)
+		local model = BlockRig.buildStatic(ModelData.props.Treadmill, cf, folder, "Treadmill_" .. t.id, { accent = t.color, collide = true })
+		model:SetAttribute("Id", t.id)
+		-- invisible box used to find who is running on it
+		local zone = block("RunZone", Vector3.new(4.5, 6, 9.5), cf * CFrame.new(0, 3.9, 0.1), Color3.new(1, 1, 1), model)
+		zone.Transparency = 1
+		zone.CanCollide = false
+		zone.CanQuery = false
+		zone.CanTouch = false
+		local sign = block("Sign", Vector3.new(6, 2.4, 0.4), cf * CFrame.new(0, 7.2, -5.2), Color3.fromRGB(27, 42, 74), model)
+		signText(sign, Enum.NormalId.Back, t.name .. "  +" .. t.gain .. "/s", nil, t.color)
+		signText(sign, Enum.NormalId.Front, t.name .. "  +" .. t.gain .. "/s", nil, t.color)
+		if t.cost > 0 then
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "BuyPrompt"
+			prompt.ActionText = "Buy $" .. Config.format(t.cost)
+			prompt.ObjectText = t.name .. " Treadmill"
+			prompt.KeyboardKeyCode = Enum.KeyCode.R
+			prompt.HoldDuration = 0
+			prompt.MaxActivationDistance = 9
+			prompt.RequiresLineOfSight = false
+			prompt:SetAttribute("Tread", t.id)
+			prompt.Parent = zone
+			prompt.Triggered:Connect(function(player)
+				buyTreadmill(player, t.id)
+			end)
+		end
+		treadmills[t.id] = { cf = cf, def = t }
+	end
+end
+
+-- a cute house next to the zoo pen (made in Blender: blender/house.py)
+local function buildHouse(world)
+	local cf = CFrame.new(58, 0, 26) * CFrame.Angles(0, math.pi / 2, 0)
+	BlockRig.buildStatic(HouseData, cf, world, "House", { collide = true })
+end
+
 local function buildWorld()
 	local world = Instance.new("Folder")
 	world.Name = "KickZooWorld"
@@ -85,6 +140,8 @@ local function buildWorld()
 
 	-- zones, striped like a football pitch
 	for _, z in ipairs(Config.ZONES) do
+		z.ground = z.ground or z.color
+		z.ground2 = z.ground2 or z.color:Lerp(Color3.new(1, 1, 1), 0.12)
 		local len = z.to - z.from
 		local i = 0
 		for d = z.from, z.to - 1, 10 do
@@ -134,8 +191,14 @@ local function buildWorld()
 	end
 	for i = 1, 10 do
 		local s = (i % 2 == 0) and 1 or -1
-		BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(s * (W / 2 + 6 + (i % 3) * 10), 0, 6 + i * 4), props, "Tree")
+		local z = 6 + i * 4
+		if not (s == 1 and math.abs(z - 26) < 13) then -- keep the house garden clear
+			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(s * (W / 2 + 6 + (i % 3) * 10), 0, z), props, "Tree")
+		end
 	end
+
+	buildTreadmills(world)
+	buildHouse(world)
 
 	Lighting.ClockTime = 14
 	Lighting.Brightness = 2.5
@@ -154,7 +217,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, up = { leg = 0, luck = 0, meter = 0 }, zoo = {}, best = 0 }
+	return { money = 0, strength = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
 end
 
 local function incomeOf(p)
@@ -165,7 +228,17 @@ local function incomeOf(p)
 			total = total + a.income * n
 		end
 	end
-	return total
+	return total * Config.incomeMult(p.pets)
+end
+
+local function countIn(list, id)
+	local n = 0
+	for _, v in ipairs(list) do
+		if v == id then
+			n = n + 1
+		end
+	end
+	return n
 end
 
 local function publish(player)
@@ -175,14 +248,18 @@ local function publish(player)
 	end
 	player:SetAttribute("Money", p.money)
 	player:SetAttribute("Income", incomeOf(p))
-	player:SetAttribute("Up_leg", p.up.leg)
-	player:SetAttribute("Up_luck", p.up.luck)
-	player:SetAttribute("Up_meter", p.up.meter)
+	player:SetAttribute("Strength", p.strength)
+	for k, v in pairs(p.up) do
+		player:SetAttribute("Up_" .. k, v)
+	end
 	player:SetAttribute("Zoo", HttpService:JSONEncode(p.zoo))
+	player:SetAttribute("Pets", HttpService:JSONEncode(p.pets))
+	player:SetAttribute("Treads", HttpService:JSONEncode(p.treads))
 	player:SetAttribute("Best", p.best)
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then
 		ls.Money.Value = math.floor(p.money)
+		ls.Strength.Value = math.floor(p.strength)
 		ls.Best.Value = math.floor(p.best)
 	end
 end
@@ -206,6 +283,9 @@ Players.PlayerAdded:Connect(function(player)
 	local money = Instance.new("NumberValue")
 	money.Name = "Money"
 	money.Parent = ls
+	local strength = Instance.new("NumberValue")
+	strength.Name = "Strength"
+	strength.Parent = ls
 	local best = Instance.new("NumberValue")
 	best.Name = "Best"
 	best.Parent = ls
@@ -219,6 +299,14 @@ Players.PlayerAdded:Connect(function(player)
 		if ok and type(data) == "table" then
 			p.money = tonumber(data.money) or 0
 			p.best = tonumber(data.best) or 0
+			p.strength = tonumber(data.strength) or 0
+			if type(data.treads) == "table" then
+				for id, v in pairs(data.treads) do
+					if Config.TREADMILL_BY_ID[id] and v then
+						p.treads[id] = true
+					end
+				end
+			end
 			if type(data.up) == "table" then
 				for k in pairs(p.up) do
 					p.up[k] = tonumber(data.up[k]) or 0
@@ -228,6 +316,13 @@ Players.PlayerAdded:Connect(function(player)
 				for id, n in pairs(data.zoo) do
 					if Config.ANIMAL_BY_ID[id] then
 						p.zoo[id] = tonumber(n) or 0
+					end
+				end
+			end
+			if type(data.pets) == "table" then
+				for _, id in ipairs(data.pets) do
+					if type(id) == "string" and #p.pets < Config.carrySlots(p.up.slots) and countIn(p.pets, id) < (p.zoo[id] or 0) then
+						table.insert(p.pets, id)
 					end
 				end
 			end
@@ -248,6 +343,47 @@ game:BindToClose(function()
 		save(player)
 	end
 end)
+
+-- treadmills: Strength for everyone running on one they own
+local function onTreadmill(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	for id, t in pairs(treadmills) do
+		local lp = t.cf:PointToObjectSpace(root.Position)
+		if math.abs(lp.X) < 2.9 and math.abs(lp.Z) < 5.4 and lp.Y > 0 and lp.Y < 7 then
+			return id
+		end
+	end
+	return nil
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		for player, p in pairs(profiles) do
+			local id = onTreadmill(player)
+			if id and p.treads[id] then
+				p.strength = p.strength + Config.TREADMILL_BY_ID[id].gain * 0.5
+				player:SetAttribute("Strength", p.strength)
+			end
+		end
+	end
+end)
+
+buyTreadmill = function(player, id)
+	local p = profiles[player]
+	local t = Config.TREADMILL_BY_ID[id]
+	if not p or not t or p.treads[id] or p.money < t.cost then
+		return false
+	end
+	p.money = p.money - t.cost
+	p.treads[id] = true
+	publish(player)
+	return true
+end
 
 -- income tick + autosave
 task.spawn(function()
@@ -308,11 +444,13 @@ KickFn.OnServerInvoke = function(player, power)
 	lastKick[player] = now
 
 	power = math.clamp(power, 0, 1)
-	local dist, perfect = Config.kickDistance(power, p.up.leg)
+	local dist, perfect = Config.kickDistance(power, p.strength, p.pets)
 	local zone = Config.zoneAt(dist)
-	local animal = rollAnimal(zone, Config.luckMult(p.up.luck))
+	local luck = Config.totalLuck(p.up.luck, p.pets)
+	local animal = rollAnimal(zone, luck)
 	local isNew = (p.zoo[animal.id] or 0) == 0
-	p.zoo[animal.id] = (p.zoo[animal.id] or 0) + 1
+	local gained = Config.petEffects(p.pets).abilities.rainbow and 2 or 1
+	p.zoo[animal.id] = (p.zoo[animal.id] or 0) + gained
 	p.best = math.max(p.best, dist)
 
 	local result = {
@@ -321,10 +459,11 @@ KickFn.OnServerInvoke = function(player, power)
 		animal = animal.id,
 		isNew = isNew,
 		count = p.zoo[animal.id],
+		gained = gained,
 		fromX = pos.X,
 		fromZ = pos.Z,
 		landX = math.clamp(pos.X + (math.random() - 0.5) * 10, -area.halfX, area.halfX),
-		odds = math.max(1, math.floor(animal.odds / Config.luckMult(p.up.luck) + 0.5)),
+		odds = math.max(1, math.floor(animal.odds / luck + 0.5)),
 	}
 	-- money from the new animal starts when the ball lands
 	task.delay(Config.flightTime(dist) + 0.4, function()
@@ -354,6 +493,43 @@ BuyFn.OnServerInvoke = function(player, id)
 	end
 	p.money = p.money - cost
 	p.up[id] = level + 1
+	publish(player)
+	return true
+end
+
+-- carry an animal from your zoo (it rides on your head and gives its power)
+CarryFn.OnServerInvoke = function(player, id)
+	local p = profiles[player]
+	if not p or type(id) ~= "string" or not Config.ANIMAL_BY_ID[id] then
+		return false
+	end
+	if #p.pets >= Config.carrySlots(p.up.slots) then
+		return false, "full"
+	end
+	if countIn(p.pets, id) >= (p.zoo[id] or 0) then
+		return false, "none"
+	end
+	table.insert(p.pets, id)
+	publish(player)
+	return true
+end
+
+-- put down one animal (id) or all of them (nil)
+DropFn.OnServerInvoke = function(player, id)
+	local p = profiles[player]
+	if not p then
+		return false
+	end
+	if id == nil then
+		table.clear(p.pets)
+	else
+		for i = #p.pets, 1, -1 do
+			if p.pets[i] == id then
+				table.remove(p.pets, i)
+				break
+			end
+		end
+	end
 	publish(player)
 	return true
 end

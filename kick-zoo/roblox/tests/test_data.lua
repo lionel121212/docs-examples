@@ -74,20 +74,33 @@ for _, clip in ipairs({ "Kick", "Cheer" }) do
 end
 check(AnimData.kickContact > 0 and AnimData.kickContact < AnimData.avatar.Kick.len, "kick contact inside the clip")
 
--- balance: the first kick stays in the meadow, max upgrades can reach the cosmic zone
-local d0 = Config.kickDistance(1, 0)
+-- the treadmill prop and the Run clip exist
+check(ModelData.props.Treadmill ~= nil, "missing Treadmill prop")
+check(AnimData.avatar.Run ~= nil, "missing Run clip")
+for _, a in ipairs(Config.ANIMALS) do
+	check(a.power and a.power > 0, a.id .. " has no power")
+	check(a.ability == nil or Config.ABILITIES[a.ability] ~= nil, a.id .. " unknown ability")
+end
+
+-- balance: the first kick stays in the meadow, lots of strength + strong pets reach cosmic
+local d0 = Config.kickDistance(1, 0, {})
 check(Config.zoneAt(d0).id == "meadow", "first perfect kick should land in the meadow, got " .. d0)
-check(Config.zoneAt(Config.kickDistance(1, 40)).id == "cosmic", "max kick power reaches cosmic")
-check(Config.kickDistance(0, 0) >= 6, "weakest kick is at least 6 m")
+check(Config.zoneAt(Config.kickDistance(1, 20000, { "unicorn", "dragon", "lion" })).id == "cosmic", "max power reaches cosmic")
+check(Config.kickDistance(0, 0, {}) >= 6, "weakest kick is at least 6 m")
+check(Config.kickDistance(1, 100, { "chick" }) > Config.kickDistance(1, 100, {}), "a carried animal adds power")
+check(Config.walkSpeed({ "bunny" }) > Config.walkSpeed({}), "bunny hop is faster")
+check(Config.totalLuck(0, { "fox" }) > Config.totalLuck(0, {}), "fox is lucky")
+check(Config.incomeMult({ "lion" }) == 1.5, "lion roar")
+check(Config.carrySlots(0) == 3, "carry 3 to start")
 check(Config.format(1234) == "1.23K" and Config.format(999) == "999" and Config.format(2500000) == "2.50M", "number format")
 
--- each level of kick power (from 0) unlocks which zone?
+-- how much strength reaches each zone (no pets)
 local seen = {}
-for l = 0, 40 do
-	local z = Config.zoneAt(Config.kickDistance(1, l)).id
+for _, s in ipairs({ 0, 10, 50, 100, 300, 1000, 3000, 10000, 30000, 100000 }) do
+	local z = Config.zoneAt(Config.kickDistance(1, s, {})).id
 	if not seen[z] then
 		seen[z] = true
-		print(string.format("kick power level %2d (cost $%s) -> reaches %s", l, Config.format(Config.UPGRADES[1].cost(l)), z))
+		print(string.format("strength %6d -> perfect kick %4d m (%s)", s, math.floor(Config.kickDistance(1, s, {})), z))
 	end
 end
 

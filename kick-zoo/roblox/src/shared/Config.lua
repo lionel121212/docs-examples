@@ -142,6 +142,30 @@ function Config.incomeMult(pets)
 	return m
 end
 
+-- how many animals you can carry
+function Config.carrySlots(slotsLevel)
+	return 3 + (slotsLevel or 0)
+end
+
+-- luck with the Lucky Tail ability
+function Config.totalLuck(luckLevel, pets)
+	local m = Config.luckMult(luckLevel)
+	if Config.petEffects(pets).abilities.lucky then m = m * 1.5 end
+	return m
+end
+
+-- meter speed with Slow and Steady
+function Config.totalMeterSpeed(meterLevel, pets)
+	local s = Config.meterSpeed(meterLevel)
+	if Config.petEffects(pets).abilities.calm then s = s * 0.7 end
+	return s
+end
+
+Config.WALK_SPEED = 16
+function Config.walkSpeed(pets)
+	return Config.WALK_SPEED * (Config.petEffects(pets).abilities.hop and 1.5 or 1)
+end
+
 function Config.zoneAt(dist)
 	for _, z in ipairs(Config.ZONES) do
 		if dist >= z.from and dist < z.to then
