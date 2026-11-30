@@ -8,6 +8,42 @@ Config.KICK_COOLDOWN = 3.6       -- seconds between kicks (server-enforced)
 Config.PERFECT_AT = 0.88         -- meter value that counts as a "PERFECT" kick
 Config.MAX_DISTANCE = 815
 Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
+Config.FIELD_Y = -14             -- the field lies this far below the kick platform
+
+-- kick pads along the edge of the platform, one per player (they grow when you kick)
+Config.PADS = {}
+for i, x in ipairs({ -30, -15, 0, 15, 30 }) do
+	Config.PADS[i] = Vector3.new(x, 0, 5)
+end
+Config.PAD_RADIUS = 4.5          -- stand this close to a pad's centre to kick
+
+-- index of the kick pad at a world position, or nil
+function Config.padAt(pos)
+	for i, c in ipairs(Config.PADS) do
+		local dx, dz = pos.X - c.X, pos.Z - c.Z
+		if dx * dx + dz * dz <= Config.PAD_RADIUS * Config.PAD_RADIUS and pos.Y < 12 then
+			return i
+		end
+	end
+	return nil
+end
+
+-- balls you can buy in the BALLS shop: farther kicks and more luck
+Config.BALLS = {
+	{ id = "classic", name = "Classic Ball", cost = 0,        dist = 1.00, luck = 1.0, color = Color3.fromRGB(255, 255, 255), accent = Color3.fromRGB(30, 30, 30) },
+	{ id = "beach",   name = "Beach Ball",   cost = 150,      dist = 1.10, luck = 1.0, color = Color3.fromRGB(255, 220, 60),  accent = Color3.fromRGB(255, 70, 90) },
+	{ id = "melon",   name = "Melon Ball",   cost = 1500,     dist = 1.20, luck = 1.2, color = Color3.fromRGB(80, 190, 70),   accent = Color3.fromRGB(30, 110, 40) },
+	{ id = "fire",    name = "Fire Ball",    cost = 20000,    dist = 1.35, luck = 1.3, color = Color3.fromRGB(255, 120, 30),  accent = Color3.fromRGB(255, 220, 60), neon = true },
+	{ id = "ice",     name = "Ice Ball",     cost = 250000,   dist = 1.55, luck = 1.5, color = Color3.fromRGB(150, 230, 255), accent = Color3.fromRGB(255, 255, 255), neon = true },
+	{ id = "galaxy",  name = "Galaxy Ball",  cost = 4000000,  dist = 1.80, luck = 2.0, color = Color3.fromRGB(130, 70, 230),  accent = Color3.fromRGB(255, 120, 230), neon = true },
+}
+Config.BALL_BY_ID = {}
+for _, b in ipairs(Config.BALLS) do
+	Config.BALL_BY_ID[b.id] = b
+end
+
+-- Roblox user ids that may open the admin panel (Studio play tests always can)
+Config.ADMINS = { [3168878213] = true }
 
 Config.ZONES = {
 	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  material = "Grass",       color = Color3.fromRGB(104, 228, 48),  props = { "Tree", "Bush" } },

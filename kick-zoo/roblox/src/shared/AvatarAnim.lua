@@ -95,5 +95,6 @@ function AvatarAnim.ballSpin(t)
 end
 
 AvatarAnim.KICK_CONTACT = AnimData.kickContact
+AvatarAnim.POWER_CONTACT = AnimData.powerKickContact or 0.8
 
 return AvatarAnim

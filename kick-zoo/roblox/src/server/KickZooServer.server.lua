@@ -4,6 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("KickZoo")
 local Config = require(Shared.Config)
@@ -35,6 +37,12 @@ AnnounceFx.Parent = remotes
 local LevelUpFx = Instance.new("RemoteEvent")
 LevelUpFx.Name = "TreadLevelUp"
 LevelUpFx.Parent = remotes
+local BallFn = Instance.new("RemoteFunction")
+BallFn.Name = "Ball"
+BallFn.Parent = remotes
+local AdminFn = Instance.new("RemoteFunction")
+AdminFn.Name = "Admin"
+AdminFn.Parent = remotes
 remotes.Parent = Shared
 
 ---------------------------------------------------------------------- world
@@ -143,7 +151,8 @@ end
 -- a dirt cliff with a grass top and grass "drips" down its face.
 -- side = +1: the cliff is on the +X side of x (its inner face looks at -X); -1 the opposite.
 -- axis = "Z" runs along Z, "X" runs along X (then side is +1 for +Z)
-local function cliffRow(parent, rng, along0, along1, inner, side, axis)
+local function cliffRow(parent, rng, along0, along1, inner, side, axis, base)
+	base = base or 0
 	local seg = 16
 	local a = along0
 	while a < along1 do
@@ -163,7 +172,7 @@ local function cliffRow(parent, rng, along0, along1, inner, side, axis)
 			end
 			return Vector3.new(l, hh, d)
 		end
-		brick("Cliff", sz(depth, h, len), at(depth / 2, h / 2 - 1), (rng:NextNumber() < 0.5) and DIRT or DIRT2, parent)
+		brick("Cliff", sz(depth, h - base, len), at(depth / 2, (h + base) / 2 - 1), (rng:NextNumber() < 0.5) and DIRT or DIRT2, parent)
 		brick("CliffGrass", sz(depth + 1, 3, len + 0.2), at(depth / 2 - 0.5, h - 1 + 1.5), LIME, parent)
 		for _ = 1, rng:NextInteger(1, 3) do
 			local dl = rng:NextInteger(2, 4)
@@ -195,23 +204,6 @@ local function fence(parent, a, b, gap)
 	for _, y in ipairs({ 1.6, 3.3 }) do
 		local mid = a + d / 2 + Vector3.new(0, y, 0)
 		brick("FenceRail", Vector3.new(0.6, 0.8, len), CFrame.lookAt(mid, mid + dir), WOOD, parent).CanCollide = true
-	end
-end
-
--- yellow chevrons on the ground showing where to go
-local function arrows(parent, from, to)
-	local d = to - from
-	local dir = Vector3.new(d.X, 0, d.Z).Unit
-	local n = math.floor(d.Magnitude / 3)
-	for i = 0, n do
-		local pos = from + dir * (i * 3) + Vector3.new(0, 0.12, 0)
-		local cf = CFrame.lookAt(pos, pos + dir)
-		for _, s in ipairs({ -1, 1 }) do
-			local bar = block("Arrow", Vector3.new(0.7, 0.15, 1.9), cf * CFrame.new(s * 0.55, 0, 0) * CFrame.Angles(0, s * math.rad(45), 0), Color3.fromRGB(255, 214, 10), parent, Enum.Material.Neon)
-			bar.CanCollide = false
-			bar.CanQuery = false
-			bar.CanTouch = false
-		end
 	end
 end
 
@@ -298,6 +290,102 @@ local function giant(parent, id, cf, scale, glow)
 	return model
 end
 
+
+------------------------------------------------------------------ biomes
+local padParts = {}
+local growPad
+
+-- a stepped "brick mountain": each layer smaller than the one below
+local function stepped(parent, pos, base, steps, stepH, color, topColor, name)
+	local top
+	for i = 0, steps - 1 do
+		local k = 1 - i / steps
+		top = brick(name or "Hill", Vector3.new(base.X * k, stepH, base.Y * k), CFrame.new(pos + Vector3.new(0, stepH * (i + 0.5), 0)), (i == steps - 1 and topColor) or color, parent)
+	end
+	return top
+end
+
+local function glow(part, color, range)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range or 16
+	l.Brightness = 2
+	l.Parent = part
+end
+
+local function fire(part, color)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/fire_main.dds"
+	e.Color = ColorSequence.new(color or Color3.fromRGB(255, 140, 40))
+	e.LightEmission = 0.8
+	e.Rate = 14
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Speed = NumberRange.new(6, 12)
+	e.Size = NumberSequence.new(4, 1)
+	e.Parent = part
+end
+
+-- every zone gets its own look on both sides of the field
+local function buildBiome(parent, rng, z, W, SIDE)
+	local FY = Config.FIELD_Y
+	local folder = Instance.new("Folder")
+	folder.Name = "Biome_" .. z.id
+	folder.Parent = parent
+	local function spot(s, minOff)
+		local x = s * (W / 2 + (minOff or 8) + rng:NextNumber() * (SIDE - 26 - (minOff or 8)))
+		local d = z.from + 8 + rng:NextNumber() * (z.to - z.from - 16)
+		return Vector3.new(x, FY, -d)
+	end
+	local function prop(name, pos, scale)
+		BlockRig.buildStatic(ModelData.props[name], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), folder, name, { studs = true, scale = scale })
+	end
+	-- lots of the zone's own props (trees, cacti, pines, rocks, crystals), big and small
+	local count = math.floor((z.to - z.from) / 7)
+	for _ = 1, count do
+		for _, s in ipairs({ -1, 1 }) do
+			prop(z.props[rng:NextInteger(1, #z.props)], spot(s, 6), 1 + rng:NextNumber() * 1.8)
+		end
+	end
+	local big = math.max(2, math.floor((z.to - z.from) / 60))
+	for i = 1, big do
+		for _, s in ipairs({ -1, 1 }) do
+			local pos = spot(s, 40)
+			if z.id == "meadow" then
+				prop("Tree", pos, 3 + rng:NextNumber())
+				local pond = block("Pond", Vector3.new(22, 0.4, 14), CFrame.new(pos + Vector3.new(-s * 18, 0.1, 6)), Color3.fromRGB(70, 170, 255), folder, Enum.Material.Glass)
+				pond.Transparency = 0.15
+				for _ = 1, 6 do
+					local fp = pos + Vector3.new(rng:NextNumber(-14, 14), 0.5, rng:NextNumber(-14, 14))
+					brick("Flower", Vector3.new(1, 1, 1), CFrame.new(fp), ({ Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(160, 110, 255) })[rng:NextInteger(1, 4)], folder)
+				end
+			elseif z.id == "desert" then
+				stepped(folder, pos, Vector2.new(34, 34), 7, 4, Color3.fromRGB(226, 184, 100), Color3.fromRGB(255, 215, 90), "Pyramid")
+				brick("Dune", Vector3.new(30, 3, 16), CFrame.new(pos + Vector3.new(-s * 6, 1.5, 30)), Color3.fromRGB(240, 205, 125), folder)
+			elseif z.id == "snow" then
+				stepped(folder, pos, Vector2.new(40, 36), 9, 5, Color3.fromRGB(236, 244, 255), Color3.fromRGB(180, 235, 255), "Mountain")
+				for _ = 1, 3 do
+					local ice = block("IceSpike", Vector3.new(2, 10 + rng:NextNumber() * 10, 2), CFrame.new(pos + Vector3.new(rng:NextNumber(-24, 24), 5, rng:NextNumber(24, 34))) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), 0, rng:NextNumber(-0.3, 0.3)), Color3.fromRGB(150, 230, 255), folder, Enum.Material.Neon)
+					ice.Transparency = 0.2
+				end
+			elseif z.id == "lava" then
+				local top = stepped(folder, pos, Vector2.new(40, 40), 8, 5, Color3.fromRGB(70, 40, 36), Color3.fromRGB(50, 30, 28), "Volcano")
+				local crater = block("Crater", Vector3.new(6, 0.6, 6), top.CFrame * CFrame.new(0, 2.6, 0), Color3.fromRGB(255, 110, 20), folder, Enum.Material.Neon)
+				glow(crater, Color3.fromRGB(255, 120, 40), 30)
+				fire(crater)
+				local pool = block("LavaPool", Vector3.new(24, 0.4, 14), CFrame.new(pos + Vector3.new(-s * 10, 0.1, 32)), Color3.fromRGB(255, 90, 20), folder, Enum.Material.Neon)
+				glow(pool, Color3.fromRGB(255, 100, 30), 20)
+			else
+				local island = brick("Island", Vector3.new(20, 4, 20), CFrame.new(pos + Vector3.new(0, 24 + rng:NextNumber() * 14, 0)), Color3.fromRGB(120, 80, 220), folder)
+				local c = block("Crystal", Vector3.new(3, 10, 3), island.CFrame * CFrame.new(0, 7, 0) * CFrame.Angles(0, 0.6, 0.2), Color3.fromRGB(255, 120, 230), folder, Enum.Material.Neon)
+				glow(c, Color3.fromRGB(255, 120, 230), 24)
+				local planet = block("Planet", Vector3.new(16, 16, 16), CFrame.new(pos + Vector3.new(0, 70 + rng:NextNumber() * 30, -20)), ({ Color3.fromRGB(255, 150, 60), Color3.fromRGB(90, 200, 255), Color3.fromRGB(255, 110, 200) })[rng:NextInteger(1, 3)], folder, Enum.Material.Neon)
+				planet.Shape = Enum.PartType.Ball
+				planet.CanCollide = false
+			end
+		end
+	end
+end
+
 local function buildWorld()
 	local world = Instance.new("Folder")
 	world.Name = "KickZooWorld"
@@ -305,6 +393,8 @@ local function buildWorld()
 	local W = Config.FIELD_WIDTH
 	local rng = Random.new(7)
 	local TILE = 10
+	local FY = Config.FIELD_Y
+	local SIDE = 150
 
 	-- start area: lime checkerboard of studded bricks
 	for ix = 0, W / TILE - 1 do
@@ -334,28 +424,28 @@ local function buildWorld()
 		for d = z.from, z.to - 1, TILE do
 			local l = math.min(TILE, z.to - d)
 			for ix = 0, W / TILE - 1 do
-				brick("Ground", Vector3.new(TILE, 1, l), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, -0.5, -(d + l / 2)), ((ix + row) % 2 == 0) and c1 or c2, world)
+				brick("Ground", Vector3.new(TILE, 1, l), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, FY - 0.5, -(d + l / 2)), ((ix + row) % 2 == 0) and c1 or c2, world)
 			end
 			row = row + 1
 		end
 		for _, s in ipairs({ -1, 1 }) do
-			brick("Side", Vector3.new(64, 1, len), CFrame.new(s * (W / 2 + 32), -0.6, -(z.from + len / 2)), c2:Lerp(Color3.new(0, 0, 0), 0.08), world)
+			brick("Side", Vector3.new(SIDE, 1, len), CFrame.new(s * (W / 2 + SIDE / 2), FY - 0.6, -(z.from + len / 2)), c2:Lerp(Color3.new(0, 0, 0), 0.08), world)
 		end
 		if z.from > 0 then
 			for _, s in ipairs({ -1, 1 }) do
-				brick("Post", Vector3.new(1.5, 16, 1.5), CFrame.new(s * 22, 8, -z.from), Color3.new(1, 1, 1), world)
+				brick("Post", Vector3.new(1.5, 16, 1.5), CFrame.new(s * 22, FY + 8, -z.from), Color3.new(1, 1, 1), world)
 			end
-			local board = brick("Banner", Vector3.new(45, 5, 0.8), CFrame.new(0, 15, -z.from), Color3.fromRGB(255, 107, 26), world)
+			local board = brick("Banner", Vector3.new(45, 5, 0.8), CFrame.new(0, FY + 15, -z.from), Color3.fromRGB(255, 107, 26), world)
 			signText(board, Enum.NormalId.Back, z.name .. "  " .. z.from .. " m", nil, Color3.new(1, 1, 1))
 			signText(board, Enum.NormalId.Front, z.name, nil, Color3.new(1, 1, 1))
 		end
 		-- wooden fences along the field
 		for _, s in ipairs({ -1, 1 }) do
-			fence(world, Vector3.new(s * (W / 2 + 1), 0, -z.from), Vector3.new(s * (W / 2 + 1), 0, -z.to), 8)
+			fence(world, Vector3.new(s * (W / 2 + 1), FY, -z.from), Vector3.new(s * (W / 2 + 1), FY, -z.to), 8)
 		end
 	end
 	for _, s in ipairs({ -1, 1 }) do
-		brick("SideStart", Vector3.new(64, 1, 80), CFrame.new(s * (W / 2 + 32), -0.6, 40), LIME2, world)
+		brick("SideStart", Vector3.new(SIDE, 1, 80), CFrame.new(s * (W / 2 + SIDE / 2), -0.6, 40), LIME2, world)
 	end
 	brick("BackGround", Vector3.new(W, 1, 30), CFrame.new(0, -0.6, 65), LIME2, world)
 
@@ -363,16 +453,42 @@ local function buildWorld()
 	local cliffs = Instance.new("Folder")
 	cliffs.Name = "Cliffs"
 	cliffs.Parent = world
-	local EDGE = W / 2 + 64
-	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 80, EDGE, 1, "Z")
-	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 80, -EDGE, -1, "Z")
+	local EDGE = W / 2 + SIDE
+	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 0, EDGE, 1, "Z", FY)
+	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 0, -EDGE, -1, "Z", FY)
+	cliffRow(cliffs, rng, 0, 80, EDGE, 1, "Z")
+	cliffRow(cliffs, rng, 0, 80, -EDGE, -1, "Z")
 	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, 80, 1, "X")
-	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, -Config.MAX_DISTANCE - 20, -1, "X")
+	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, -Config.MAX_DISTANCE - 20, -1, "X", FY)
+
+	-- the kick platform ends in a dirt cliff: the field lies far below
+	brick("PlatformCliff", Vector3.new(2 * EDGE, -FY, 4), CFrame.new(0, FY / 2 - 0.5, -2), DIRT, world)
+	for i = 0, 2 * EDGE / 8 - 1 do
+		local x = -EDGE + 4 + i * 8
+		local dh = 2 + (i * 7 % 5)
+		brick("Drip", Vector3.new(8, dh, 1.2), CFrame.new(x, -1 - dh / 2, -4.3), LIME, world)
+	end
+	local wall = block("PlatformWall", Vector3.new(2 * EDGE, 60, 1), CFrame.new(0, 29, -0.6), Color3.new(1, 1, 1), world)
+	wall.Transparency = 1
+	wall.CanQuery = false
+
+	-- kick pads: one per player, they grow when someone kicks from them
+	local pads = Instance.new("Folder")
+	pads.Name = "KickPads"
+	pads.Parent = world
+	for i, pos in ipairs(Config.PADS) do
+		local ring = block("PadRing", Vector3.new(0.4, 8.4, 8.4), CFrame.new(pos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.new(1, 1, 1), pads, Enum.Material.Neon)
+		ring.Shape = Enum.PartType.Cylinder
+		local pad = block("KickPad" .. i, Vector3.new(0.6, 7, 7), CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 107, 26), pads, Enum.Material.Plastic)
+		pad.Shape = Enum.PartType.Cylinder
+		pad:SetAttribute("Index", i)
+		padParts[i] = { pad = pad, ring = ring }
+	end
 
 	-- distance markers every 50 m
 	for d = 50, 800, 50 do
-		block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.4
-		local sign = brick("Marker", Vector3.new(5, 3, 0.6), CFrame.new(-W / 2 - 4, 2.5, -d), Color3.fromRGB(40, 40, 52), world)
+		block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, FY + 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.4
+		local sign = brick("Marker", Vector3.new(5, 3, 0.6), CFrame.new(-W / 2 - 4, FY + 2.5, -d), Color3.fromRGB(40, 40, 52), world)
 		signText(sign, Enum.NormalId.Back, d .. " m", nil, Color3.new(1, 1, 1))
 	end
 
@@ -381,17 +497,7 @@ local function buildWorld()
 	props.Name = "Props"
 	props.Parent = world
 	for _, z in ipairs(Config.ZONES) do
-		local d = z.from + 6
-		while d < z.to do
-			for _, s in ipairs({ -1, 1 }) do
-				if rng:NextNumber() > 0.35 then
-					local name = z.props[rng:NextInteger(1, #z.props)]
-					local x = s * (W / 2 + 6 + rng:NextNumber() * 50)
-					BlockRig.buildStatic(ModelData.props[name], CFrame.new(x, 0, -d) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), props, name, { studs = true })
-				end
-			end
-			d = d + 12 + rng:NextNumber() * 10
-		end
+		buildBiome(props, rng, z, W, SIDE)
 	end
 	for i = 1, 8 do
 		local x = -(W / 2 + 8 + (i % 3) * 14)
@@ -403,16 +509,10 @@ local function buildWorld()
 	buildHouse(world)
 	fence(world, Vector3.new(-40, 0, 40), Vector3.new(-8, 0, 40), 4)
 	stall(world, CFrame.new(-2, 0, 50) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
+	stall(world, CFrame.new(12, 0, 52) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls")
 	-- animals face -Z; turn them to look at the start area
 	giant(world, "dragon", CFrame.new(-66, 0, 54) * CFrame.Angles(0, math.rad(-52), 0), 6, Color3.fromRGB(255, 120, 40))
 	giant(world, "unicorn", CFrame.new(74, 0, 56) * CFrame.Angles(0, math.rad(54), 0), 6, Color3.fromRGB(190, 120, 255))
-	local paths = Instance.new("Folder")
-	paths.Name = "Arrows"
-	paths.Parent = world
-	arrows(paths, Vector3.new(-6, 0, 24), Vector3.new(-22, 0, 24))
-	arrows(paths, Vector3.new(6, 0, 24), Vector3.new(16, 0, 24))
-	arrows(paths, Vector3.new(0, 0, 17), Vector3.new(0, 0, 3))
-	arrows(paths, Vector3.new(0, 0, 31), Vector3.new(0, 0, 44))
 
 	-- bright, colourful light
 	Lighting.ClockTime = 14.5
@@ -446,7 +546,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {} }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic" }
 end
 
 local function incomeOf(p)
@@ -486,6 +586,9 @@ local function publish(player)
 	player:SetAttribute("Pets", HttpService:JSONEncode(p.pets))
 	player:SetAttribute("Treads", HttpService:JSONEncode(p.treads))
 	player:SetAttribute("Best", p.best)
+	player:SetAttribute("Balls", HttpService:JSONEncode(p.balls))
+	player:SetAttribute("Ball", p.ball)
+	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	local ls = player:FindFirstChild("leaderstats")
 	if ls then
 		ls.Money.Value = math.floor(p.money)
@@ -538,6 +641,16 @@ Players.PlayerAdded:Connect(function(player)
 					end
 				end
 			end
+			if type(data.balls) == "table" then
+				for id, v in pairs(data.balls) do
+					if Config.BALL_BY_ID[id] and v then
+						p.balls[id] = true
+					end
+				end
+			end
+			if type(data.ball) == "string" and p.balls[data.ball] then
+				p.ball = data.ball
+			end
 			if type(data.up) == "table" then
 				for k in pairs(p.up) do
 					p.up[k] = tonumber(data.up[k]) or 0
@@ -561,6 +674,9 @@ Players.PlayerAdded:Connect(function(player)
 		p.loaded = ok
 	end
 	profiles[player] = p
+	if Config.ADMINS[player.UserId] or RunService:IsStudio() then
+		player:SetAttribute("IsAdmin", true)
+	end
 	publish(player)
 end)
 
@@ -649,6 +765,25 @@ end)
 ----------------------------------------------------------------------- kick
 local lastKick = {}
 
+-- the pad grows big while you kick from it, then shrinks back
+growPad = function(i)
+	local pp = padParts[i]
+	if not pp or pp.busy then
+		return
+	end
+	pp.busy = true
+	local info = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(pp.pad, info, { Size = Vector3.new(0.6, 18, 18), Color = Color3.fromRGB(255, 214, 10) }):Play()
+	TweenService:Create(pp.ring, info, { Size = Vector3.new(0.4, 19.6, 19.6) }):Play()
+	task.delay(2.6, function()
+		local back = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
+		TweenService:Create(pp.pad, back, { Size = Vector3.new(0.6, 7, 7), Color = Color3.fromRGB(255, 107, 26) }):Play()
+		TweenService:Create(pp.ring, back, { Size = Vector3.new(0.4, 8.4, 8.4) }):Play()
+		task.wait(0.5)
+		pp.busy = false
+	end)
+end
+
 local function rollAnimal(zone, luck)
 	local pool = {}
 	for _, a in ipairs(Config.ANIMALS) do
@@ -682,17 +817,32 @@ KickFn.OnServerInvoke = function(player, power)
 		return nil
 	end
 	local pos = root.Position
-	local area = Config.KICK_AREA
-	if pos.Z < area.minZ or pos.Z > area.maxZ or math.abs(pos.X) > area.halfX then
+	local padIndex = Config.padAt(pos)
+	if not padIndex then
 		return nil
 	end
 	lastKick[player] = now
+	growPad(padIndex)
 
 	power = math.clamp(power, 0, 1)
+	local ball = Config.BALL_BY_ID[p.ball] or Config.BALLS[1]
 	local dist, perfect = Config.kickDistance(power, p.strength, p.pets)
+	dist = math.clamp(dist * ball.dist, 6, Config.MAX_DISTANCE)
 	local zone = Config.zoneAt(dist)
-	local luck = Config.totalLuck(p.up.luck, p.pets)
-	local animal = rollAnimal(zone, luck)
+	local luck = Config.totalLuck(p.up.luck, p.pets) * ball.luck * (p.adminLuck or 1)
+	local animal
+	if p.forceNext and Config.ANIMAL_BY_ID[p.forceNext] then
+		animal = Config.ANIMAL_BY_ID[p.forceNext]
+		p.forceNext = nil
+		player:SetAttribute("ForceNext", nil)
+		for _, z in ipairs(Config.ZONES) do
+			if z.id == animal.zone then
+				dist = math.max(dist, math.min(z.from + 20, z.to - 5))
+			end
+		end
+	else
+		animal = rollAnimal(zone, luck)
+	end
 	local isNew = (p.zoo[animal.id] or 0) == 0
 	local gained = Config.petEffects(p.pets).abilities.rainbow and 2 or 1
 	p.zoo[animal.id] = (p.zoo[animal.id] or 0) + gained
@@ -707,8 +857,9 @@ KickFn.OnServerInvoke = function(player, power)
 		gained = gained,
 		fromX = pos.X,
 		fromZ = pos.Z,
-		landX = math.clamp(pos.X + (math.random() - 0.5) * 10, -area.halfX, area.halfX),
-		odds = math.max(1, math.floor(animal.odds / luck + 0.5)),
+		landX = math.clamp(pos.X + (math.random() - 0.5) * 10, -Config.FIELD_WIDTH / 2 + 4, Config.FIELD_WIDTH / 2 - 4),
+		ball = ball.id,
+		odds = animal.odds,
 	}
 	-- money from the new animal starts when the ball lands
 	task.delay(Config.flightTime(dist) + 0.4, function()
@@ -742,6 +893,56 @@ BuyFn.OnServerInvoke = function(player, id)
 	end
 	p.money = p.money - cost
 	p.up[id] = level + 1
+	publish(player)
+	return true
+end
+
+-- balls: buy one, or equip one you own
+BallFn.OnServerInvoke = function(player, id)
+	local p = profiles[player]
+	local b = type(id) == "string" and Config.BALL_BY_ID[id]
+	if not p or not b then
+		return false
+	end
+	if not p.balls[id] then
+		if p.money < b.cost then
+			return false, "money"
+		end
+		p.money = p.money - b.cost
+		p.balls[id] = true
+	end
+	p.ball = id
+	publish(player)
+	return true
+end
+
+-- admin panel (only for the game's admins and in Studio)
+AdminFn.OnServerInvoke = function(player, action, arg)
+	local p = profiles[player]
+	if not p or not player:GetAttribute("IsAdmin") then
+		return false
+	end
+	if action == "give" and Config.ANIMAL_BY_ID[arg] then
+		p.zoo[arg] = (p.zoo[arg] or 0) + 1
+	elseif action == "luck" and type(arg) == "number" then
+		p.adminLuck = math.clamp(arg, 1, 100000)
+	elseif action == "next" and (arg == nil or Config.ANIMAL_BY_ID[arg]) then
+		p.forceNext = arg
+		player:SetAttribute("ForceNext", arg)
+	elseif action == "money" then
+		p.money = p.money + 1000000
+	elseif action == "strength" then
+		p.strength = p.strength + 1000
+	elseif action == "reset" then
+		local keepAdmin = p.adminLuck
+		local fresh = newProfile()
+		fresh.loaded = p.loaded
+		fresh.adminLuck = keepAdmin
+		profiles[player] = fresh
+		p = fresh
+	else
+		return false
+	end
 	publish(player)
 	return true
 end
