@@ -1399,6 +1399,47 @@ local function onLanded(f)
 			crate:Destroy()
 			band:Destroy()
 			sparkleAt(animalPos, glowColor, 2)
+			-- giants and the rarest animals get a whole movie scene made in Blender
+			local Cin = require(Shared:WaitForChild("Cinematic"))
+			local cineName = (result.giant or a.odds >= 10) and Cin.forAnimal(result.animal, result.giant)
+			if cineName then
+				popup.Visible = false
+				nameCover.Visible = false
+				camMode = "cine"
+				setBars(true)
+				local e = EPIC[result.animal]
+				local len = Cin.play(cineName, CFrame.new(animalPos) * CFrame.Angles(0, math.pi, 0), {
+					animal = result.animal,
+					scale = result.giant and 2.2 or 1,
+					animalScale = result.giant and Config.GIANT_SCALE or 1,
+					parent = fx,
+					tier = result.giant and "GIANT  -  1 in " .. Config.format(math.floor(a.odds / Config.GIANT_CHANCE)) or ((e and e.tier or "RARE!") .. "  -  1 in " .. Config.format(result.odds)),
+					title = (result.giant and "GIANT " or "") .. string.upper(a.name),
+					color = result.giant and Color3.fromRGB(255, 205, 40) or (e and e.color) or glowColor,
+					hooks = { flash = function(c) screenFlash(c, 0.15) end },
+				})
+				task.wait(len + 0.6)
+				Cin.stop()
+				-- then the usual card with the money it makes
+				showPopup(result)
+				popName.Text = string.upper(a.name)
+				oddsPill.Visible = true
+				popNew.Visible = true
+				popEarn.Visible = true
+				newBadge.Visible = result.isNew == true
+				if result.isNew then
+					zooDot.Visible = true
+					AvatarAnim.play(player.Character, "Cheer")
+				end
+				spawnAnimal(result.animal, animalPos, 3, result.giant and Config.GIANT_SCALE or nil)
+				camMode = "reveal"
+				task.wait(2.6)
+				popup.Visible = false
+				setBars(false)
+				camMode = "return"
+				camReturnT = 0
+				return
+			end
 			-- 3) the animal appears as a dark shadow and its colours fade in
 			local rig = spawnAnimal(result.animal, animalPos, 11, result.giant and Config.GIANT_SCALE or nil)
 			for _, part in ipairs(rig.parts or {}) do
@@ -2042,6 +2083,11 @@ RunService.RenderStepped:Connect(function(dt)
 	elseif camMode == "reveal" and revealPos then
 		local want = CFrame.lookAt(revealPos + Vector3.new(4, 5, 11), revealPos + Vector3.new(0, 2.5, 0))
 		camera.CFrame = camera.CFrame:Lerp(want, 1 - 0.01 ^ dt)
+	elseif camMode == "cine" then
+		local cf = require(Shared.Cinematic).camera
+		if cf then
+			camera.CFrame = cf
+		end
 	elseif camMode == "epic" and revealPos then
 		epicSpin = epicSpin + dt * 0.9
 		local off = Vector3.new(math.sin(epicSpin) * 14, 6 + math.sin(epicSpin * 0.7) * 2, math.cos(epicSpin) * 14)
