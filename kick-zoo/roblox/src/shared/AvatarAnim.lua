@@ -34,9 +34,13 @@ function AvatarAnim.play(character, clipName, opts)
 	end
 	local motors = {}
 	for joint in pairs(clip.j) do
-		local m = character:FindFirstChild(joint, true)
-		if m and m:IsA("Motor6D") then
-			motors[joint] = m
+		-- classic rigs use Motor6D joints; the newer avatar joints are AnimationConstraints.
+		-- Both have a Transform that animations write to.
+		for _, m in ipairs(character:GetDescendants()) do
+			if m.Name == joint and (m:IsA("Motor6D") or m:IsA("AnimationConstraint")) then
+				motors[joint] = m
+				break
+			end
 		end
 	end
 	if playing[character] then
