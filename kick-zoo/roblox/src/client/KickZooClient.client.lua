@@ -2201,10 +2201,17 @@ hint.Visible = false
 
 ---------------------------------------------------------------------- loop
 RunService.RenderStepped:Connect(function(dt)
-	-- power meter
-	if ready then
-		meterT = meterT + dt * Config.totalMeterSpeed(level("meter"), Config.wornPets(pets(), player:GetAttribute("Giant")))
-		meterVal = 0.5 - 0.5 * math.cos(meterT * math.pi)
+	-- power meter: only shows and moves while you stand on a kick pad
+	do
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local onPad = hrp ~= nil and inKickArea(hrp.Position)
+		if ready and not onPad then
+			meterT, meterVal = 0, 0
+		elseif ready then
+			meterT = meterT + dt * Config.totalMeterSpeed(level("meter"), Config.wornPets(pets(), player:GetAttribute("Giant")))
+			meterVal = 0.5 - 0.5 * math.cos(meterT * math.pi)
+		end
+		meter.Visible = onPad or not ready
 	end
 	marker.Position = UDim2.fromScale(0.5, 1 - meterVal)
 
