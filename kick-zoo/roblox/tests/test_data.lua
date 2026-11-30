@@ -40,6 +40,20 @@ for _, a in ipairs(Config.ANIMALS) do
 	check(zoneOk, a.id .. " has unknown zone")
 end
 
+-- the Happy clip is a jump in place: the root goes UP (Roblox +Y) and doesn't slide sideways
+for _, a in ipairs(Config.ANIMALS) do
+	local m = ModelData.animals[a.id]
+	local root = m and m.clips.Happy.t[1]
+	if root then
+		local maxY, maxSide = 0, 0
+		for _, s in ipairs(root) do
+			maxY = math.max(maxY, s[2])
+			maxSide = math.max(maxSide, math.abs(s[1]), math.abs(s[3]))
+		end
+		check(maxY > 1 and maxSide < 0.2, a.id .. " Happy should jump straight up (up " .. maxY .. ", sideways " .. maxSide .. ")")
+	end
+end
+
 -- every zone prop exists
 for _, z in ipairs(Config.ZONES) do
 	for _, name in ipairs(z.props) do

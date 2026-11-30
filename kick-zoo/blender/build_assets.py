@@ -148,6 +148,8 @@ def fwd_sign(arm, bone):
     return s
 
 
+# Note: pose-bone loc/rot are in the bone's local axes. For the upright root/hips bones,
+# local Y is world up, so jumps use loc=(0, z, 0) and turns use rot=(0, spin, 0).
 class Clip:
     """Small keyframing helper: k(frame, bone, rot=(x,y,z), loc=(x,y,z))."""
 
@@ -281,7 +283,7 @@ def build_player():
     # --- Idle (2 s loop): breathing, small arm sway
     c = Clip(arm, "Idle")
     for f, t in ((0, 0), (30, 1), (60, 0)):
-        c.k(f, "hips", loc=(0, 0, -0.03 * t))
+        c.k(f, "hips", loc=(0, -0.03 * t, 0))
         c.k(f, "torso", swing=0.03 * t)
         c.k(f, "head", swing=-0.05 * t, side=0.04 * t)
         c.k(f, "arm.L", swing=0.08 * t, twist=0, side=0)
@@ -301,7 +303,7 @@ def build_player():
         (27, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00),
     ]
     for f, hz, to, he, al, ar, ll, lr in keys:
-        c.k(f, "hips", loc=(0, 0, hz))
+        c.k(f, "hips", loc=(0, hz, 0))
         c.k(f, "torso", swing=to, twist=0.2 * (lr / 1.75))
         c.k(f, "head", swing=he)
         c.k(f, "arm.L", swing=al, side=-0.35 * abs(al))
@@ -314,7 +316,7 @@ def build_player():
     c = Clip(arm, "Cheer")
     for f, z, a, l in ((0, 0, 0, 0), (6, -0.12, 1.2, 0.2), (12, 0.55, 2.9, -0.35),
                        (18, 0.35, 2.7, -0.2), (24, -0.08, 1.5, 0.1), (30, 0, 0, 0)):
-        c.k(f, "root", loc=(0, 0, z))
+        c.k(f, "root", loc=(0, z, 0))
         c.k(f, "arm.L", swing=a, side=-0.3 * a / 2.9)
         c.k(f, "arm.R", swing=a, side=0.3 * a / 2.9)
         c.k(f, "leg.L", swing=l)
@@ -331,7 +333,7 @@ def build_player():
         c.k(f, "arm.R", swing=0.7 * s)
         c.k(f, "torso", swing=0.18)
     for f, z in ((0, 0), (4, 0.08), (9, 0), (13, 0.08), (18, 0)):
-        c.k(f, "root", loc=(0, 0, z))
+        c.k(f, "root", loc=(0, z, 0))
     c.done()
 
     export(os.path.join(OUT, "player.glb"), [arm])
@@ -491,7 +493,7 @@ def animal_clips(arm, quad, has_tail, has_wings):
     keys = ((0, 0, 0, 1.0), (5, -0.05, 0, 0.8), (13, 0.9, math.pi, 1.1),
             (21, 0.1, 2 * math.pi, 1.0), (25, -0.05, 2 * math.pi, 0.85), (30, 0, 2 * math.pi, 1.0))
     for f, z, spin, sq in keys:
-        c.k(f, "root", loc=(0, 0, z), rot=(0, 0, spin))
+        c.k(f, "root", loc=(0, z, 0), rot=(0, spin, 0))
         c.k(f, "body", scale=(1 / math.sqrt(sq), 1 / math.sqrt(sq), sq))
         air = 1.0 if 0.3 < z else 0.0
         c.k(f, "head", swing=-0.35 * air, side=0)
