@@ -22,7 +22,7 @@ local AnnounceFx = Remotes:WaitForChild("Announce")
 local LevelUpFx = Remotes:WaitForChild("TreadLevelUp")
 local BallFn = Remotes:WaitForChild("Ball")
 local AdminFn = Remotes:WaitForChild("Admin")
-local GuardFn = Remotes:WaitForChild("Guard")
+Remotes:WaitForChild("Guard")
 local Lighting = game:GetService("Lighting")
 
 local camera = workspace.CurrentCamera
@@ -302,7 +302,6 @@ local function renderUpgrades()
 	end
 end
 
-local refreshPenRef -- set once the zoo pen exists
 local function renderZoo()
 	for _, c in ipairs(zooList:GetChildren()) do
 		if c:IsA("Frame") then
@@ -322,7 +321,7 @@ local function renderZoo()
 			local following = player:GetAttribute("Giant") == a.id
 			local gb = new("TextButton", { Text = following and "GIANT: TO ZOO" or "GIANT: FOLLOW", Font = FONT, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = following and Color3.fromRGB(150, 90, 230) or Color3.fromRGB(255, 160, 20), Size = UDim2.new(1, -20, 0, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -50), ZIndex = 14, Parent = cell }, { corner(8), new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }) })
 			gb.Activated:Connect(function()
-				GuardFn:InvokeServer(not following and a.id or nil)
+				Remotes.Guard:InvokeServer(not following and a.id or nil)
 			end)
 		end
 		local zoneName = Config.zoneAt(0).name
@@ -510,16 +509,7 @@ end)
 player:GetAttributeChangedSignal("IsAdmin"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("AdminLuck"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("ForceNext"):Connect(refreshAdmin)
-local function onGiantsChanged()
-	if refreshPenRef then
-		refreshPenRef()
-	end
-	if zooPanel.Visible then
-		renderZoo()
-	end
-end
-player:GetAttributeChangedSignal("Giants"):Connect(onGiantsChanged)
-player:GetAttributeChangedSignal("Giant"):Connect(onGiantsChanged)
+
 refreshAdmin()
 
 ------------------------------------------------------------------- the ball
@@ -682,7 +672,7 @@ local function refreshPen()
 				local bb = new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 6 + 4 * scale, 0), MaxDistance = 160, Adornee = rig.parts[1], Parent = rig.model })
 				local prompt = new("ProximityPrompt", { ActionText = "Follow me", ObjectText = "GIANT " .. a.name, KeyboardKeyCode = Enum.KeyCode.R, HoldDuration = 0, MaxActivationDistance = 16, RequiresLineOfSight = false, Parent = rig.parts[1] })
 				prompt.Triggered:Connect(function()
-					GuardFn:InvokeServer(a.id)
+					Remotes.Guard:InvokeServer(a.id)
 				end)
 				entry = { rig = rig, giant = true, margin = 5, text = label({ Text = "", TextColor3 = Color3.fromRGB(255, 205, 40), Size = UDim2.fromScale(1, 1), Parent = bb }) }
 				pen[key] = entry
@@ -701,7 +691,16 @@ local function refreshPen()
 		end
 	end
 end
-refreshPenRef = refreshPen
+do
+	local function onGiantsChanged()
+		refreshPen()
+		if zooPanel.Visible then
+			renderZoo()
+		end
+	end
+	player:GetAttributeChangedSignal("Giants"):Connect(onGiantsChanged)
+	player:GetAttributeChangedSignal("Giant"):Connect(onGiantsChanged)
+end
 
 ----------------------------------------------------------- carried animals
 -- every player's carried animals ride on their head, stacked up
@@ -763,7 +762,7 @@ local function stepGuards(dt)
 					-- walk your giant home and leave it in your zoo pen
 					local prompt = new("ProximityPrompt", { ActionText = "Put in my zoo", ObjectText = "GIANT " .. Config.ANIMAL_BY_ID[id].name, KeyboardKeyCode = Enum.KeyCode.G, HoldDuration = 0.3, MaxActivationDistance = 18, RequiresLineOfSight = false, Parent = g.rig.parts[1] })
 					prompt.Triggered:Connect(function()
-						GuardFn:InvokeServer(nil)
+						Remotes.Guard:InvokeServer(nil)
 						showMessage("Your GIANT is now in your zoo!")
 					end)
 				end
