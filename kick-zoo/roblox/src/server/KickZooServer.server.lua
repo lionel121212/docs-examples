@@ -777,15 +777,15 @@ local function buildWorld()
 	stall(world, CFrame.new(-30, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "UPGRADES", "ShopPrompt", "Upgrades", "shop")
 	stall(world, CFrame.new(30, 0, PZ + 10), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls", "balls")
 	-- animals face -Z; turn them to look at the plaza
-	giant(world, "dragon", CFrame.new(-120, 0, PZ + 14) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
-	giant(world, "unicorn", CFrame.new(120, 0, PZ + 14) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))
+	giant(world, "dragon", CFrame.new(-120, 0, PZ + 14) * CFrame.Angles(0, math.rad(-40), 0), 9, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(120, 0, PZ + 14) * CFrame.Angles(0, math.rad(40), 0), 9, Color3.fromRGB(190, 120, 255))
 
 	-- a warm sunset: red, orange and purple sky with the first stars, but the ground stays bright
-	Lighting.ClockTime = 17.75
+	Lighting.ClockTime = 18.05
 	Lighting.GeographicLatitude = 20
-	Lighting.Brightness = 2.6
+	Lighting.Brightness = 3
 	Lighting.Ambient = Color3.fromRGB(120, 100, 120)
-	Lighting.OutdoorAmbient = Color3.fromRGB(215, 190, 200)
+	Lighting.OutdoorAmbient = Color3.fromRGB(235, 200, 205)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.4
 	Lighting.FogEnd = 2500
@@ -795,12 +795,12 @@ local function buildWorld()
 	sky.CelestialBodiesShown = true
 	sky.Parent = Lighting
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmo.Density = 0.32
-	atmo.Offset = 0.1
-	atmo.Color = Color3.fromRGB(255, 150, 120)
-	atmo.Decay = Color3.fromRGB(130, 60, 150)
-	atmo.Glare = 0.6
-	atmo.Haze = 1.6
+	atmo.Density = 0.42
+	atmo.Offset = 0.25
+	atmo.Color = Color3.fromRGB(255, 105, 75)
+	atmo.Decay = Color3.fromRGB(150, 50, 140)
+	atmo.Glare = 1.2
+	atmo.Haze = 2.6
 	atmo.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Saturation = 0.35
