@@ -86,51 +86,51 @@ local function signText(part, face, text, bg, fg)
 	return label
 end
 
--- treadmills: a row on the left of the start area, the runner faces down the field
-local treadmills = {}
-local buyTreadmill -- defined with the economy below
-local function buildTreadmills(world)
-	local folder = Instance.new("Folder")
-	folder.Name = "Treadmills"
-	folder.Parent = world
-	local title = block("TreadSign", Vector3.new(30, 4, 0.6), CFrame.new(-24, 11, 23.5), Color3.fromRGB(47, 107, 255), folder)
-	signText(title, Enum.NormalId.Back, "TREADMILLS - get stronger!", nil, Color3.new(1, 1, 1))
-	signText(title, Enum.NormalId.Front, "TREADMILLS", nil, Color3.new(1, 1, 1))
-	for i, t in ipairs(Config.TREADMILLS) do
-		local cf = CFrame.new(-37 + (i - 1) * 6.5, 0, 32)
-		local model = BlockRig.buildStatic(ModelData.props.Treadmill, cf, folder, "Treadmill_" .. t.id, { accent = t.color, collide = true, studs = true })
-		model:SetAttribute("Id", t.id)
-		-- invisible box used to find who is running on it
-		local zone = block("RunZone", Vector3.new(4.5, 6, 9.5), cf * CFrame.new(0, 3.9, 0.1), Color3.new(1, 1, 1), model)
-		zone.Transparency = 1
-		zone.CanCollide = false
-		zone.CanQuery = false
-		zone.CanTouch = false
-		local sign = block("Sign", Vector3.new(6, 2.4, 0.4), cf * CFrame.new(0, 7.2, -5.2), Color3.fromRGB(27, 42, 74), model)
-		signText(sign, Enum.NormalId.Back, t.name .. "  +" .. t.gain .. "/s", nil, t.color)
-		signText(sign, Enum.NormalId.Front, t.name .. "  +" .. t.gain .. "/s", nil, t.color)
-		if t.cost > 0 then
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "BuyPrompt"
-			prompt.ActionText = "Buy $" .. Config.format(t.cost)
-			prompt.ObjectText = t.name .. " Treadmill"
-			prompt.KeyboardKeyCode = Enum.KeyCode.R
-			prompt.HoldDuration = 0
-			prompt.MaxActivationDistance = 9
-			prompt.RequiresLineOfSight = false
-			prompt:SetAttribute("Tread", t.id)
-			prompt.Parent = zone
-			prompt.Triggered:Connect(function(player)
-				buyTreadmill(player, t.id)
-			end)
-		end
-		treadmills[t.id] = { cf = cf, def = t }
+-- treadmills: ONE per base. Its owner upgrades it instead of buying new ones.
+local treadmills = {}      -- [base index] = { cf, model, prompt }
+local upgradeTreadmill     -- defined with the economy below
+local treadFolder
+local function buildBaseTreadmill(i, tier)
+	local t = Config.TREADMILLS[tier] or Config.TREADMILLS[1]
+	local old = treadmills[i]
+	if old and old.model then
+		old.model:Destroy()
 	end
+	local cf = CFrame.new(Config.basePos(i, Config.BASE_TREAD))
+	local model = BlockRig.buildStatic(ModelData.props.Treadmill, cf, treadFolder, "Treadmill_" .. i, { accent = t.color, collide = true, studs = true })
+	model:SetAttribute("Base", i)
+	model:SetAttribute("Tier", tier)
+	-- invisible box used to find who is running on it
+	local zone = block("RunZone", Vector3.new(4.5, 6, 9.5), cf * CFrame.new(0, 3.9, 0.1), Color3.new(1, 1, 1), model)
+	zone.Transparency = 1
+	zone.CanCollide = false
+	zone.CanQuery = false
+	zone.CanTouch = false
+	local sign = block("Sign", Vector3.new(7, 2.4, 0.4), cf * CFrame.new(0, 7.2, -5.2), Color3.fromRGB(27, 42, 74), model)
+	signText(sign, Enum.NormalId.Back, t.name .. "  +" .. Config.format(t.gain) .. "/s", nil, t.color)
+	signText(sign, Enum.NormalId.Front, t.name .. "  +" .. Config.format(t.gain) .. "/s", nil, t.color)
+	local nextT = Config.TREADMILLS[tier + 1]
+	local prompt
+	if nextT then
+		prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "UpgradePrompt"
+		prompt.ActionText = "Upgrade $" .. Config.format(nextT.cost)
+		prompt.ObjectText = t.name .. " -> " .. nextT.name
+		prompt.KeyboardKeyCode = Enum.KeyCode.R
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = zone
+		prompt.Triggered:Connect(function(player)
+			upgradeTreadmill(player, i)
+		end)
+	end
+	treadmills[i] = { cf = cf, model = model }
 end
 
--- a cute house next to the zoo pen (made in Blender: blender/house.py)
+-- a cute house on the plaza (made in Blender: blender/house.py)
 local function buildHouse(world)
-	local cf = CFrame.new(58, 0, 26) * CFrame.Angles(0, math.pi / 2, 0)
+	local cf = CFrame.new(-56, 0, Config.PLAZA_Z + 6) * CFrame.Angles(0, math.pi, 0)
 	BlockRig.buildStatic(HouseData, cf, world, "House", { collide = true, studs = true })
 end
 
@@ -394,11 +394,12 @@ local function buildWorld()
 	local rng = Random.new(7)
 	local TILE = 10
 	local FY = Config.FIELD_Y
-	local SIDE = 150
+	local SIDE = 100
 
-	-- start area: lime checkerboard of studded bricks
+	-- start area: lime checkerboard of studded bricks (bases in front, plaza behind)
+	local DEPTH = Config.PLAZA_Z + 30
 	for ix = 0, W / TILE - 1 do
-		for iz = 0, 5 - 1 do
+		for iz = 0, DEPTH / TILE - 1 do
 			local c = ((ix + iz) % 2 == 0) and LIME or LIME2
 			brick("StartArea", Vector3.new(TILE, 1, TILE), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, -0.5, TILE / 2 + iz * TILE), c, world)
 		end
@@ -407,7 +408,7 @@ local function buildWorld()
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.CFrame = CFrame.new(0, 0.01, 24)
+	spawn.CFrame = CFrame.new(0, 0.01, Config.PLAZA_Z)
 	spawn.Color = Color3.fromRGB(255, 107, 26)
 	spawn.Material = Enum.Material.Plastic
 	spawn.TopSurface = Enum.SurfaceType.Studs
@@ -421,10 +422,11 @@ local function buildWorld()
 		local c2 = z.color:Lerp(Color3.new(0, 0, 0), 0.12)
 		local len = z.to - z.from
 		local row = 0
-		for d = z.from, z.to - 1, TILE do
-			local l = math.min(TILE, z.to - d)
-			for ix = 0, W / TILE - 1 do
-				brick("Ground", Vector3.new(TILE, 1, l), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, FY - 0.5, -(d + l / 2)), ((ix + row) % 2 == 0) and c1 or c2, world)
+		local FT = 20
+		for d = z.from, z.to - 1, FT do
+			local l = math.min(FT, z.to - d)
+			for ix = 0, W / FT - 1 do
+				brick("Ground", Vector3.new(FT, 1, l), CFrame.new(-W / 2 + FT / 2 + ix * FT, FY - 0.5, -(d + l / 2)), ((ix + row) % 2 == 0) and c1 or c2, world)
 			end
 			row = row + 1
 		end
@@ -433,9 +435,9 @@ local function buildWorld()
 		end
 		if z.from > 0 then
 			for _, s in ipairs({ -1, 1 }) do
-				brick("Post", Vector3.new(1.5, 16, 1.5), CFrame.new(s * 22, FY + 8, -z.from), Color3.new(1, 1, 1), world)
+				brick("Post", Vector3.new(2, 24, 2), CFrame.new(s * 60, FY + 12, -z.from), Color3.new(1, 1, 1), world)
 			end
-			local board = brick("Banner", Vector3.new(45, 5, 0.8), CFrame.new(0, FY + 15, -z.from), Color3.fromRGB(255, 107, 26), world)
+			local board = brick("Banner", Vector3.new(124, 9, 1), CFrame.new(0, FY + 22, -z.from), Color3.fromRGB(255, 107, 26), world)
 			signText(board, Enum.NormalId.Back, z.name .. "  " .. z.from .. " m", nil, Color3.new(1, 1, 1))
 			signText(board, Enum.NormalId.Front, z.name, nil, Color3.new(1, 1, 1))
 		end
@@ -445,9 +447,8 @@ local function buildWorld()
 		end
 	end
 	for _, s in ipairs({ -1, 1 }) do
-		brick("SideStart", Vector3.new(SIDE, 1, 80), CFrame.new(s * (W / 2 + SIDE / 2), -0.6, 40), LIME2, world)
+		brick("SideStart", Vector3.new(SIDE, 1, DEPTH + 10), CFrame.new(s * (W / 2 + SIDE / 2), -0.6, (DEPTH + 10) / 2), LIME2, world)
 	end
-	brick("BackGround", Vector3.new(W, 1, 30), CFrame.new(0, -0.6, 65), LIME2, world)
 
 	-- dirt-and-grass cliffs all around
 	local cliffs = Instance.new("Folder")
@@ -456,9 +457,9 @@ local function buildWorld()
 	local EDGE = W / 2 + SIDE
 	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 0, EDGE, 1, "Z", FY)
 	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 0, -EDGE, -1, "Z", FY)
-	cliffRow(cliffs, rng, 0, 80, EDGE, 1, "Z")
-	cliffRow(cliffs, rng, 0, 80, -EDGE, -1, "Z")
-	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, 80, 1, "X")
+	cliffRow(cliffs, rng, 0, DEPTH + 10, EDGE, 1, "Z")
+	cliffRow(cliffs, rng, 0, DEPTH + 10, -EDGE, -1, "Z")
+	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, DEPTH + 10, 1, "X")
 	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, -Config.MAX_DISTANCE - 20, -1, "X", FY)
 
 	-- the kick platform ends in a dirt cliff: the field lies far below
@@ -472,14 +473,38 @@ local function buildWorld()
 	wall.Transparency = 1
 	wall.CanQuery = false
 
-	-- kick pads: one per player, they grow when someone kicks from them
+	-- the bases: every player gets one with a kick pad, a treadmill and a zoo pen
 	local pads = Instance.new("Folder")
 	pads.Name = "KickPads"
 	pads.Parent = world
+	treadFolder = Instance.new("Folder")
+	treadFolder.Name = "Treadmills"
+	treadFolder.Parent = world
+	local basesFolder = Instance.new("Folder")
+	basesFolder.Name = "Bases"
+	basesFolder.Parent = world
+	for i, b in ipairs(Config.BASES) do
+		local o = Config.basePos(i)
+		local hw = Config.BASE_WIDTH / 2
+		-- coloured border so you can see where each base is
+		for _, x in ipairs({ -hw + 0.75, hw - 0.75 }) do
+			brick("BaseEdge", Vector3.new(1.5, 0.4, 54), CFrame.new(o + Vector3.new(x, 0.2, 27)), b.color, basesFolder)
+		end
+		brick("BaseEdge", Vector3.new(Config.BASE_WIDTH, 0.4, 1.5), CFrame.new(o + Vector3.new(0, 0.2, 54)), b.color, basesFolder)
+		-- the owner's name on a sign at the back
+		local sign = brick("BaseSign", Vector3.new(16, 4, 0.8), CFrame.new(o + Vector3.new(0, 7, 54)), Color3.fromRGB(40, 40, 52), basesFolder)
+		for _, post in ipairs({ -7, 7 }) do
+			brick("BasePost", Vector3.new(1, 9, 1), CFrame.new(o + Vector3.new(post, 4.5, 54.6)), b.color, basesFolder)
+		end
+		sign.Name = "BaseSign" .. i
+		signText(sign, Enum.NormalId.Back, "FREE BASE", nil, b.color).Name = "Owner"
+		signText(sign, Enum.NormalId.Front, "FREE BASE", nil, b.color).Name = "Owner"
+		buildBaseTreadmill(i, 1)
+	end
 	for i, pos in ipairs(Config.PADS) do
 		local ring = block("PadRing", Vector3.new(0.4, 8.4, 8.4), CFrame.new(pos + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.new(1, 1, 1), pads, Enum.Material.Neon)
 		ring.Shape = Enum.PartType.Cylinder
-		local pad = block("KickPad" .. i, Vector3.new(0.6, 7, 7), CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 107, 26), pads, Enum.Material.Plastic)
+		local pad = block("KickPad" .. i, Vector3.new(0.6, 7, 7), CFrame.new(pos + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Config.BASES[i].color, pads, Enum.Material.Plastic)
 		pad.Shape = Enum.PartType.Cylinder
 		pad:SetAttribute("Index", i)
 		padParts[i] = { pad = pad, ring = ring }
@@ -499,20 +524,21 @@ local function buildWorld()
 	for _, z in ipairs(Config.ZONES) do
 		buildBiome(props, rng, z, W, SIDE)
 	end
-	for i = 1, 8 do
-		local x = -(W / 2 + 8 + (i % 3) * 14)
-		BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(x, 0, 2 + i * 8), props, "Tree", { studs = true })
+	for i = 1, 10 do
+		for _, sx in ipairs({ -1, 1 }) do
+			local x = sx * (W / 2 + 8 + (i % 3) * 14)
+			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(x, 0, 4 + i * 10), props, "Tree", { studs = true, scale = 1.5 })
+		end
 	end
 
-	-- the start area: treadmills, the shop stall, the house, giants and arrows
-	buildTreadmills(world)
+	-- the plaza behind the bases: shops, the house and the giant statues
 	buildHouse(world)
-	fence(world, Vector3.new(-40, 0, 40), Vector3.new(-8, 0, 40), 4)
-	stall(world, CFrame.new(-2, 0, 50) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
-	stall(world, CFrame.new(12, 0, 52) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls")
-	-- animals face -Z; turn them to look at the start area
-	giant(world, "dragon", CFrame.new(-66, 0, 54) * CFrame.Angles(0, math.rad(-52), 0), 6, Color3.fromRGB(255, 120, 40))
-	giant(world, "unicorn", CFrame.new(74, 0, 56) * CFrame.Angles(0, math.rad(54), 0), 6, Color3.fromRGB(190, 120, 255))
+	local PZ = Config.PLAZA_Z
+	stall(world, CFrame.new(-14, 0, PZ + 14) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
+	stall(world, CFrame.new(14, 0, PZ + 14) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls")
+	-- animals face -Z; turn them to look at the plaza
+	giant(world, "dragon", CFrame.new(-110, 0, PZ + 12) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(110, 0, PZ + 12) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))
 
 	-- bright, colourful light
 	Lighting.ClockTime = 14.5
@@ -546,7 +572,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {} }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {}, tread = 1 }
 end
 
 local function incomeOf(p)
@@ -590,7 +616,7 @@ local function publish(player)
 	end
 	player:SetAttribute("Zoo", HttpService:JSONEncode(p.zoo))
 	player:SetAttribute("Pets", HttpService:JSONEncode(p.pets))
-	player:SetAttribute("Treads", HttpService:JSONEncode(p.treads))
+	player:SetAttribute("Tread", p.tread)
 	player:SetAttribute("Best", p.best)
 	player:SetAttribute("Balls", HttpService:JSONEncode(p.balls))
 	player:SetAttribute("Giants", HttpService:JSONEncode(p.giants))
@@ -650,10 +676,12 @@ Players.PlayerAdded:Connect(function(player)
 			p.best = tonumber(data.best) or 0
 			p.strength = tonumber(data.strength) or 0
 			p.tlevel = tonumber(data.tlevel) or 0
+			-- one treadmill you upgrade (older saves owned several: keep the best one)
+			p.tread = math.clamp(tonumber(data.tread) or 1, 1, #Config.TREADMILLS)
 			if type(data.treads) == "table" then
-				for id, v in pairs(data.treads) do
-					if Config.TREADMILL_BY_ID[id] and v then
-						p.treads[id] = true
+				for idx, t in ipairs(Config.TREADMILLS) do
+					if data.treads[t.id] then
+						p.tread = math.max(p.tread, idx)
 					end
 				end
 			end
@@ -700,7 +728,17 @@ Players.PlayerAdded:Connect(function(player)
 	if Config.ADMINS[player.UserId] or RunService:IsStudio() then
 		player:SetAttribute("IsAdmin", true)
 	end
+	local base = assignBase(player)
+	if baseOwner[base] == player then
+		buildBaseTreadmill(base, p.tread)
+	end
 	publish(player)
+	player.CharacterAdded:Connect(function(char)
+		sendHome(player, char)
+	end)
+	if player.Character then
+		task.spawn(sendHome, player, player.Character)
+	end
 end)
 
 Players.PlayerRemoving:Connect(function(player)
@@ -714,29 +752,86 @@ game:BindToClose(function()
 	end
 end)
 
--- treadmills: Strength for everyone running on one they own
-local function onTreadmill(player)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return nil
-	end
-	for id, t in pairs(treadmills) do
-		local lp = t.cf:PointToObjectSpace(root.Position)
-		if math.abs(lp.X) < 2.9 and math.abs(lp.Z) < 5.4 and lp.Y > 0 and lp.Y < 7 then
-			return id
+-- bases: every player gets a free one when they join
+local baseOwner = {}   -- [base index] = player
+local function baseOf(player)
+	for i, plr in pairs(baseOwner) do
+		if plr == player then
+			return i
 		end
 	end
 	return nil
+end
+
+local function setBaseSign(i, text)
+	local sign = workspace.KickZooWorld.Bases:FindFirstChild("BaseSign" .. i)
+	if sign then
+		for _, g in ipairs(sign:GetChildren()) do
+			local lbl = g:IsA("SurfaceGui") and g:FindFirstChild("Owner")
+			if lbl then
+				lbl.Text = text
+			end
+		end
+	end
+end
+
+local function assignBase(player)
+	local free
+	for i in ipairs(Config.BASES) do
+		if not baseOwner[i] then
+			free = i
+			break
+		end
+	end
+	free = free or ((#Players:GetPlayers() - 1) % #Config.BASES + 1) -- server full: share one
+	if not baseOwner[free] then
+		baseOwner[free] = player
+		setBaseSign(free, string.upper(player.DisplayName) .. "'S BASE")
+	end
+	player:SetAttribute("Base", free)
+	return free
+end
+
+local function sendHome(player, char)
+	local i = player:GetAttribute("Base")
+	if not i then
+		return
+	end
+	local root = char:WaitForChild("HumanoidRootPart", 5)
+	if root then
+		task.wait()
+		char:PivotTo(CFrame.new(Config.basePos(i, Config.BASE_SPAWN)))
+	end
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local i = baseOf(player)
+	if i then
+		baseOwner[i] = nil
+		setBaseSign(i, "FREE BASE")
+		buildBaseTreadmill(i, 1)
+	end
+end)
+
+-- treadmills: Strength while you run on your own base's treadmill
+local function onTreadmill(player)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local i = player:GetAttribute("Base")
+	local t = i and treadmills[i]
+	if not root or not t then
+		return false
+	end
+	local lp = t.cf:PointToObjectSpace(root.Position)
+	return math.abs(lp.X) < 2.9 and math.abs(lp.Z) < 5.4 and lp.Y > 0 and lp.Y < 7
 end
 
 task.spawn(function()
 	while true do
 		task.wait(1)
 		for player, p in pairs(profiles) do
-			local id = onTreadmill(player)
-			if id and p.treads[id] then
-				local gain = Config.TREADMILL_BY_ID[id].gain
+			if onTreadmill(player) then
+				local gain = (Config.TREADMILLS[p.tread] or Config.TREADMILLS[1]).gain
 				p.reps = (p.reps or 0) + 1
 				p.strength = p.strength + gain
 				-- every 5 reps: LEVEL UP with a bonus of 5 more reps
@@ -757,14 +852,18 @@ task.spawn(function()
 	end
 end)
 
-buyTreadmill = function(player, id)
+upgradeTreadmill = function(player, i)
 	local p = profiles[player]
-	local t = Config.TREADMILL_BY_ID[id]
-	if not p or not t or p.treads[id] or p.money < t.cost then
+	if not p or player:GetAttribute("Base") ~= i or baseOwner[i] ~= player then
 		return false
 	end
-	p.money = p.money - t.cost
-	p.treads[id] = true
+	local nextT = Config.TREADMILLS[p.tread + 1]
+	if not nextT or p.money < nextT.cost then
+		return false
+	end
+	p.money = p.money - nextT.cost
+	p.tread = p.tread + 1
+	buildBaseTreadmill(i, p.tread)
 	publish(player)
 	return true
 end
@@ -978,6 +1077,10 @@ AdminFn.OnServerInvoke = function(player, action, arg)
 		fresh.adminLuck = keepAdmin
 		profiles[player] = fresh
 		p = fresh
+		local base = player:GetAttribute("Base")
+		if base and baseOwner[base] == player then
+			buildBaseTreadmill(base, 1)
+		end
 	else
 		return false
 	end

@@ -25,6 +25,14 @@ local AdminFn = Remotes:WaitForChild("Admin")
 local Lighting = game:GetService("Lighting")
 
 local camera = workspace.CurrentCamera
+-- the server gives every player their own base
+while not player:GetAttribute("Base") do
+	player:GetAttributeChangedSignal("Base"):Wait()
+end
+local myBase = player:GetAttribute("Base")
+local function atBase(offset)
+	return Config.basePos(myBase, offset)
+end
 local fx = Instance.new("Folder")
 fx.Name = "KickZooFx"
 fx.Parent = workspace
@@ -579,6 +587,7 @@ end
 -------------------------------------------------------------------- my zoo
 local pen = {}
 local penFolder = new("Folder", { Name = "MyZoo", Parent = fx })
+local PEN_MIN, PEN_MAX = atBase(Config.BASE_PEN_MIN), atBase(Config.BASE_PEN_MAX)
 local function buildPenFence()
 	local wood, wood2 = Color3.fromRGB(212, 156, 84), Color3.fromRGB(170, 116, 58)
 	local function brickPart(size, cf, color)
@@ -597,10 +606,12 @@ local function buildPenFence()
 			brickPart(Vector3.new(0.6, 0.8, d.Magnitude), CFrame.lookAt(mid, mid + d), wood)
 		end
 	end
-	fenceLine(Vector3.new(17, 0, 8), Vector3.new(41, 0, 8))
-	fenceLine(Vector3.new(17, 0, 44), Vector3.new(41, 0, 44))
-	fenceLine(Vector3.new(41, 0, 8), Vector3.new(41, 0, 44))
-	local sign = brickPart(Vector3.new(12, 3.4, 0.6), CFrame.new(29, 6, 8), Color3.fromRGB(40, 40, 52))
+	local p0 = atBase(Config.BASE_PEN_MIN - Vector3.new(2, 0, 2))
+	local p1 = atBase(Config.BASE_PEN_MAX + Vector3.new(2, 0, 2))
+	fenceLine(Vector3.new(p0.X, 0, p0.Z), Vector3.new(p1.X, 0, p0.Z))
+	fenceLine(Vector3.new(p0.X, 0, p1.Z), Vector3.new(p1.X, 0, p1.Z))
+	fenceLine(Vector3.new(p1.X, 0, p0.Z), Vector3.new(p1.X, 0, p1.Z))
+	local sign = brickPart(Vector3.new(12, 3.4, 0.6), CFrame.new((p0.X + p1.X) / 2, 6, p0.Z), Color3.fromRGB(40, 40, 52))
 	local sg = new("SurfaceGui", { Face = Enum.NormalId.Back, Parent = sign })
 	label({ Text = "MY ZOO", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromScale(1, 1), Parent = sg })
 	local sg2 = new("SurfaceGui", { Face = Enum.NormalId.Front, Parent = sign })
@@ -631,7 +642,7 @@ local function refreshPen()
 				pen[a.id] = entry
 			end
 			if not entry.pos then
-				entry.pos = Vector3.new(20 + math.random() * 18, 0, 12 + math.random() * 28)
+				entry.pos = PEN_MIN:Lerp(PEN_MAX, math.random()) * Vector3.new(1, 0, 0) + Vector3.new(0, 0, PEN_MIN.Z + math.random() * (PEN_MAX.Z - PEN_MIN.Z))
 				entry.wait = math.random() * 2
 				entry.yaw = math.random() * math.pi * 2
 				entry.rig:setCFrame(CFrame.new(entry.pos) * CFrame.Angles(0, entry.yaw, 0))
@@ -1404,18 +1415,19 @@ local treadCooldown = 0
 local lastBuyHint = 0
 
 local function refreshTreads()
-	local owned = treads()
-	for _, m in ipairs(treadFolder:GetChildren()) do
-		local id = m:GetAttribute("Id")
-		local zone = m:FindFirstChild("RunZone")
-		local prompt = zone and zone:FindFirstChild("BuyPrompt")
-		if prompt then
-			prompt.Enabled = not owned[id]
+	-- only your own treadmill shows the Upgrade button
+	for _, d in ipairs(treadFolder:GetDescendants()) do
+		if d:IsA("ProximityPrompt") then
+			local m = d:FindFirstAncestorOfClass("Model")
+			d.Enabled = m ~= nil and m:GetAttribute("Base") == myBase
 		end
 	end
 end
-player:GetAttributeChangedSignal("Treads"):Connect(refreshTreads)
-
+treadFolder.DescendantAdded:Connect(function(d)
+	if d:IsA("ProximityPrompt") then
+		task.defer(refreshTreads)
+	end
+end)
 local function leaveTread(hrp, hum)
 	if not onTread then
 		return
@@ -1457,8 +1469,7 @@ local function stepTread()
 		if zone then
 			local lp = zone.CFrame:PointToObjectSpace(hrp.Position)
 			if math.abs(lp.X) < 2.3 and math.abs(lp.Z) < 4.8 and math.abs(lp.Y) < 3 then
-				local id = m:GetAttribute("Id")
-				if treads()[id] then
+				if m:GetAttribute("Base") == myBase then
 					onTread = zone
 					hum.WalkSpeed = 0
 					hum.AutoRotate = false
@@ -1469,8 +1480,7 @@ local function stepTread()
 					hint.Visible = false
 				elseif os.clock() - lastBuyHint > 2 then
 					lastBuyHint = os.clock()
-					local t = Config.TREADMILL_BY_ID[id]
-					showMessage("Buy the " .. t.name .. " treadmill for $" .. Config.format(t.cost) .. " (press R)")
+					showMessage("This is someone else's treadmill - use the one at your base!")
 				end
 				return
 			end
@@ -1598,7 +1608,6 @@ refreshStrength()
 refreshTreads()
 
 ------------------------------------------------------- pen animals wander
-local PEN_MIN, PEN_MAX = Vector3.new(20, 0, 12), Vector3.new(38, 0, 40)
 local function stepPen(dt)
 	for _, e in pairs(pen) do
 		if e.pos then
@@ -1635,10 +1644,10 @@ end
 
 ----------------------------------------------------------------- tutorial
 local GUIDE = {
-	kick = Config.PADS[3],
-	pen = Vector3.new(29, 0, 26),
-	tread = Vector3.new(-37, 0, 32),
-	shop = Vector3.new(-2, 0, 45),
+	kick = Config.PADS[myBase],
+	pen = (atBase(Config.BASE_PEN_MIN) + atBase(Config.BASE_PEN_MAX)) / 2,
+	tread = atBase(Config.BASE_TREAD),
+	shop = Vector3.new(-14, 0, Config.PLAZA_Z + 10),
 }
 local guideMarker = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Parent = fx })
 local markerGui = new("BillboardGui", { Size = UDim2.fromOffset(70, 70), AlwaysOnTop = true, Adornee = guideMarker, Enabled = false, Parent = gui })
@@ -1703,17 +1712,6 @@ local function stepGuide(dt)
 	end
 	guideMarker.CFrame = CFrame.new(target + Vector3.new(0, 7 + math.sin(guideT * 4) * 0.8, 0))
 	markerGui.Enabled = true
-	-- kick steps point at the nearest kick pad
-	if target == GUIDE.kick then
-		local best = math.huge
-		for _, c in ipairs(Config.PADS) do
-			local dd = (Vector3.new(c.X, 0, c.Z) - Vector3.new(hrp.Position.X, 0, hrp.Position.Z)).Magnitude
-			if dd < best then
-				best, target = dd, c
-			end
-		end
-		guideMarker.CFrame = CFrame.new(target + Vector3.new(0, 7 + math.sin(guideT * 4) * 0.8, 0))
-	end
 	local from = Vector3.new(hrp.Position.X, 0, hrp.Position.Z)
 	local d = target - from
 	local dist = d.Magnitude

@@ -1,7 +1,7 @@
 -- Kick Zoo: shared game balance. Used by the server (economy) and the client (UI).
 local Config = {}
 
-Config.FIELD_WIDTH = 80          -- studs
+Config.FIELD_WIDTH = 300         -- studs (wide enough for every base to kick into)
 Config.KICK_LINE_Z = 0           -- distance is measured from here towards -Z
 Config.KICK_AREA = { minZ = -6, maxZ = 70, halfX = 38 }
 Config.KICK_COOLDOWN = 3.6       -- seconds between kicks (server-enforced)
@@ -10,10 +10,34 @@ Config.MAX_DISTANCE = 815
 Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
 Config.FIELD_Y = -14             -- the field lies this far below the kick platform
 
--- kick pads along the edge of the platform, one per player (they grow when you kick)
+-- player bases along the edge of the platform. Each one has a kick pad, a treadmill
+-- and a zoo pen; every player who joins gets their own base.
+Config.BASES = {
+	{ x = -125, color = Color3.fromRGB(255, 80, 80) },
+	{ x = -75,  color = Color3.fromRGB(255, 170, 40) },
+	{ x = -25,  color = Color3.fromRGB(80, 200, 90) },
+	{ x = 25,   color = Color3.fromRGB(60, 160, 255) },
+	{ x = 75,   color = Color3.fromRGB(170, 90, 255) },
+	{ x = 125,  color = Color3.fromRGB(255, 110, 200) },
+}
+Config.BASE_WIDTH = 50
+-- positions inside a base (x across, z back from the cliff edge)
+Config.BASE_PAD = Vector3.new(0, 0, 6)
+Config.BASE_TREAD = Vector3.new(-14, 0, 28)
+Config.BASE_PEN_MIN = Vector3.new(5, 0, 16)
+Config.BASE_PEN_MAX = Vector3.new(21, 0, 42)
+Config.BASE_SPAWN = Vector3.new(-4, 3, 46)
+Config.PLAZA_Z = 80              -- shops and the spawn are behind the bases
+
+function Config.basePos(i, offset)
+	local b = Config.BASES[i] or Config.BASES[1]
+	return Vector3.new(b.x, 0, 0) + (offset or Vector3.new())
+end
+
+-- kick pads: one at the front of every base (they grow when you kick)
 Config.PADS = {}
-for i, x in ipairs({ -30, -15, 0, 15, 30 }) do
-	Config.PADS[i] = Vector3.new(x, 0, 5)
+for i in ipairs(Config.BASES) do
+	Config.PADS[i] = Config.basePos(i, Config.BASE_PAD)
 end
 Config.PAD_RADIUS = 4.5          -- stand this close to a pad's centre to kick
 

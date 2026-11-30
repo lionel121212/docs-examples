@@ -2,7 +2,10 @@
 -- Roblox types are stubbed just enough for the data modules to load.
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end }
 math.clamp = function(x, a, b) return math.max(a, math.min(b, x)) end
-Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
+local V3 = {}
+V3.__index = V3
+V3.__add = function(a, b) return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y, Z = a.Z + b.Z }, V3) end
+Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3) end }
 
 local Config = dofile("src/shared/Config.lua")
 local ModelData = dofile("src/shared/ModelData.lua")
@@ -18,9 +21,13 @@ end
 
 -- kick pads, balls and the power kick clip
 check(#Config.PADS >= 4, "need several kick pads for multiplayer")
-check(Config.padAt(Vector3.new(0, 3, 5)) == 3, "standing on the middle pad")
-check(Config.padAt(Vector3.new(7, 3, 5)) == nil, "between pads is not a pad")
-check(Config.padAt(Vector3.new(0, 3, 20)) == nil, "far from pads")
+check(#Config.PADS == #Config.BASES, "one kick pad per base")
+check(Config.padAt(Vector3.new(25, 3, 6)) == 4, "standing on base 4's pad")
+check(Config.padAt(Vector3.new(0, 3, 6)) == nil, "between bases is not a pad")
+check(Config.padAt(Vector3.new(25, 3, 30)) == nil, "far from pads")
+for i, b in ipairs(Config.BASES) do
+	check(math.abs(b.x) + Config.BASE_WIDTH / 2 <= Config.FIELD_WIDTH / 2, "base " .. i .. " kicks into the field")
+end
 check(AnimData.avatar.PowerKick ~= nil and AnimData.powerKickContact < AnimData.avatar.PowerKick.len, "PowerKick clip + contact")
 check(Config.giantChance(1) < 0.01 and Config.giantChance(100000) <= 0.5, "giant chance stays rare and capped")
 local lastCost = -1
