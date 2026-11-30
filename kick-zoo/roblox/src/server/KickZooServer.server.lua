@@ -77,16 +77,77 @@ local function signText(part, face, text, bg, fg)
 	else
 		label.BackgroundTransparency = 1
 	end
-	label.TextColor3 = fg
-	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Font = Enum.Font.LuckiestGuy
 	label.TextScaled = true
 	label.Text = text
+	label.ZIndex = 2
 	label.Parent = gui
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0.14, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.Parent = label
+	-- the letters fade from white at the top to the sign's colour at the bottom
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), fg:Lerp(Color3.new(1, 1, 1), 0.15))
+	grad.Parent = label
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.fromRGB(27, 42, 74)
+	stroke.Thickness = 5
+	stroke.Color = Color3.fromRGB(20, 20, 32)
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
 	stroke.Parent = label
+	-- a rounded inner panel with a coloured border behind the text
+	local frame = Instance.new("Frame")
+	frame.Name = "Panel"
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.new(1, -16, 1, -16)
+	frame.BackgroundColor3 = bg or Color3.fromRGB(34, 36, 54)
+	frame.BackgroundTransparency = 0
+	frame.ZIndex = 1
+	frame.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.18, 0)
+	corner.Parent = frame
+	local border = Instance.new("UIStroke")
+	border.Thickness = 6
+	border.Color = fg
+	border.Parent = frame
+	local fgrad = Instance.new("UIGradient")
+	fgrad.Rotation = 90
+	fgrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 185))
+	fgrad.Parent = frame
+	if bg then
+		label.BackgroundTransparency = 1
+	end
 	return label
+end
+
+-- a big sign with a title and a smaller line under it
+local function signText2(part, face, title, sub, fg, bg)
+	local lbl = signText(part, face, title, bg, fg)
+	lbl.Size = UDim2.fromScale(1, 0.68)
+	local gui = lbl.Parent
+	local s2 = Instance.new("TextLabel")
+	s2.Name = "Sub"
+	s2.BackgroundTransparency = 1
+	s2.AnchorPoint = Vector2.new(0.5, 1)
+	s2.Position = UDim2.fromScale(0.5, 0.9)
+	s2.Size = UDim2.fromScale(0.5, 0.24)
+	s2.Font = Enum.Font.FredokaOne
+	s2.TextScaled = true
+	s2.Text = sub
+	s2.TextColor3 = fg:Lerp(Color3.new(1, 1, 1), 0.5)
+	s2.ZIndex = 2
+	s2.Parent = gui
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Color = Color3.fromRGB(20, 20, 32)
+	st.Parent = s2
+	return lbl
 end
 
 -- treadmills: ONE per base. Its owner upgrades it instead of buying new ones.
@@ -237,9 +298,8 @@ local function stall(parent, cf, colorA, colorB, title, promptName, actionText, 
 	end
 	-- big glowing sign on top
 	local sign = brick("Sign", Vector3.new(15, 4.4, 1), cf * CFrame.new(0, 16.4, -3), Color3.fromRGB(35, 35, 48), m)
-	local lbl = signText(sign, Enum.NormalId.Front, title, nil, Color3.new(1, 1, 1))
-	lbl.Font = Enum.Font.LuckiestGuy
-	signText(sign, Enum.NormalId.Back, title, nil, Color3.new(1, 1, 1)).Font = Enum.Font.LuckiestGuy
+	signText(sign, Enum.NormalId.Front, title, colorA:Lerp(Color3.new(0, 0, 0), 0.45), colorB == Color3.new(1, 1, 1) and colorA:Lerp(Color3.new(1, 1, 1), 0.4) or colorB)
+	signText(sign, Enum.NormalId.Back, title, colorA:Lerp(Color3.new(0, 0, 0), 0.45), colorB == Color3.new(1, 1, 1) and colorA:Lerp(Color3.new(1, 1, 1), 0.4) or colorB)
 	for _, e in ipairs({ { 0, 2.4, 15.6, 0.4 }, { 0, -2.4, 15.6, 0.4 }, { -7.8, 0, 0.4, 5.2 }, { 7.8, 0, 0.4, 5.2 } }) do
 		block("SignGlow", Vector3.new(e[3], e[4], 1.2), cf * CFrame.new(e[1], 16.4 + e[2], -3), colorA:Lerp(Color3.new(1, 1, 1), 0.3), m, Enum.Material.Neon)
 	end
@@ -257,7 +317,7 @@ local function stall(parent, cf, colorA, colorB, title, promptName, actionText, 
 	-- things on display
 	if kind == "balls" then
 		for i, b in ipairs(Config.BALLS) do
-			local ball = block("ShowBall", Vector3.new(1.8, 1.8, 1.8), cf * CFrame.new(-6 + (i - 1) * 2.4, 5.9, -2), b.color, m, b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic)
+			local ball = block("ShowBall", Vector3.new(1.3, 1.3, 1.3), cf * CFrame.new(-6.4 + (i - 1) * 1.6, 5.65, -2), b.color, m, b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic)
 			ball.Shape = Enum.PartType.Ball
 		end
 	else
@@ -517,12 +577,34 @@ local function buildWorld()
 	spawn.Parent = world
 
 	-- zones: checkerboards in each zone's colours
-	for _, z in ipairs(Config.ZONES) do
+	for zi, z in ipairs(Config.ZONES) do
 		local c1 = z.color
 		local c2 = z.color:Lerp(Color3.new(0, 0, 0), 0.12)
 		local len = z.to - z.from
 		local row = 0
-		local FT = z.from >= 800 and 30 or 20
+		local FT = z.from >= 900 and 40 or 20
+		-- a river with two bridges between this world and the one before it
+		local prev = Config.ZONES[zi - 1]
+		if prev then
+			local g0, g1 = prev.to, z.from
+			local gl = g1 - g0
+			local full = W + 2 * SIDE
+			brick("RiverBed", Vector3.new(full, 1, gl), CFrame.new(0, FY - 4.5, -(g0 + gl / 2)), Color3.fromRGB(120, 96, 70), world)
+			local water = block("River", Vector3.new(full, 3, gl - 2), CFrame.new(0, FY - 2.6, -(g0 + gl / 2)), Color3.fromRGB(60, 160, 255), world, Enum.Material.Glass)
+			water.Transparency = 0.25
+			water.CanCollide = false
+			for _, zz in ipairs({ g0 + 1, g1 - 1 }) do
+				brick("RiverBank", Vector3.new(full, 5, 2), CFrame.new(0, FY - 2.5, -zz), Color3.fromRGB(150, 150, 160), world)
+			end
+			for _, bx in ipairs({ -W / 4, W / 4 }) do
+				for k = 0, math.floor(gl / 2) - 1 do
+					brick("Bridge", Vector3.new(12, 0.8, 1.8), CFrame.new(bx, FY - 0.2 + math.sin(k / (gl / 2) * math.pi) * 2.5, -(g0 + 1 + k * 2)), (k % 2 == 0) and WOOD or WOOD2, world)
+				end
+				for _, side in ipairs({ -6, 6 }) do
+					brick("BridgeRail", Vector3.new(0.6, 1, gl), CFrame.new(bx + side, FY + 2.6, -(g0 + gl / 2)), WOOD2, world)
+				end
+			end
+		end
 		for d = z.from, z.to - 1, FT do
 			local l = math.min(FT, z.to - d)
 			for ix = 0, W / FT - 1 do
@@ -534,12 +616,21 @@ local function buildWorld()
 			brick("Side", Vector3.new(SIDE, 1, len), CFrame.new(s * (W / 2 + SIDE / 2), FY - 0.6, -(z.from + len / 2)), c2:Lerp(Color3.new(0, 0, 0), 0.08), world)
 		end
 		if z.from > 0 then
+			-- a big gate: two striped towers and a framed sign with the world's name
+			local accent = z.color:Lerp(Color3.new(1, 1, 1), 0.35)
+			local deep = z.color:Lerp(Color3.new(0, 0, 0), 0.55)
 			for _, s in ipairs({ -1, 1 }) do
-				brick("Post", Vector3.new(2, 24, 2), CFrame.new(s * 60, FY + 12, -z.from), Color3.new(1, 1, 1), world)
+				for k = 0, 6 do
+					brick("GateTower", Vector3.new(6, 4, 6), CFrame.new(s * 44, FY + 2 + k * 4, -z.from - 3), (k % 2 == 0) and deep or accent, world)
+				end
+				brick("GateCap", Vector3.new(8, 2, 8), CFrame.new(s * 44, FY + 30, -z.from - 3), Color3.new(1, 1, 1), world)
+				local orb = block("GateOrb", Vector3.new(4, 4, 4), CFrame.new(s * 44, FY + 33, -z.from - 3), accent, world, Enum.Material.Neon)
+				orb.Shape = Enum.PartType.Ball
 			end
-			local board = brick("Banner", Vector3.new(124, 9, 1), CFrame.new(0, FY + 22, -z.from), Color3.fromRGB(255, 107, 26), world)
-			signText(board, Enum.NormalId.Back, z.name .. "  " .. z.from .. " m", nil, Color3.new(1, 1, 1))
-			signText(board, Enum.NormalId.Front, z.name, nil, Color3.new(1, 1, 1))
+			brick("GateFrame", Vector3.new(84, 15, 1.6), CFrame.new(0, FY + 23, -z.from - 3), Color3.new(1, 1, 1), world)
+			local board = brick("Banner", Vector3.new(80, 12, 2), CFrame.new(0, FY + 23, -z.from - 3), deep, world)
+			signText2(board, Enum.NormalId.Back, string.upper(z.name), z.from .. " m", accent, deep)
+			signText2(board, Enum.NormalId.Front, string.upper(z.name), "", accent, deep)
 		end
 		-- wooden fences along the field
 		for _, s in ipairs({ -1, 1 }) do
@@ -592,13 +683,33 @@ local function buildWorld()
 		end
 		brick("BaseEdge", Vector3.new(Config.BASE_WIDTH, 0.4, 1.5), CFrame.new(o + Vector3.new(0, 0.2, 54)), b.color, basesFolder)
 		-- the owner's name on a sign at the back
-		local sign = brick("BaseSign", Vector3.new(16, 4, 0.8), CFrame.new(o + Vector3.new(0, 7, 54)), Color3.fromRGB(40, 40, 52), basesFolder)
-		for _, post in ipairs({ -7, 7 }) do
-			brick("BasePost", Vector3.new(1, 9, 1), CFrame.new(o + Vector3.new(post, 4.5, 54.6)), b.color, basesFolder)
+		local deep = b.color:Lerp(Color3.new(0, 0, 0), 0.55)
+		for _, post in ipairs({ -11, 11 }) do
+			for k = 0, 3 do
+				brick("BasePost", Vector3.new(2, 3, 2), CFrame.new(o + Vector3.new(post, 1.5 + k * 3, 55)), (k % 2 == 0) and b.color or Color3.new(1, 1, 1), basesFolder)
+			end
+			local orb = block("BaseOrb", Vector3.new(2.4, 2.4, 2.4), CFrame.new(o + Vector3.new(post, 13.4, 55)), b.color, basesFolder, Enum.Material.Neon)
+			orb.Shape = Enum.PartType.Ball
 		end
+		brick("BaseSignFrame", Vector3.new(21, 6.4, 0.8), CFrame.new(o + Vector3.new(0, 9, 55.4)), Color3.new(1, 1, 1), basesFolder)
+		local sign = brick("BaseSign", Vector3.new(20, 5.6, 1), CFrame.new(o + Vector3.new(0, 9, 55)), deep, basesFolder)
 		sign.Name = "BaseSign" .. i
-		signText(sign, Enum.NormalId.Back, "FREE BASE", nil, b.color).Name = "Owner"
-		signText(sign, Enum.NormalId.Front, "FREE BASE", nil, b.color).Name = "Owner"
+		signText(sign, Enum.NormalId.Back, "FREE BASE", deep, b.color:Lerp(Color3.new(1, 1, 1), 0.2)).Name = "Owner"
+		signText(sign, Enum.NormalId.Front, "FREE BASE", deep, b.color:Lerp(Color3.new(1, 1, 1), 0.2)).Name = "Owner"
+		-- a garden path with flowers and bushes between this base and the next one
+		if i < #Config.BASES then
+			local gx = (b.x + Config.BASES[i + 1].x) / 2
+			for k = 0, 9 do
+				brick("Path", Vector3.new(6, 0.3, 5.4), CFrame.new(gx, 0.15, Config.BASE_Z + 3 + k * 5.6), Color3.fromRGB(226, 200, 150), basesFolder)
+			end
+			for k = 0, 5 do
+				local fz = Config.BASE_Z + 6 + k * 9
+				for _, sx in ipairs({ -4.5, 4.5 }) do
+					brick("Flower", Vector3.new(1.2, 1.2, 1.2), CFrame.new(gx + sx, 0.6, fz), ({ Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 110, 255) })[(k + i) % 4 + 1], basesFolder)
+				end
+			end
+			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + 58), basesFolder, "Tree", { studs = true, scale = 1.4 })
+		end
 		buildBaseTreadmill(i, 1)
 	end
 	for i, pos in ipairs(Config.PADS) do
@@ -611,10 +722,18 @@ local function buildWorld()
 	end
 
 	-- distance markers every 50 m
-	for d = 50, Config.MAX_DISTANCE - 20, 50 do
-		block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, FY + 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.4
-		local sign = brick("Marker", Vector3.new(5, 3, 0.6), CFrame.new(-W / 2 - 4, FY + 2.5, -d), Color3.fromRGB(40, 40, 52), world)
-		signText(sign, Enum.NormalId.Back, d .. " m", nil, Color3.new(1, 1, 1))
+	local d = 50
+	while d < Config.MAX_DISTANCE - 20 do
+		local z = Config.zoneAt(d)
+		if d >= z.from + 5 and d <= z.to - 5 then
+			block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, FY + 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.5
+			for _, sx in ipairs({ -1, 1 }) do
+				brick("MarkerPost", Vector3.new(1, 5, 1), CFrame.new(sx * (W / 2 + 5), FY + 2.5, -d), Color3.new(1, 1, 1), world)
+				local sign = brick("Marker", Vector3.new(8, 4, 0.8), CFrame.new(sx * (W / 2 + 5), FY + 6.5, -d), z.color:Lerp(Color3.new(0, 0, 0), 0.5), world)
+				signText(sign, Enum.NormalId.Back, d .. " m", z.color:Lerp(Color3.new(0, 0, 0), 0.5), z.color:Lerp(Color3.new(1, 1, 1), 0.3))
+			end
+		end
+		d = d + (d < 1000 and 50 or 100)
 	end
 
 	-- Blender props along the sides
@@ -634,11 +753,11 @@ local function buildWorld()
 	-- the plaza behind the bases: shops, the house and the giant statues
 	buildHouse(world)
 	local PZ = Config.PLAZA_Z
-	stall(world, CFrame.new(-16, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop", "shop")
-	stall(world, CFrame.new(16, 0, PZ + 10), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls", "balls")
+	stall(world, CFrame.new(-30, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop", "shop")
+	stall(world, CFrame.new(30, 0, PZ + 10), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls", "balls")
 	-- animals face -Z; turn them to look at the plaza
-	giant(world, "dragon", CFrame.new(-110, 0, PZ + 12) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
-	giant(world, "unicorn", CFrame.new(110, 0, PZ + 12) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))
+	giant(world, "dragon", CFrame.new(-120, 0, PZ + 14) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(120, 0, PZ + 14) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))
 
 	-- bright, colourful light
 	Lighting.ClockTime = 14.5
@@ -675,6 +794,29 @@ local function newProfile()
 	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {}, tread = 1 }
 end
 
+-- the giant that walks next to you: the one you picked, or your best one.
+-- p.guard == "" means every giant stays in your zoo pen.
+local function guardOf(p)
+	if p.guard == "" then
+		return nil
+	elseif p.guard and (p.giants[p.guard] or 0) > 0 then
+		return p.guard
+	end
+	local bestId, bestIncome = nil, -1
+	for id, n in pairs(p.giants) do
+		local a = Config.ANIMAL_BY_ID[id]
+		if a and n > 0 and a.income > bestIncome then
+			bestId, bestIncome = id, a.income
+		end
+	end
+	return bestId
+end
+
+-- the animals on your head plus your giant (it boosts you like GIANT_POWER animals)
+local function worn(p)
+	return Config.wornPets(p.pets, guardOf(p))
+end
+
 local function incomeOf(p)
 	local total = 0
 	for id, n in pairs(p.zoo) do
@@ -689,7 +831,7 @@ local function incomeOf(p)
 			total = total + a.income * Config.GIANT_INCOME * n
 		end
 	end
-	return total * Config.incomeMult(p.pets)
+	return total * Config.incomeMult(worn(p))
 end
 
 local function countIn(list, id)
@@ -720,21 +862,7 @@ local function publish(player)
 	player:SetAttribute("Best", p.best)
 	player:SetAttribute("Balls", HttpService:JSONEncode(p.balls))
 	player:SetAttribute("Giants", HttpService:JSONEncode(p.giants))
-	-- the giant that walks next to you: the one you picked, or your best one.
-	-- p.guard == "" means every giant stays in your zoo pen.
-	local bestId, bestIncome = nil, -1
-	for id, n in pairs(p.giants) do
-		local a = Config.ANIMAL_BY_ID[id]
-		if a and n > 0 and a.income > bestIncome then
-			bestId, bestIncome = id, a.income
-		end
-	end
-	if p.guard == "" then
-		bestId = nil
-	elseif p.guard and (p.giants[p.guard] or 0) > 0 then
-		bestId = p.guard
-	end
-	player:SetAttribute("Giant", bestId)
+	player:SetAttribute("Giant", guardOf(p))
 	player:SetAttribute("Ball", p.ball)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	local ls = player:FindFirstChild("leaderstats")
@@ -1057,10 +1185,13 @@ KickFn.OnServerInvoke = function(player, power)
 
 	power = math.clamp(power, 0, 1)
 	local ball = Config.BALL_BY_ID[p.ball] or Config.BALLS[1]
-	local dist, perfect = Config.kickDistance(power, p.strength, p.pets)
+	local dist, perfect = Config.kickDistance(power, p.strength, worn(p))
 	dist = math.clamp(dist * ball.dist, 6, Config.MAX_DISTANCE)
 	local zone = Config.zoneAt(dist)
-	local luck = Config.totalLuck(p.up.luck, p.pets) * ball.luck * (p.adminLuck or 1)
+	if dist > zone.to - 2 then
+		dist = zone.to - 2 -- never land in the river between two worlds
+	end
+	local luck = Config.totalLuck(p.up.luck, worn(p)) * ball.luck * (p.adminLuck or 1)
 	local animal
 	if p.forceNext and Config.ANIMAL_BY_ID[p.forceNext] then
 		animal = Config.ANIMAL_BY_ID[p.forceNext]
@@ -1074,12 +1205,12 @@ KickFn.OnServerInvoke = function(player, power)
 	else
 		animal = rollAnimal(zone, luck)
 	end
-	local giantLuck = luck * (Config.petEffects(p.pets).abilities.rebirth and 3 or 1)
+	local giantLuck = luck * (Config.petEffects(worn(p)).abilities.rebirth and 3 or 1)
 	local isGiant = p.forceGiant or math.random() < Config.giantChance(giantLuck)
 	p.forceGiant = nil
 	player:SetAttribute("ForceGiant", nil)
 	local isNew = (p.zoo[animal.id] or 0) == 0
-	local gained = Config.petEffects(p.pets).abilities.rainbow and 2 or 1
+	local gained = Config.petEffects(worn(p)).abilities.rainbow and 2 or 1
 	if isGiant then
 		isNew = (p.giants[animal.id] or 0) == 0
 		p.giants[animal.id] = (p.giants[animal.id] or 0) + 1

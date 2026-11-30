@@ -1,26 +1,26 @@
 -- Kick Zoo: shared game balance. Used by the server (economy) and the client (UI).
 local Config = {}
 
-Config.FIELD_WIDTH = 300         -- studs (wide enough for every base to kick into)
+Config.FIELD_WIDTH = 400         -- studs (wide enough for every base to kick into)
 Config.KICK_LINE_Z = 0           -- distance is measured from here towards -Z
 Config.KICK_AREA = { minZ = -6, maxZ = 70, halfX = 38 }
 Config.KICK_COOLDOWN = 3.6       -- seconds between kicks (server-enforced)
 Config.PERFECT_AT = 0.88         -- meter value that counts as a "PERFECT" kick
-Config.MAX_DISTANCE = 3300
+Config.MAX_DISTANCE = 4400
 Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
 Config.FIELD_Y = -14             -- the field lies this far below the kick platform
 
 -- player bases along the edge of the platform. Each one has a kick pad, a treadmill
 -- and a zoo pen; every player who joins gets their own base.
 Config.BASES = {
-	{ x = -125, color = Color3.fromRGB(255, 80, 80) },
-	{ x = -75,  color = Color3.fromRGB(255, 170, 40) },
-	{ x = -25,  color = Color3.fromRGB(80, 200, 90) },
-	{ x = 25,   color = Color3.fromRGB(60, 160, 255) },
-	{ x = 75,   color = Color3.fromRGB(170, 90, 255) },
-	{ x = 125,  color = Color3.fromRGB(255, 110, 200) },
+	{ x = -165, color = Color3.fromRGB(255, 80, 80) },
+	{ x = -99, color = Color3.fromRGB(255, 170, 40) },
+	{ x = -33, color = Color3.fromRGB(80, 200, 90) },
+	{ x = 33, color = Color3.fromRGB(60, 160, 255) },
+	{ x = 99, color = Color3.fromRGB(170, 90, 255) },
+	{ x = 165, color = Color3.fromRGB(255, 110, 200) },
 }
-Config.BASE_WIDTH = 50
+Config.BASE_WIDTH = 54            -- bases are 66 studs apart, with a garden path between them
 -- positions inside a base (x across, z back from the cliff edge)
 Config.BASE_PAD = Vector3.new(0, 0, 6)
 Config.BASE_TREAD = Vector3.new(-14, 0, 28)
@@ -29,7 +29,7 @@ Config.BASE_PEN_MAX = Vector3.new(21, 0, 48)
 Config.PEN_GIANT_SCALE = 1.7      -- giants in the pen are a bit smaller than the one that follows you
 Config.BASE_SPAWN = Vector3.new(-4, 3, 46)
 Config.BASE_Z = 10               -- bases start this far back from the cliff edge
-Config.PLAZA_Z = 76              -- shops and the spawn are right behind the bases
+Config.PLAZA_Z = 92              -- shops and the spawn are right behind the bases
 
 function Config.basePos(i, offset)
 	local b = Config.BASES[i] or Config.BASES[1]
@@ -96,17 +96,20 @@ end
 -- Roblox user ids that may open the admin panel (Studio play tests always can)
 Config.ADMINS = { [3168878213] = true }
 
+-- a river runs between two worlds (ZONE_GAP studs wide); a ball that lands in
+-- it counts for the world before it
+Config.ZONE_GAP = 40
 Config.ZONES = {
-	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  material = "Grass",       color = Color3.fromRGB(104, 228, 48),  props = { "Tree", "Bush" } },
-	{ id = "desert", name = "Desert", from = 80,  to = 200, material = "Sand",        color = Color3.fromRGB(240, 207, 120), props = { "Cactus", "Skull" } },
-	{ id = "snow",   name = "Snow",   from = 200, to = 360, material = "Snow",        color = Color3.fromRGB(240, 248, 255), props = { "Pine", "SnowRock" } },
-	{ id = "lava",   name = "Lava",   from = 360, to = 560, material = "CrackedLava", color = Color3.fromRGB(110, 40, 30),   props = { "LavaRock" } },
-	{ id = "cosmic", name = "Cosmic", from = 560, to = 820, material = "Salt",        color = Color3.fromRGB(120, 80, 220),  props = { "Crystal" } },
-	{ id = "crystal", name = "Crystal Caves", from = 820,  to = 1150, material = "Glacier", color = Color3.fromRGB(70, 200, 210),  props = { "Crystal", "SnowRock" } },
-	{ id = "thunder", name = "Thunder Peaks", from = 1150, to = 1550, material = "Slate",   color = Color3.fromRGB(90, 100, 130),  props = { "Pine", "SnowRock" } },
-	{ id = "ocean",   name = "Coral Ocean",   from = 1550, to = 2000, material = "Sand",    color = Color3.fromRGB(255, 225, 160), props = { "Bush", "SnowRock" } },
-	{ id = "sun",     name = "Sun Temple",    from = 2000, to = 2600, material = "Sand",    color = Color3.fromRGB(255, 190, 70),  props = { "Cactus", "Skull" } },
-	{ id = "void",    name = "Neon Void",     from = 2600, to = 3320, material = "Slate",   color = Color3.fromRGB(35, 25, 60),    props = { "Crystal", "LavaRock" } },
+	{ id = "meadow", name = "Meadow", from = 0, to = 120,  material = "Grass",       color = Color3.fromRGB(104, 228, 48),  props = { "Tree", "Bush" } },
+	{ id = "desert", name = "Desert", from = 160, to = 340, material = "Sand",        color = Color3.fromRGB(240, 207, 120), props = { "Cactus", "Skull" } },
+	{ id = "snow",   name = "Snow",   from = 380, to = 600, material = "Snow",        color = Color3.fromRGB(240, 248, 255), props = { "Pine", "SnowRock" } },
+	{ id = "lava",   name = "Lava",   from = 640, to = 920, material = "CrackedLava", color = Color3.fromRGB(110, 40, 30),   props = { "LavaRock" } },
+	{ id = "cosmic", name = "Cosmic", from = 960, to = 1300, material = "Salt",        color = Color3.fromRGB(120, 80, 220),  props = { "Crystal" } },
+	{ id = "crystal", name = "Crystal Caves", from = 1340, to = 1760, material = "Glacier", color = Color3.fromRGB(70, 200, 210),  props = { "Crystal", "SnowRock" } },
+	{ id = "thunder", name = "Thunder Peaks", from = 1800, to = 2300, material = "Slate",   color = Color3.fromRGB(90, 100, 130),  props = { "Pine", "SnowRock" } },
+	{ id = "ocean",   name = "Coral Ocean",   from = 2340, to = 2900, material = "Sand",    color = Color3.fromRGB(255, 225, 160), props = { "Bush", "SnowRock" } },
+	{ id = "sun",     name = "Sun Temple",    from = 2940, to = 3600, material = "Sand",    color = Color3.fromRGB(255, 190, 70),  props = { "Cactus", "Skull" } },
+	{ id = "void",    name = "Neon Void",     from = 3640, to = 4420, material = "Slate",   color = Color3.fromRGB(35, 25, 60),    props = { "Crystal", "LavaRock" } },
 }
 
 -- odds   = "1 in N" inside its zone
@@ -227,12 +230,25 @@ function Config.petEffects(pets)
 	return { mult = mult, abilities = abilities }
 end
 
+-- the giant that walks next to you counts like GIANT_POWER animals on your head
+Config.GIANT_POWER = 3
+function Config.wornPets(pets, giant)
+	if not giant or not Config.ANIMAL_BY_ID[giant] then
+		return pets or {}
+	end
+	local list = table.clone and table.clone(pets or {}) or { table.unpack(pets or {}) }
+	for _ = 1, Config.GIANT_POWER do
+		table.insert(list, giant)
+	end
+	return list
+end
+
 function Config.kickPower(strength, pets)
 	return (10 + strength) * Config.petEffects(pets).mult
 end
 
 function Config.maxDistance(power)
-	return math.min(Config.MAX_DISTANCE - 15, 38 * (math.max(power, 10) / 10) ^ 0.42)
+	return math.min(Config.MAX_DISTANCE - 15, 52 * (math.max(power, 10) / 10) ^ 0.42)
 end
 
 function Config.perfectAt(abilities)
@@ -294,8 +310,9 @@ function Config.walkSpeed(pets)
 end
 
 function Config.zoneAt(dist)
-	for _, z in ipairs(Config.ZONES) do
-		if dist >= z.from and dist < z.to then
+	for i, z in ipairs(Config.ZONES) do
+		local nextZ = Config.ZONES[i + 1]
+		if dist >= z.from and dist < (nextZ and nextZ.from or z.to) then
 			return z
 		end
 	end

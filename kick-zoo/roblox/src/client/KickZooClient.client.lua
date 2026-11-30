@@ -841,7 +841,7 @@ end)
 
 local function refreshCarry()
 	local list = pets()
-	local fx2 = Config.petEffects(list)
+	local fx2 = Config.petEffects(Config.wornPets(list, player:GetAttribute("Giant")))
 	carryLabel.Text = "Carrying " .. #list .. "/" .. Config.carrySlots(level("slots"))
 	powerLabel.Text = string.format("Kick power x%.2f", fx2.mult)
 	local names = {}
@@ -849,7 +849,7 @@ local function refreshCarry()
 		table.insert(names, Config.ABILITIES[id].name)
 	end
 	table.sort(names)
-	abilityLabel.Text = #names > 0 and table.concat(names, ", ") or (#list == 0 and "Pick up animals in your zoo!" or "No special power")
+	abilityLabel.Text = #names > 0 and table.concat(names, ", ") or (#list == 0 and not player:GetAttribute("Giant") and "Pick up animals in your zoo!" or "No special power")
 	dropBtn.Visible = #list > 0
 	perfectBox.Size = UDim2.new(1, 6, 1 - Config.perfectAt(fx2.abilities), 0)
 end
@@ -1501,7 +1501,7 @@ local function tryKick()
 	kickBtn.BackgroundColor3 = Color3.fromRGB(138, 147, 184)
 	kickBtn.Text = "..."
 	local power = meterVal
-	if power >= Config.perfectAt(Config.petEffects(pets()).abilities) then
+	if power >= Config.perfectAt(Config.petEffects(Config.wornPets(pets(), player:GetAttribute("Giant"))).abilities) then
 		flash(perfectLabel, 0.8)
 	end
 
@@ -1512,7 +1512,7 @@ local function tryKick()
 	local oldJump = hum.JumpPower
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
-	local style = Config.kickStyle(power, power >= Config.perfectAt(Config.petEffects(pets()).abilities))
+	local style = Config.kickStyle(power, power >= Config.perfectAt(Config.petEffects(Config.wornPets(pets(), player:GetAttribute("Giant"))).abilities))
 	local contact = AvatarAnim.contact(style)
 	AvatarAnim.play(char, style)
 	-- the ball pops up in front of you to meet the kick
@@ -1554,7 +1554,7 @@ local function tryKick()
 		end
 		task.delay(0.7, function()
 			if hum.Parent then
-				hum.WalkSpeed = Config.walkSpeed(pets())
+				hum.WalkSpeed = Config.walkSpeed(Config.wornPets(pets(), player:GetAttribute("Giant")))
 				hum.JumpPower = oldJump
 			end
 		end)
@@ -1617,7 +1617,7 @@ end)
 local function applySpeed()
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum and ready and not onTread then
-		hum.WalkSpeed = Config.walkSpeed(pets())
+		hum.WalkSpeed = Config.walkSpeed(Config.wornPets(pets(), player:GetAttribute("Giant")))
 	end
 end
 
@@ -1630,6 +1630,7 @@ player:GetAttributeChangedSignal("Pets"):Connect(function()
 	end
 end)
 player:GetAttributeChangedSignal("Up_slots"):Connect(refreshCarry)
+player:GetAttributeChangedSignal("Giant"):Connect(refreshCarry)
 
 local lastStrength = player:GetAttribute("Strength") or 0
 local function refreshStrength()
@@ -1688,7 +1689,7 @@ local function leaveTread(hrp, hum)
 	treadCooldown = os.clock() + 1
 	if hum and hum.Parent then
 		hum.AutoRotate = true
-		hum.WalkSpeed = Config.walkSpeed(pets())
+		hum.WalkSpeed = Config.walkSpeed(Config.wornPets(pets(), player:GetAttribute("Giant")))
 	end
 	if hrp and hrp.Parent then
 		hrp.CFrame = CFrame.new(zone.Position.X, hrp.Position.Y, zone.Position.Z + 8)
@@ -1894,7 +1895,7 @@ local GUIDE = {
 	kick = Config.PADS[myBase],
 	pen = (atBase(Config.BASE_PEN_MIN) + atBase(Config.BASE_PEN_MAX)) / 2,
 	tread = atBase(Config.BASE_TREAD),
-	shop = Vector3.new(-16, 0, Config.PLAZA_Z + 3),
+	shop = Vector3.new(-30, 0, Config.PLAZA_Z + 3),
 }
 local guideMarker = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Parent = fx })
 local markerGui = new("BillboardGui", { Size = UDim2.fromOffset(70, 70), AlwaysOnTop = true, Adornee = guideMarker, Enabled = false, Parent = gui })
@@ -1986,7 +1987,7 @@ hint.Visible = false
 RunService.RenderStepped:Connect(function(dt)
 	-- power meter
 	if ready then
-		meterT = meterT + dt * Config.totalMeterSpeed(level("meter"), pets())
+		meterT = meterT + dt * Config.totalMeterSpeed(level("meter"), Config.wornPets(pets(), player:GetAttribute("Giant")))
 		meterVal = 0.5 - 0.5 * math.cos(meterT * math.pi)
 	end
 	marker.Position = UDim2.fromScale(0.5, 1 - meterVal)
@@ -2079,7 +2080,7 @@ player.CharacterAdded:Connect(function(char)
 	treadHint.Visible = false
 	local hum = char:WaitForChild("Humanoid", 5)
 	if hum then
-		hum.WalkSpeed = Config.walkSpeed(pets())
+		hum.WalkSpeed = Config.walkSpeed(Config.wornPets(pets(), player:GetAttribute("Giant")))
 	end
 	if camMode ~= "player" then
 		camMode = "player"

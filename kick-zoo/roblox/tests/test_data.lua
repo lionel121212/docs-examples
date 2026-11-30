@@ -22,7 +22,7 @@ end
 -- kick pads, balls and the power kick clip
 check(#Config.PADS >= 4, "need several kick pads for multiplayer")
 check(#Config.PADS == #Config.BASES, "one kick pad per base")
-check(Config.padAt(Vector3.new(25, 3, Config.BASE_Z + 6)) == 4, "standing on base 4's pad")
+check(Config.padAt(Vector3.new(Config.BASES[4].x, 3, Config.BASE_Z + 6)) == 4, "standing on base 4's pad")
 check(Config.padAt(Vector3.new(0, 3, Config.BASE_Z + 6)) == nil, "between bases is not a pad")
 check(Config.padAt(Vector3.new(25, 3, 30)) == nil, "far from pads")
 for i, b in ipairs(Config.BASES) do
@@ -112,7 +112,8 @@ local dv = Config.kickDistance(1, 200000, { "mecha_rex", "phoenix", "void_cat" }
 check(Config.zoneAt(dv).id == "void", "the best pets reach the Neon Void, got " .. dv)
 check(Config.ZONES[#Config.ZONES].to >= Config.MAX_DISTANCE, "zones cover the whole field")
 for i = 2, #Config.ZONES do
-	check(Config.ZONES[i].from == Config.ZONES[i - 1].to, "zones touch " .. Config.ZONES[i].id)
+	check(Config.ZONES[i].from == Config.ZONES[i - 1].to + Config.ZONE_GAP, "a river between the worlds " .. Config.ZONES[i].id)
+	check(Config.zoneAt(Config.ZONES[i].from - 5).id == Config.ZONES[i - 1].id, "the river counts for the world before it")
 end
 check(Config.kickDistance(0, 0, {}) >= 6, "weakest kick is at least 6 m")
 check(Config.kickDistance(1, 100, { "chick" }) > Config.kickDistance(1, 100, {}), "a carried animal adds power")
