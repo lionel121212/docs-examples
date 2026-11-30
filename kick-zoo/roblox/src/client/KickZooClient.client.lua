@@ -85,7 +85,7 @@ local rateLabel = label({ Text = "+$0/s", Size = UDim2.fromOffset(200, 20), Anch
 local strGain = label({ Text = "", Size = UDim2.fromOffset(200, 36), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), TextColor3 = Color3.fromRGB(255, 170, 60), Visible = false, Parent = gui })
 
 -- what you carry (top right)
-local carryChip = new("Frame", { Size = UDim2.fromOffset(220, 92), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 150), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+local carryChip = new("Frame", { Size = UDim2.fromOffset(220, 92), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 100), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
 local carryLabel = label({ Text = "Carrying 0/3", Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, Parent = carryChip })
 local powerLabel = label({ Text = "Kick power x1", Size = UDim2.new(1, -110, 0, 20), Position = UDim2.fromOffset(10, 36), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), Parent = carryChip })
 local abilityLabel = label({ Text = "Pick up animals in your zoo!", Size = UDim2.new(1, -110, 0, 18), Position = UDim2.fromOffset(10, 60), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), Parent = carryChip })
@@ -104,8 +104,8 @@ local levelUpSub = label({ Text = "Kick Power +5", Font = Enum.Font.LuckiestGuy,
 local stepLabel = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(640, 44), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), StrokeT = 4, Parent = gui })
 
 -- cinematic bars + zone banner while the ball flies
-local barTop = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, -0.1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
-local barBottom = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+local barTop = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, -0.1), Visible = false, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
+local barBottom = new("Frame", { Size = UDim2.new(1, 0, 0.1, 0), Position = UDim2.fromScale(0, 1), Visible = false, BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Parent = gui })
 local zoneBanner = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromOffset(500, 70), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.11), TextColor3 = Color3.fromRGB(255, 240, 120), StrokeT = 4, Visible = false, Parent = gui })
 
 -- rare catch announcement for the whole server
@@ -609,6 +609,17 @@ end
 
 local revealPos = nil
 local function setBars(on)
+	if on then
+		barTop.Visible = true
+		barBottom.Visible = true
+	else
+		task.delay(0.4, function()
+			if camMode == "player" or camMode == "return" then
+				barTop.Visible = false
+				barBottom.Visible = false
+			end
+		end)
+	end
 	TweenService:Create(barTop, TweenInfo.new(0.35), { Position = UDim2.fromScale(0, on and 0 or -0.1) }):Play()
 	TweenService:Create(barBottom, TweenInfo.new(0.35), { Position = UDim2.fromScale(0, on and 0.9 or 1) }):Play()
 end
@@ -837,6 +848,8 @@ local function leaveTread(hrp, hum)
 	onTread = nil
 	treadHint.Visible = false
 	strGain.Visible = false
+	kickBtn.Visible = true
+	myBall:show(true)
 	AvatarAnim.stop(player.Character)
 	treadCooldown = os.clock() + 1
 	if hum and hum.Parent then
@@ -875,6 +888,8 @@ local function stepTread()
 					hum.AutoRotate = false
 					AvatarAnim.play(char, "Run", { loop = true })
 					treadHint.Visible = true
+					kickBtn.Visible = false
+					myBall:show(false)
 					hint.Visible = false
 				elseif os.clock() - lastBuyHint > 2 then
 					lastBuyHint = os.clock()
