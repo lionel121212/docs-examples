@@ -35207,9 +35207,9 @@ Config.DAILY = {
 	{ icon = "💵", text = "1 min of cash",   cash = 60,   minCash = 500 },
 	{ icon = "💪", text = "+10% strength",   strength = 0.1, minStrength = 20 },
 	{ icon = "💰", text = "5 min of cash",   cash = 300,  minCash = 2500 },
-	{ icon = "🍀", text = "Luck x2, 10 min", boost = "luck", mult = 2, secs = 600 },
+	{ icon = "🍀", text = "Luck x2", boost = "luck", mult = 2, secs = 600 },
 	{ icon = "🏦", text = "15 min of cash",  cash = 900,  minCash = 8000 },
-	{ icon = "⚡", text = "Power x1.5, 15 min", boost = "power", mult = 1.5, secs = 900 },
+	{ icon = "⚡", text = "Power x1.5", boost = "power", mult = 1.5, secs = 900 },
 	{ icon = "🎁", text = "1 hour of cash + Money x2", cash = 3600, minCash = 30000, boost = "money", mult = 2, secs = 1200, big = true },
 }
 
@@ -35274,6 +35274,7 @@ Config.CODES = {
 -- rebirth: start over (money and strength) for a bonus that lasts forever
 Config.REBIRTH_INCOME = 0.5   -- +50% money per rebirth
 Config.REBIRTH_POWER = 0.2    -- +20% kick distance per rebirth
+Config.REBIRTH_MINUTES = 30   -- a rebirth also costs at least this many minutes of your zoo income
 function Config.rebirthCost(n)
 	return 100000 * 25 ^ (n or 0)
 end
@@ -60079,6 +60080,8 @@ local function publish(player)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
 	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
 	player:SetAttribute("Rebirths", p.rebirths or 0)
+	-- rebirth cost: the base price, or 30 minutes of your zoo's income if that is more
+	player:SetAttribute("RebirthCost", math.max(Config.rebirthCost(p.rebirths or 0), incomeOf(p) / (storeMult(p, "money") * Config.friendMult(p.friends)) * Config.REBIRTH_MINUTES * 60))
 	player:SetAttribute("Friends", p.friends or 0)
 	player:SetAttribute("QuestI", p.quest and p.quest.i or 1)
 	player:SetAttribute("QuestN", p.quest and p.quest.n or 0)
@@ -60315,6 +60318,17 @@ Players.PlayerAdded:Connect(function(player)
 			end
 			p.freeClaimed = data.freeClaimed == true
 			p.rebirths = math.max(0, math.floor(tonumber(data.rebirths) or 0))
+			if type(data.gifts) == "table" and tonumber(data.gifts.day) and type(data.gifts.taken) == "table" then
+				p.gifts = { day = tonumber(data.gifts.day), taken = {} }
+				for k, v in pairs(data.gifts.taken) do
+					if v then
+						p.gifts.taken[tostring(k)] = true
+						if p.gifts.day == math.floor(os.time() / 86400) and Config.GIFTS[tonumber(k) or 0] then
+							player:SetAttribute("Gift" .. tostring(k), true)
+						end
+					end
+				end
+			end
 			if type(data.daily) == "table" then
 				p.daily = { last = tonumber(data.daily.last) or 0, streak = tonumber(data.daily.streak) or 0 }
 			end
@@ -60915,7 +60929,9 @@ do
 	local function give(p, r)
 		local got = {}
 		if r.cash then
-			got.cash = Config.rewardCash(r, incomeOf(p))
+			-- based on your zoo, not on money potions / friends (no doubling tricks)
+			local base = incomeOf(p) / (storeMult(p, "money") * Config.friendMult(p.friends))
+			got.cash = Config.rewardCash(r, base)
 			p.money = p.money + got.cash
 		end
 		if r.strength then
@@ -60926,14 +60942,27 @@ do
 			local now = os.time()
 			local b = p.boosts[r.boost]
 			local running = type(b) == "table" and (b.t or 0) > now
-			p.boosts[r.boost] = { m = math.max(r.mult, running and b.m or 1), t = (running and b.t or now) + r.secs }
-			got.boost = r.boost
+			if running and b.m > r.mult then
+				got.boost = nil -- a stronger potion is running: keep it as it is
+			else
+				p.boosts[r.boost] = { m = r.mult, t = (running and b.m == r.mult and b.t or now) + r.secs }
+				got.boost = r.boost
+			end
 		end
 		return got
 	end
 
 	local joined = {}   -- [player] = os.clock() when they joined (for play-time gifts)
-	local gifts = {}    -- [player] = { [i] = true } gifts taken this visit
+	-- gifts taken today (saved, so leaving and coming back doesn't give them again)
+	local function giftsOf(player, p)
+		if not p.gifts or p.gifts.day ~= today() then
+			p.gifts = { day = today(), taken = {} }
+			for i in ipairs(Config.GIFTS) do
+				player:SetAttribute("Gift" .. i, nil)
+			end
+		end
+		return p.gifts.taken
+	end
 
 	local function finish(player)
 		publish(player)
@@ -60962,11 +60991,11 @@ do
 		elseif action == "gift" then
 			local i = tonumber(arg)
 			local g = i and Config.GIFTS[i]
-			gifts[player] = gifts[player] or {}
-			if not g or gifts[player][i] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
+			local taken = giftsOf(player, p)
+			if not g or taken[tostring(i)] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
 				return false
 			end
-			gifts[player][i] = true
+			taken[tostring(i)] = true
 			player:SetAttribute("Gift" .. i, true)
 			local got = give(p, g)
 			finish(player)
@@ -60996,7 +61025,7 @@ do
 			return true, got, r.text
 		elseif action == "rebirth" then
 			local n = p.rebirths or 0
-			if p.money < Config.rebirthCost(n) then
+			if p.money < (player:GetAttribute("RebirthCost") or Config.rebirthCost(n)) then
 				return false
 			end
 			p.rebirths = n + 1
@@ -61033,26 +61062,38 @@ do
 	end)
 
 	-- friends playing together earn more
+	local friendCache = {}   -- ["small:big"] = true/false
+	local function areFriends(a, b)
+		local key = math.min(a.UserId, b.UserId) .. ":" .. math.max(a.UserId, b.UserId)
+		if friendCache[key] == nil then
+			local ok, yes = pcall(function()
+				return a:IsFriendsWith(b.UserId)
+			end)
+			friendCache[key] = ok and yes == true
+		end
+		return friendCache[key]
+	end
+	local counting = false
 	local function countFriends()
+		if counting then
+			return
+		end
+		counting = true
 		local list = Players:GetPlayers()
 		for _, a in ipairs(list) do
 			local pa = profiles[a]
 			if pa then
 				local n = 0
 				for _, b in ipairs(list) do
-					if a ~= b then
-						local ok, yes = pcall(function()
-							return a:IsFriendsWith(b.UserId)
-						end)
-						if ok and yes then
-							n = n + 1
-						end
+					if a ~= b and areFriends(a, b) then
+						n = n + 1
 					end
 				end
 				pa.friends = n
 				a:SetAttribute("Friends", n)
 			end
 		end
+		counting = false
 	end
 
 	Players.PlayerAdded:Connect(function(player)
@@ -61065,7 +61106,7 @@ do
 		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		joined[player], gifts[player] = nil, nil
+		joined[player] = nil
 		task.delay(1, countFriends)
 	end)
 
@@ -61087,7 +61128,8 @@ do
 	sg.LightInfluence = 0
 	sg.Parent = panel
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0.17, 0)
+	title.Size = UDim2.new(0.9, 0, 0.13, 0)
+	title.Position = UDim2.new(0.05, 0, 0.03, 0)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.LuckiestGuy
 	title.TextScaled = true
@@ -61098,7 +61140,7 @@ do
 	for i = 1, 10 do
 		local t = Instance.new("TextLabel")
 		t.Size = UDim2.new(0.92, 0, 0.075, 0)
-		t.Position = UDim2.new(0.04, 0, 0.18 + (i - 1) * 0.08, 0)
+		t.Position = UDim2.new(0.06, 0, 0.19 + (i - 1) * 0.078, 0)
 		t.BackgroundTransparency = 1
 		t.Font = Enum.Font.FredokaOne
 		t.TextScaled = true
@@ -61139,7 +61181,9 @@ do
 		if not ok or #list == 0 then
 			list = {}
 			for player, p in pairs(profiles) do
-				table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+				if p.best >= 1 then
+					table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+				end
 			end
 			table.sort(list, function(a, b)
 				return a.v > b.v
@@ -61147,18 +61191,26 @@ do
 		end
 		for i = 1, 10 do
 			local e = list[i]
-			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v)) or ""
+			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v))
+				or (i == 1 and #list == 0 and "Kick a ball to get on the board!" or string.format("%d. ---", i))
 		end
 	end
 
+	local written = {}
+	local function writeBest(player)
+		local p = profiles[player]
+		if ods and p and p.loaded and math.floor(p.best) > (written[player.UserId] or 0) then
+			written[player.UserId] = math.floor(p.best)
+			pcall(function()
+				ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
+			end)
+		end
+	end
+	Players.PlayerRemoving:Connect(writeBest)
 	task.spawn(function()
 		while true do
-			for player, p in pairs(profiles) do
-				if ods and p.loaded and p.best > 0 then
-					pcall(function()
-						ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
-					end)
-				end
+			for player in pairs(profiles) do
+				writeBest(player)
 			end
 			refresh()
 			task.wait(60)
@@ -63860,6 +63912,17 @@ local function button(props, color)
 end
 
 local gui = new("ScreenGui", { Name = "KickZooExtras", ResetOnSpawn = false, DisplayOrder = 5, Parent = player:WaitForChild("PlayerGui") })
+-- small screens (phones): panels shrink so they still fit
+local function fitPanel(f)
+	local cam = workspace.CurrentCamera
+	local function fit()
+		local vs = cam.ViewportSize
+		local sc = f:FindFirstChild("Fit") or new("UIScale", { Name = "Fit", Parent = f })
+		sc.Scale = math.min(1, (vs.Y - 40) / f.Size.Y.Offset, (vs.X - 40) / f.Size.X.Offset)
+	end
+	fit()
+	cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
 
 -- short UI sounds (free Roblox library sounds)
 local SOUNDS = { claim = "rbxassetid://91735091370012", click = "rbxassetid://76833399557686", rebirth = "rbxassetid://100288208393628" }
@@ -63944,13 +64007,15 @@ local function sideButton(icon, text, color, x, y, right)
 	return btn, dot, name
 end
 
-local giftBtn, giftDot, giftName = sideButton("🎁", "Gifts", Color3.fromRGB(255, 120, 200), 18, -180)
+local giftBtn, giftDot = sideButton("🎁", "Gifts", Color3.fromRGB(255, 120, 200), 18, -180)
 giftBtn.Name = "GiftsBtn"
-local dailyBtn, dailyDot = sideButton("📅", "Daily", Color3.fromRGB(90, 210, 255), 18, 180)
+local giftTimer = new("Frame", { Size = UDim2.fromOffset(64, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(30, 30, 40), ZIndex = 4, Parent = giftBtn }, { corner(12), stroke(2) })
+local giftTimerText = label({ Text = "", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), StrokeT = 0, ZIndex = 5, Parent = giftTimer })
+local dailyBtn, dailyDot = sideButton("🗓️", "Daily", Color3.fromRGB(90, 210, 255), 18, 180)
 dailyBtn.Name = "DailyBtn"
-local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 128, -180)
+local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 150, -180)
 codeBtn.Name = "CodesBtn"
-local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 128, -60)
+local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 150, -60)
 rebirthBtn.Name = "RebirthBtn"
 
 ------------------------------------------------------------------ panels
@@ -63964,6 +64029,7 @@ local function panel(name, title, color, h)
 		f.Visible = false
 	end)
 	panels[name] = f
+	fitPanel(f)
 	return f
 end
 local function open(f)
@@ -63973,18 +64039,20 @@ local function open(f)
 	-- the main shop / index panels share the screen: close them
 	local main = player.PlayerGui:FindFirstChild("KickZooUI")
 	if main and f.Visible then
-		for _, n in ipairs({ "StorePanel", "IndexPanel" }) do
-			local p = main:FindFirstChild(n, true)
-			if p and p:IsA("GuiObject") then
+		for _, p in ipairs(main:GetDescendants()) do
+			if p:IsA("GuiObject") and p.Name:sub(-5) == "Panel" then
 				p.Visible = false
 			end
 		end
 	end
 	if f.Visible then
 		play("click")
-		local sc = f:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = f })
-		sc.Scale = 0.6
-		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		local sc = f:FindFirstChild("Fit")
+		if sc then
+			local target = sc.Scale
+			sc.Scale = target * 0.6
+			TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
+		end
 	end
 end
 
@@ -64022,7 +64090,8 @@ local function refreshDaily()
 		tile.BackgroundColor3 = done and Color3.fromRGB(60, 150, 80) or (i == nextDay and Color3.fromRGB(255, 170, 40) or Color3.fromRGB(70, 66, 100))
 	end
 	dailyDot.Visible = ready
-	dailyClaim.Text = ready and "CLAIM DAY " .. nextDay .. "!" or "COME BACK TOMORROW"
+	local left = (today() + 1) * 86400 - os.time()
+	dailyClaim.Text = ready and "CLAIM DAY " .. nextDay .. "!" or string.format("NEXT: %dh %dm", math.floor(left / 3600), math.floor(left % 3600 / 60))
 	dailyClaim.BackgroundColor3 = ready and GREEN or Color3.fromRGB(120, 120, 130)
 end
 dailyBtn.MouseButton1Click:Connect(function()
@@ -64055,6 +64124,13 @@ for i, g in ipairs(Config.GIFTS) do
 		local ok, got = ExtrasFn:InvokeServer("gift", i)
 		if ok then
 			showGot(got)
+		else
+			local x0 = tile.Position
+			for k = 1, 4 do
+				tile.Position = x0 + UDim2.fromOffset(k % 2 == 0 and -6 or 6, 0)
+				task.wait(0.04)
+			end
+			tile.Position = x0
 		end
 	end)
 end
@@ -64098,7 +64174,7 @@ local rbBarText = label({ Text = "", Size = UDim2.new(1, -10, 1, -4), Position =
 local rbGo = button({ Name = "DoRebirth", Text = "REBIRTH!", Size = UDim2.fromOffset(240, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 12, Parent = rbPanel }, Color3.fromRGB(255, 170, 30))
 local function refreshRebirth()
 	local n = player:GetAttribute("Rebirths") or 0
-	local cost = Config.rebirthCost(n)
+	local cost = player:GetAttribute("RebirthCost") or Config.rebirthCost(n)
 	local money = player:GetAttribute("Money") or 0
 	rbNow.Text = "Rebirths: " .. n .. "   (money x" .. string.format("%.1f", Config.rebirthIncome(n)) .. ")"
 	rbGain.Text = string.format("Next rebirth: money x%.1f and kicks x%.1f forever!", Config.rebirthIncome(n + 1), Config.rebirthPower(n + 1))
@@ -64114,6 +64190,9 @@ rebirthBtn.MouseButton1Click:Connect(function()
 end)
 rbGo.MouseButton1Click:Connect(function()
 	local ok = ExtrasFn:InvokeServer("rebirth")
+	if not ok then
+		pop("NOT ENOUGH MONEY!", Color3.fromRGB(255, 90, 90), 120)
+	end
 	if ok then
 		play("rebirth")
 		rbPanel.Visible = false
@@ -64123,13 +64202,13 @@ rbGo.MouseButton1Click:Connect(function()
 end)
 
 -------------------------------------------------- quest tracker (top right)
-local quest = new("Frame", { Name = "QuestChip", Size = UDim2.fromOffset(220, 96), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 204), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+local quest = new("Frame", { Name = "QuestChip", Size = UDim2.fromOffset(220, 100), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 204), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
 label({ Text = "📜 QUEST", Font = TITLE, Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 70), Parent = quest })
 local qText = label({ Text = "", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, Parent = quest })
 local qBar = new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 62), BackgroundColor3 = Color3.fromRGB(20, 20, 30), Parent = quest }, { corner(11), stroke(2) })
 local qFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(80, 200, 255), Parent = qBar }, { corner(11) })
 local qNum = label({ Text = "", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), StrokeT = 2, ZIndex = 2, Parent = qBar })
-local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 58), Visible = false, ZIndex = 3, Parent = quest }, GREEN)
+local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 52), Visible = false, ZIndex = 3, Parent = quest }, GREEN)
 local function refreshQuest()
 	local i, n = player:GetAttribute("QuestI") or 1, player:GetAttribute("QuestN") or 0
 	local q = Config.quest(i)
@@ -64146,9 +64225,30 @@ qClaim.MouseButton1Click:Connect(function()
 end)
 player:GetAttributeChangedSignal("QuestI"):Connect(refreshQuest)
 player:GetAttributeChangedSignal("QuestN"):Connect(refreshQuest)
+do
+	local lastQ = 0
+	player:GetAttributeChangedSignal("Income"):Connect(function()
+		if os.clock() - lastQ > 5 then
+			lastQ = os.clock()
+			refreshQuest()
+		end
+	end)
+	-- the CLAIM button gently pulses so kids notice it
+	local qs = new("UIScale", { Parent = qClaim })
+	task.spawn(function()
+		while true do
+			if qClaim.Visible then
+				TweenService:Create(qs, TweenInfo.new(0.4, Enum.EasingStyle.Sine), { Scale = 1.08 }):Play()
+				task.wait(0.4)
+				TweenService:Create(qs, TweenInfo.new(0.4, Enum.EasingStyle.Sine), { Scale = 1 }):Play()
+			end
+			task.wait(0.4)
+		end
+	end)
+end
 
 ---------------------------------------------------- friends bonus chip
-local friendChip = label({ Text = "", Size = UDim2.fromOffset(240, 22), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 76, 1, -136), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 230), StrokeT = 2, Parent = gui })
+local friendChip = label({ Text = "", Size = UDim2.fromOffset(240, 20), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 190, 1, -10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 230), StrokeT = 2, Parent = gui })
 local function refreshFriends()
 	local n = player:GetAttribute("Friends") or 0
 	local rb = player:GetAttribute("Rebirths") or 0
@@ -64190,6 +64290,7 @@ task.spawn(function()
 	end
 end)
 
+local lastDay = today()
 task.spawn(function()
 	while true do
 		local joined = player:GetAttribute("JoinedAt")
@@ -64215,9 +64316,11 @@ task.spawn(function()
 			end
 		end
 		giftDot.Visible = ready > 0
-		giftName.Text = ready > 0 and "Gifts" or (nextWait and mmss(nextWait) or "Gifts")
+		giftTimer.Visible = ready == 0 and nextWait ~= nil
+		giftTimerText.Text = nextWait and mmss(nextWait) or ""
 		refreshRebirth()
-		if os.time() % 30 == 0 then
+		if today() ~= lastDay or os.time() % 60 == 0 then
+			lastDay = today()
 			refreshDaily()
 		end
 		task.wait(1)

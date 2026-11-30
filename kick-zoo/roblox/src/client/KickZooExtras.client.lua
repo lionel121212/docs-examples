@@ -61,6 +61,17 @@ local function button(props, color)
 end
 
 local gui = new("ScreenGui", { Name = "KickZooExtras", ResetOnSpawn = false, DisplayOrder = 5, Parent = player:WaitForChild("PlayerGui") })
+-- small screens (phones): panels shrink so they still fit
+local function fitPanel(f)
+	local cam = workspace.CurrentCamera
+	local function fit()
+		local vs = cam.ViewportSize
+		local sc = f:FindFirstChild("Fit") or new("UIScale", { Name = "Fit", Parent = f })
+		sc.Scale = math.min(1, (vs.Y - 40) / f.Size.Y.Offset, (vs.X - 40) / f.Size.X.Offset)
+	end
+	fit()
+	cam:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
 
 -- short UI sounds (free Roblox library sounds)
 local SOUNDS = { claim = "rbxassetid://91735091370012", click = "rbxassetid://76833399557686", rebirth = "rbxassetid://100288208393628" }
@@ -145,13 +156,15 @@ local function sideButton(icon, text, color, x, y, right)
 	return btn, dot, name
 end
 
-local giftBtn, giftDot, giftName = sideButton("🎁", "Gifts", Color3.fromRGB(255, 120, 200), 18, -180)
+local giftBtn, giftDot = sideButton("🎁", "Gifts", Color3.fromRGB(255, 120, 200), 18, -180)
 giftBtn.Name = "GiftsBtn"
-local dailyBtn, dailyDot = sideButton("📅", "Daily", Color3.fromRGB(90, 210, 255), 18, 180)
+local giftTimer = new("Frame", { Size = UDim2.fromOffset(64, 24), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(30, 30, 40), ZIndex = 4, Parent = giftBtn }, { corner(12), stroke(2) })
+local giftTimerText = label({ Text = "", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), StrokeT = 0, ZIndex = 5, Parent = giftTimer })
+local dailyBtn, dailyDot = sideButton("🗓️", "Daily", Color3.fromRGB(90, 210, 255), 18, 180)
 dailyBtn.Name = "DailyBtn"
-local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 128, -180)
+local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 150, -180)
 codeBtn.Name = "CodesBtn"
-local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 128, -60)
+local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 150, -60)
 rebirthBtn.Name = "RebirthBtn"
 
 ------------------------------------------------------------------ panels
@@ -165,6 +178,7 @@ local function panel(name, title, color, h)
 		f.Visible = false
 	end)
 	panels[name] = f
+	fitPanel(f)
 	return f
 end
 local function open(f)
@@ -174,18 +188,20 @@ local function open(f)
 	-- the main shop / index panels share the screen: close them
 	local main = player.PlayerGui:FindFirstChild("KickZooUI")
 	if main and f.Visible then
-		for _, n in ipairs({ "StorePanel", "IndexPanel" }) do
-			local p = main:FindFirstChild(n, true)
-			if p and p:IsA("GuiObject") then
+		for _, p in ipairs(main:GetDescendants()) do
+			if p:IsA("GuiObject") and p.Name:sub(-5) == "Panel" then
 				p.Visible = false
 			end
 		end
 	end
 	if f.Visible then
 		play("click")
-		local sc = f:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = f })
-		sc.Scale = 0.6
-		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		local sc = f:FindFirstChild("Fit")
+		if sc then
+			local target = sc.Scale
+			sc.Scale = target * 0.6
+			TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
+		end
 	end
 end
 
@@ -223,7 +239,8 @@ local function refreshDaily()
 		tile.BackgroundColor3 = done and Color3.fromRGB(60, 150, 80) or (i == nextDay and Color3.fromRGB(255, 170, 40) or Color3.fromRGB(70, 66, 100))
 	end
 	dailyDot.Visible = ready
-	dailyClaim.Text = ready and "CLAIM DAY " .. nextDay .. "!" or "COME BACK TOMORROW"
+	local left = (today() + 1) * 86400 - os.time()
+	dailyClaim.Text = ready and "CLAIM DAY " .. nextDay .. "!" or string.format("NEXT: %dh %dm", math.floor(left / 3600), math.floor(left % 3600 / 60))
 	dailyClaim.BackgroundColor3 = ready and GREEN or Color3.fromRGB(120, 120, 130)
 end
 dailyBtn.MouseButton1Click:Connect(function()
@@ -256,6 +273,13 @@ for i, g in ipairs(Config.GIFTS) do
 		local ok, got = ExtrasFn:InvokeServer("gift", i)
 		if ok then
 			showGot(got)
+		else
+			local x0 = tile.Position
+			for k = 1, 4 do
+				tile.Position = x0 + UDim2.fromOffset(k % 2 == 0 and -6 or 6, 0)
+				task.wait(0.04)
+			end
+			tile.Position = x0
 		end
 	end)
 end
@@ -299,7 +323,7 @@ local rbBarText = label({ Text = "", Size = UDim2.new(1, -10, 1, -4), Position =
 local rbGo = button({ Name = "DoRebirth", Text = "REBIRTH!", Size = UDim2.fromOffset(240, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 12, Parent = rbPanel }, Color3.fromRGB(255, 170, 30))
 local function refreshRebirth()
 	local n = player:GetAttribute("Rebirths") or 0
-	local cost = Config.rebirthCost(n)
+	local cost = player:GetAttribute("RebirthCost") or Config.rebirthCost(n)
 	local money = player:GetAttribute("Money") or 0
 	rbNow.Text = "Rebirths: " .. n .. "   (money x" .. string.format("%.1f", Config.rebirthIncome(n)) .. ")"
 	rbGain.Text = string.format("Next rebirth: money x%.1f and kicks x%.1f forever!", Config.rebirthIncome(n + 1), Config.rebirthPower(n + 1))
@@ -315,6 +339,9 @@ rebirthBtn.MouseButton1Click:Connect(function()
 end)
 rbGo.MouseButton1Click:Connect(function()
 	local ok = ExtrasFn:InvokeServer("rebirth")
+	if not ok then
+		pop("NOT ENOUGH MONEY!", Color3.fromRGB(255, 90, 90), 120)
+	end
 	if ok then
 		play("rebirth")
 		rbPanel.Visible = false
@@ -324,13 +351,13 @@ rbGo.MouseButton1Click:Connect(function()
 end)
 
 -------------------------------------------------- quest tracker (top right)
-local quest = new("Frame", { Name = "QuestChip", Size = UDim2.fromOffset(220, 96), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 204), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+local quest = new("Frame", { Name = "QuestChip", Size = UDim2.fromOffset(220, 100), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 204), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
 label({ Text = "📜 QUEST", Font = TITLE, Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 70), Parent = quest })
 local qText = label({ Text = "", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, Parent = quest })
 local qBar = new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 62), BackgroundColor3 = Color3.fromRGB(20, 20, 30), Parent = quest }, { corner(11), stroke(2) })
 local qFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(80, 200, 255), Parent = qBar }, { corner(11) })
 local qNum = label({ Text = "", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), StrokeT = 2, ZIndex = 2, Parent = qBar })
-local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 58), Visible = false, ZIndex = 3, Parent = quest }, GREEN)
+local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 52), Visible = false, ZIndex = 3, Parent = quest }, GREEN)
 local function refreshQuest()
 	local i, n = player:GetAttribute("QuestI") or 1, player:GetAttribute("QuestN") or 0
 	local q = Config.quest(i)
@@ -347,9 +374,30 @@ qClaim.MouseButton1Click:Connect(function()
 end)
 player:GetAttributeChangedSignal("QuestI"):Connect(refreshQuest)
 player:GetAttributeChangedSignal("QuestN"):Connect(refreshQuest)
+do
+	local lastQ = 0
+	player:GetAttributeChangedSignal("Income"):Connect(function()
+		if os.clock() - lastQ > 5 then
+			lastQ = os.clock()
+			refreshQuest()
+		end
+	end)
+	-- the CLAIM button gently pulses so kids notice it
+	local qs = new("UIScale", { Parent = qClaim })
+	task.spawn(function()
+		while true do
+			if qClaim.Visible then
+				TweenService:Create(qs, TweenInfo.new(0.4, Enum.EasingStyle.Sine), { Scale = 1.08 }):Play()
+				task.wait(0.4)
+				TweenService:Create(qs, TweenInfo.new(0.4, Enum.EasingStyle.Sine), { Scale = 1 }):Play()
+			end
+			task.wait(0.4)
+		end
+	end)
+end
 
 ---------------------------------------------------- friends bonus chip
-local friendChip = label({ Text = "", Size = UDim2.fromOffset(240, 22), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 76, 1, -136), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 230), StrokeT = 2, Parent = gui })
+local friendChip = label({ Text = "", Size = UDim2.fromOffset(240, 20), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 190, 1, -10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 230), StrokeT = 2, Parent = gui })
 local function refreshFriends()
 	local n = player:GetAttribute("Friends") or 0
 	local rb = player:GetAttribute("Rebirths") or 0
@@ -391,6 +439,7 @@ task.spawn(function()
 	end
 end)
 
+local lastDay = today()
 task.spawn(function()
 	while true do
 		local joined = player:GetAttribute("JoinedAt")
@@ -416,9 +465,11 @@ task.spawn(function()
 			end
 		end
 		giftDot.Visible = ready > 0
-		giftName.Text = ready > 0 and "Gifts" or (nextWait and mmss(nextWait) or "Gifts")
+		giftTimer.Visible = ready == 0 and nextWait ~= nil
+		giftTimerText.Text = nextWait and mmss(nextWait) or ""
 		refreshRebirth()
-		if os.time() % 30 == 0 then
+		if today() ~= lastDay or os.time() % 60 == 0 then
+			lastDay = today()
 			refreshDaily()
 		end
 		task.wait(1)

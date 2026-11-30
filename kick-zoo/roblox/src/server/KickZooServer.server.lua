@@ -933,6 +933,8 @@ local function publish(player)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
 	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
 	player:SetAttribute("Rebirths", p.rebirths or 0)
+	-- rebirth cost: the base price, or 30 minutes of your zoo's income if that is more
+	player:SetAttribute("RebirthCost", math.max(Config.rebirthCost(p.rebirths or 0), incomeOf(p) / (storeMult(p, "money") * Config.friendMult(p.friends)) * Config.REBIRTH_MINUTES * 60))
 	player:SetAttribute("Friends", p.friends or 0)
 	player:SetAttribute("QuestI", p.quest and p.quest.i or 1)
 	player:SetAttribute("QuestN", p.quest and p.quest.n or 0)
@@ -1169,6 +1171,17 @@ Players.PlayerAdded:Connect(function(player)
 			end
 			p.freeClaimed = data.freeClaimed == true
 			p.rebirths = math.max(0, math.floor(tonumber(data.rebirths) or 0))
+			if type(data.gifts) == "table" and tonumber(data.gifts.day) and type(data.gifts.taken) == "table" then
+				p.gifts = { day = tonumber(data.gifts.day), taken = {} }
+				for k, v in pairs(data.gifts.taken) do
+					if v then
+						p.gifts.taken[tostring(k)] = true
+						if p.gifts.day == math.floor(os.time() / 86400) and Config.GIFTS[tonumber(k) or 0] then
+							player:SetAttribute("Gift" .. tostring(k), true)
+						end
+					end
+				end
+			end
 			if type(data.daily) == "table" then
 				p.daily = { last = tonumber(data.daily.last) or 0, streak = tonumber(data.daily.streak) or 0 }
 			end
@@ -1769,7 +1782,9 @@ do
 	local function give(p, r)
 		local got = {}
 		if r.cash then
-			got.cash = Config.rewardCash(r, incomeOf(p))
+			-- based on your zoo, not on money potions / friends (no doubling tricks)
+			local base = incomeOf(p) / (storeMult(p, "money") * Config.friendMult(p.friends))
+			got.cash = Config.rewardCash(r, base)
 			p.money = p.money + got.cash
 		end
 		if r.strength then
@@ -1780,14 +1795,27 @@ do
 			local now = os.time()
 			local b = p.boosts[r.boost]
 			local running = type(b) == "table" and (b.t or 0) > now
-			p.boosts[r.boost] = { m = math.max(r.mult, running and b.m or 1), t = (running and b.t or now) + r.secs }
-			got.boost = r.boost
+			if running and b.m > r.mult then
+				got.boost = nil -- a stronger potion is running: keep it as it is
+			else
+				p.boosts[r.boost] = { m = r.mult, t = (running and b.m == r.mult and b.t or now) + r.secs }
+				got.boost = r.boost
+			end
 		end
 		return got
 	end
 
 	local joined = {}   -- [player] = os.clock() when they joined (for play-time gifts)
-	local gifts = {}    -- [player] = { [i] = true } gifts taken this visit
+	-- gifts taken today (saved, so leaving and coming back doesn't give them again)
+	local function giftsOf(player, p)
+		if not p.gifts or p.gifts.day ~= today() then
+			p.gifts = { day = today(), taken = {} }
+			for i in ipairs(Config.GIFTS) do
+				player:SetAttribute("Gift" .. i, nil)
+			end
+		end
+		return p.gifts.taken
+	end
 
 	local function finish(player)
 		publish(player)
@@ -1816,11 +1844,11 @@ do
 		elseif action == "gift" then
 			local i = tonumber(arg)
 			local g = i and Config.GIFTS[i]
-			gifts[player] = gifts[player] or {}
-			if not g or gifts[player][i] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
+			local taken = giftsOf(player, p)
+			if not g or taken[tostring(i)] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
 				return false
 			end
-			gifts[player][i] = true
+			taken[tostring(i)] = true
 			player:SetAttribute("Gift" .. i, true)
 			local got = give(p, g)
 			finish(player)
@@ -1850,7 +1878,7 @@ do
 			return true, got, r.text
 		elseif action == "rebirth" then
 			local n = p.rebirths or 0
-			if p.money < Config.rebirthCost(n) then
+			if p.money < (player:GetAttribute("RebirthCost") or Config.rebirthCost(n)) then
 				return false
 			end
 			p.rebirths = n + 1
@@ -1887,26 +1915,38 @@ do
 	end)
 
 	-- friends playing together earn more
+	local friendCache = {}   -- ["small:big"] = true/false
+	local function areFriends(a, b)
+		local key = math.min(a.UserId, b.UserId) .. ":" .. math.max(a.UserId, b.UserId)
+		if friendCache[key] == nil then
+			local ok, yes = pcall(function()
+				return a:IsFriendsWith(b.UserId)
+			end)
+			friendCache[key] = ok and yes == true
+		end
+		return friendCache[key]
+	end
+	local counting = false
 	local function countFriends()
+		if counting then
+			return
+		end
+		counting = true
 		local list = Players:GetPlayers()
 		for _, a in ipairs(list) do
 			local pa = profiles[a]
 			if pa then
 				local n = 0
 				for _, b in ipairs(list) do
-					if a ~= b then
-						local ok, yes = pcall(function()
-							return a:IsFriendsWith(b.UserId)
-						end)
-						if ok and yes then
-							n = n + 1
-						end
+					if a ~= b and areFriends(a, b) then
+						n = n + 1
 					end
 				end
 				pa.friends = n
 				a:SetAttribute("Friends", n)
 			end
 		end
+		counting = false
 	end
 
 	Players.PlayerAdded:Connect(function(player)
@@ -1919,7 +1959,7 @@ do
 		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		joined[player], gifts[player] = nil, nil
+		joined[player] = nil
 		task.delay(1, countFriends)
 	end)
 
@@ -1941,7 +1981,8 @@ do
 	sg.LightInfluence = 0
 	sg.Parent = panel
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, 0, 0.17, 0)
+	title.Size = UDim2.new(0.9, 0, 0.13, 0)
+	title.Position = UDim2.new(0.05, 0, 0.03, 0)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.LuckiestGuy
 	title.TextScaled = true
@@ -1952,7 +1993,7 @@ do
 	for i = 1, 10 do
 		local t = Instance.new("TextLabel")
 		t.Size = UDim2.new(0.92, 0, 0.075, 0)
-		t.Position = UDim2.new(0.04, 0, 0.18 + (i - 1) * 0.08, 0)
+		t.Position = UDim2.new(0.06, 0, 0.19 + (i - 1) * 0.078, 0)
 		t.BackgroundTransparency = 1
 		t.Font = Enum.Font.FredokaOne
 		t.TextScaled = true
@@ -1993,7 +2034,9 @@ do
 		if not ok or #list == 0 then
 			list = {}
 			for player, p in pairs(profiles) do
-				table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+				if p.best >= 1 then
+					table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+				end
 			end
 			table.sort(list, function(a, b)
 				return a.v > b.v
@@ -2001,18 +2044,26 @@ do
 		end
 		for i = 1, 10 do
 			local e = list[i]
-			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v)) or ""
+			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v))
+				or (i == 1 and #list == 0 and "Kick a ball to get on the board!" or string.format("%d. ---", i))
 		end
 	end
 
+	local written = {}
+	local function writeBest(player)
+		local p = profiles[player]
+		if ods and p and p.loaded and math.floor(p.best) > (written[player.UserId] or 0) then
+			written[player.UserId] = math.floor(p.best)
+			pcall(function()
+				ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
+			end)
+		end
+	end
+	Players.PlayerRemoving:Connect(writeBest)
 	task.spawn(function()
 		while true do
-			for player, p in pairs(profiles) do
-				if ods and p.loaded and p.best > 0 then
-					pcall(function()
-						ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
-					end)
-				end
+			for player in pairs(profiles) do
+				writeBest(player)
 			end
 			refresh()
 			task.wait(60)

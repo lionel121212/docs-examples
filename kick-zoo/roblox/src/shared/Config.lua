@@ -528,9 +528,9 @@ Config.DAILY = {
 	{ icon = "💵", text = "1 min of cash",   cash = 60,   minCash = 500 },
 	{ icon = "💪", text = "+10% strength",   strength = 0.1, minStrength = 20 },
 	{ icon = "💰", text = "5 min of cash",   cash = 300,  minCash = 2500 },
-	{ icon = "🍀", text = "Luck x2, 10 min", boost = "luck", mult = 2, secs = 600 },
+	{ icon = "🍀", text = "Luck x2", boost = "luck", mult = 2, secs = 600 },
 	{ icon = "🏦", text = "15 min of cash",  cash = 900,  minCash = 8000 },
-	{ icon = "⚡", text = "Power x1.5, 15 min", boost = "power", mult = 1.5, secs = 900 },
+	{ icon = "⚡", text = "Power x1.5", boost = "power", mult = 1.5, secs = 900 },
 	{ icon = "🎁", text = "1 hour of cash + Money x2", cash = 3600, minCash = 30000, boost = "money", mult = 2, secs = 1200, big = true },
 }
 
@@ -595,6 +595,7 @@ Config.CODES = {
 -- rebirth: start over (money and strength) for a bonus that lasts forever
 Config.REBIRTH_INCOME = 0.5   -- +50% money per rebirth
 Config.REBIRTH_POWER = 0.2    -- +20% kick distance per rebirth
+Config.REBIRTH_MINUTES = 30   -- a rebirth also costs at least this many minutes of your zoo income
 function Config.rebirthCost(n)
 	return 100000 * 25 ^ (n or 0)
 end
