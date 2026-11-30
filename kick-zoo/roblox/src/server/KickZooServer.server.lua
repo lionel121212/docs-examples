@@ -1351,7 +1351,8 @@ local function rollAnimal(zone, luck)
 	return pool[#pool]
 end
 
-KickFn.OnServerInvoke = function(player, power)
+local afterKick = {}   -- functions(player, result) run after every kick (quests)
+local function doKick(player, power)
 	local p = profiles[player]
 	if not p or type(power) ~= "number" or power ~= power then
 		return nil
@@ -1436,6 +1437,15 @@ KickFn.OnServerInvoke = function(player, power)
 	-- rare catch: tell the whole server (after the ball lands)
 	if animal.odds >= 25 or isGiant then
 		AnnounceFx:FireAllClients(player.DisplayName, animal.id, isGiant and math.floor(animal.odds / Config.GIANT_CHANCE) or result.odds, Config.flightTime(dist) + 0.5, isGiant)
+	end
+	return result
+end
+KickFn.OnServerInvoke = function(player, power)
+	local result = doKick(player, power)
+	if result then
+		for _, f in ipairs(afterKick) do
+			pcall(f, player, result)
+		end
 	end
 	return result
 end
@@ -1854,9 +1864,7 @@ do
 	end
 
 	-- quests count what you do with every kick
-	local kickHandler = KickFn.OnServerInvoke
-	KickFn.OnServerInvoke = function(player, power)
-		local result = kickHandler(player, power)
+	table.insert(afterKick, function(player, result)
 		local p = profiles[player]
 		if result and p then
 			p.quest = p.quest or { i = 1, n = 0 }
@@ -1876,8 +1884,7 @@ do
 			p.quest.n = math.min(n, q.goal)
 			player:SetAttribute("QuestN", p.quest.n)
 		end
-		return result
-	end
+	end)
 
 	-- friends playing together earn more
 	local function countFriends()

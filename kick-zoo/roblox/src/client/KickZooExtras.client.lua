@@ -63,7 +63,7 @@ end
 local gui = new("ScreenGui", { Name = "KickZooExtras", ResetOnSpawn = false, DisplayOrder = 5, Parent = player:WaitForChild("PlayerGui") })
 
 -- short UI sounds (free Roblox library sounds)
-local SOUNDS = { claim = "", click = "", rebirth = "" }
+local SOUNDS = { claim = "rbxassetid://91735091370012", click = "rbxassetid://76833399557686", rebirth = "rbxassetid://100288208393628" }
 local function play(name)
 	local id = SOUNDS[name]
 	if not id or id == "" then
@@ -118,8 +118,8 @@ local function showGot(got)
 	end
 end
 
-local function rewardText(r)
-	if r.text then
+local function rewardText(r, ignoreText)
+	if r.text and not ignoreText then
 		return r.text
 	end
 	if r.cash then
@@ -127,6 +127,9 @@ local function rewardText(r)
 	end
 	if r.strength then
 		return "+" .. Config.format(Config.rewardStrength(r, player:GetAttribute("Strength") or 0)) .. " power"
+	end
+	if r.boost then
+		return BOOST_NAME[r.boost] .. " x" .. tostring(r.mult)
 	end
 	return ""
 end
@@ -148,7 +151,7 @@ local dailyBtn, dailyDot = sideButton("📅", "Daily", Color3.fromRGB(90, 210, 2
 dailyBtn.Name = "DailyBtn"
 local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 128, -180)
 codeBtn.Name = "CodesBtn"
-local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 18, -60, true)
+local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 128, -60)
 rebirthBtn.Name = "RebirthBtn"
 
 ------------------------------------------------------------------ panels
@@ -331,7 +334,7 @@ local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1
 local function refreshQuest()
 	local i, n = player:GetAttribute("QuestI") or 1, player:GetAttribute("QuestN") or 0
 	local q = Config.quest(i)
-	qText.Text = q.text .. "  →  " .. rewardText(q)
+	qText.Text = q.text .. "  →  " .. rewardText(q, true)
 	qFill.Size = UDim2.fromScale(math.clamp(n / q.goal, 0, 1), 1)
 	qNum.Text = (q.kind == "dist" and (Config.format(n) .. " / " .. Config.format(q.goal) .. " m")) or (n .. " / " .. q.goal)
 	qClaim.Visible = n >= q.goal
