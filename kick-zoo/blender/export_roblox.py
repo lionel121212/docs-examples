@@ -289,6 +289,46 @@ def build_r15():
         c.k(f, "RightAnkle", swing=0.35 * max(rhip, 0) / 2.3)
     c.done()
 
+    # WeakKick (0.6 s): a small tap with the right foot, strike on frame 7
+    c = BA.Clip(arm, "WeakKick")
+    for f, rhip, rkn, lsh, rsh, wa in ((0, 0, 0, 0, 0, 0), (4, -0.45, -0.7, 0.25, -0.25, -0.05),
+                                       (7, 0.65, -0.1, -0.2, 0.2, 0.08), (11, 0.75, -0.05, -0.25, 0.25, 0.1),
+                                       (17, 0, 0, 0, 0, 0)):
+        c.k(f, "RightHip", swing=rhip)
+        c.k(f, "RightKnee", swing=rkn)
+        c.k(f, "LeftShoulder", swing=lsh)
+        c.k(f, "RightShoulder", swing=rsh)
+        c.k(f, "Waist", swing=wa)
+    c.done()
+
+    # FlipKick (1.6 s): the MAX kick. Crouch, jump high, a full 360 flip in the air
+    # with an overhead kick on frame 28, land and pose.
+    c = BA.Clip(arm, "FlipKick")
+    keys = [
+        # f  rootZ pitch  waist  lSh   rSh   lHip  lKnee rHip  rKnee
+        (0, 0.0, 0.0, 0.00, 0.0, 0.0, 0.00, 0.00, 0.00, 0.00),
+        (8, -0.9, 0.25, 0.30, -0.9, -0.9, 0.90, -1.60, 0.90, -1.60),
+        (14, 3.2, -0.5, -0.20, 2.8, 2.8, 0.30, -0.30, 0.20, -0.20),
+        (20, 5.2, -1.9, 0.30, 1.6, 1.6, 1.30, -2.00, 1.00, -1.90),
+        (25, 5.6, -3.0, -0.20, -0.6, -0.6, 0.20, -1.20, 1.60, -1.20),
+        (28, 5.4, -3.7, -0.40, -1.4, -1.4, -0.40, -0.80, 2.60, 0.00),
+        (33, 4.0, -5.2, 0.20, 0.8, 0.8, 1.20, -1.80, 1.40, -1.80),
+        (39, -0.9, -2 * math.pi, 0.35, 0.6, 0.6, 0.90, -1.60, 0.90, -1.60),
+        (44, 0.0, -2 * math.pi, 0.00, 2.9, 2.9, 0.00, 0.00, 0.00, 0.00),
+        (48, 0.0, -2 * math.pi, 0.00, 0.0, 0.0, 0.00, 0.00, 0.00, 0.00),
+    ]
+    for f, rz, pitch, wa, lsh, rsh, lhip, lkn, rhip, rkn in keys:
+        c.k(f, "Root", loc=(0, rz, 0), rot=(pitch, 0, 0))
+        c.k(f, "Waist", swing=wa)
+        c.k(f, "LeftShoulder", swing=lsh, side=0.4 if f in (14, 44) else 0)
+        c.k(f, "RightShoulder", swing=rsh, side=-0.4 if f in (14, 44) else 0)
+        c.k(f, "LeftHip", swing=lhip)
+        c.k(f, "LeftKnee", swing=lkn)
+        c.k(f, "RightHip", swing=rhip)
+        c.k(f, "RightKnee", swing=rkn)
+        c.k(f, "RightAnkle", swing=0.3 * max(rhip, 0) / 2.6)
+    c.done()
+
     # Run (0.67 s loop): treadmill running, legs and arms swing opposite
     c = BA.Clip(arm, "Run")
     for f, s in ((0, 1), (10, -1), (20, 1)):
@@ -416,7 +456,8 @@ def main():
                  models)
 
     avatar = export_avatar_clips(build_r15())
-    anim = {"avatar": avatar, "ballSpin": export_ball_spin(), "kickContact": 12 / 30, "powerKickContact": 24 / 30}
+    anim = {"avatar": avatar, "ballSpin": export_ball_spin(), "kickContact": 12 / 30, "powerKickContact": 24 / 30,
+            "contacts": {"WeakKick": 7 / 30, "Kick": 12 / 30, "PowerKick": 24 / 30, "FlipKick": 28 / 30}}
     write_module(os.path.join(OUT, "AnimData.lua"),
                  "avatar[clip].j[Motor6D name] = per-frame Motor6D.Transform {x,y,z,qx,qy,qz,qw} (R15).",
                  anim)
