@@ -256,6 +256,39 @@ def build_r15():
         c.k(f, "RightAnkle", swing=0.3 * rhip / 1.7)
     c.done()
 
+    # PowerKick (1.5 s): crouch wind-up, jump with a full spin in the air,
+    # big flying kick on frame 24, land in a crouch, fist pump.
+    c = BA.Clip(arm, "PowerKick")
+    TAU = 2 * math.pi
+    keys = [
+        # f  rootZ spin   waist neck  lSh   rSh   lEl  rEl  lHip  lKnee rHip  rKnee
+        (0, 0.0, 0.0, 0.00, 0.00, 0.0, 0.0, 0.0, 0.0, 0.00, 0.00, 0.00, 0.00),
+        (7, -0.7, -0.35, 0.35, 0.15, 0.9, -1.0, 0.6, 0.4, 0.70, -1.30, -0.90, -1.70),
+        (11, -0.8, -0.45, 0.40, 0.20, 1.1, -1.2, 0.7, 0.5, 0.80, -1.50, -1.10, -1.90),
+        (15, 2.6, 0.6, -0.10, -0.10, 2.6, 2.6, 0.4, 0.4, 1.10, -1.80, 0.70, -1.90),
+        (19, 3.6, TAU * 0.6, 0.20, 0.00, 0.6, 0.6, 1.4, 1.4, 1.20, -2.00, 1.00, -2.00),
+        (22, 3.4, TAU * 0.92, -0.30, 0.10, -0.8, 1.2, 0.3, 0.3, -0.30, -0.80, 0.40, -1.80),
+        (24, 3.0, TAU, -0.45, 0.20, -1.2, 1.6, 0.3, 0.2, -0.50, -0.50, 2.30, 0.00),
+        (28, 2.0, TAU, -0.40, 0.20, -1.0, 1.4, 0.3, 0.2, -0.40, -0.60, 2.50, 0.05),
+        (33, -0.9, TAU, 0.35, -0.10, 0.5, 0.5, 0.6, 0.6, 0.90, -1.60, 0.90, -1.60),
+        (38, 0.0, TAU, 0.00, -0.20, 0.0, 2.9, 0.2, 0.7, 0.00, 0.00, 0.00, 0.00),
+        (44, 0.0, TAU, 0.00, 0.00, 0.0, 0.0, 0.0, 0.0, 0.00, 0.00, 0.00, 0.00),
+    ]
+    for f, rz, spin, wa, ne, lsh, rsh, lel, rel, lhip, lkn, rhip, rkn in keys:
+        c.k(f, "Root", loc=(0, rz, 0), rot=(0, spin, 0))
+        c.k(f, "Waist", swing=wa)
+        c.k(f, "Neck", swing=ne)
+        c.k(f, "LeftShoulder", swing=lsh, side=0.5 if f in (7, 11, 33) else 0)
+        c.k(f, "RightShoulder", swing=rsh, side=-0.5 if f in (7, 11, 33) else 0)
+        c.k(f, "LeftElbow", swing=lel)
+        c.k(f, "RightElbow", swing=rel)
+        c.k(f, "LeftHip", swing=lhip)
+        c.k(f, "LeftKnee", swing=lkn)
+        c.k(f, "RightHip", swing=rhip)
+        c.k(f, "RightKnee", swing=rkn)
+        c.k(f, "RightAnkle", swing=0.35 * max(rhip, 0) / 2.3)
+    c.done()
+
     # Run (0.67 s loop): treadmill running, legs and arms swing opposite
     c = BA.Clip(arm, "Run")
     for f, s in ((0, 1), (10, -1), (20, 1)):
@@ -383,7 +416,7 @@ def main():
                  models)
 
     avatar = export_avatar_clips(build_r15())
-    anim = {"avatar": avatar, "ballSpin": export_ball_spin(), "kickContact": 12 / 30}
+    anim = {"avatar": avatar, "ballSpin": export_ball_spin(), "kickContact": 12 / 30, "powerKickContact": 24 / 30}
     write_module(os.path.join(OUT, "AnimData.lua"),
                  "avatar[clip].j[Motor6D name] = per-frame Motor6D.Transform {x,y,z,qx,qy,qz,qw} (R15).",
                  anim)
@@ -394,6 +427,10 @@ def main():
     foot = rot @ Vector((0, -1, 0))
     print("RightHip @strike: foot direction (Roblox axes) =", [round(v, 2) for v in foot])
     assert foot.z < -0.5, "kick goes the wrong way"
+    q = avatar["PowerKick"]["j"]["RightHip"][24]
+    foot = Quaternion((q[6], q[3], q[4], q[5])).to_matrix() @ Vector((0, -1, 0))
+    print("PowerKick RightHip @strike:", [round(v, 2) for v in foot])
+    assert foot.z < -0.3, "power kick goes the wrong way"
 
 
 if __name__ == "__main__":
