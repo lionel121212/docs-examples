@@ -1418,7 +1418,9 @@ local function onLanded(f)
 					hooks = { flash = function(c) screenFlash(c, 0.15) end },
 				})
 				task.wait(len + 0.6)
+				local lastCam = Cin.camera
 				Cin.stop()
+				Cin.camera = lastCam -- hold the last shot while the card shows
 				-- then the usual card with the money it makes
 				showPopup(result)
 				popName.Text = string.upper(a.name)
@@ -1431,8 +1433,8 @@ local function onLanded(f)
 					AvatarAnim.play(player.Character, "Cheer")
 				end
 				spawnAnimal(result.animal, animalPos, 3, result.giant and Config.GIANT_SCALE or nil)
-				camMode = "reveal"
 				task.wait(2.6)
+				Cin.camera = nil
 				popup.Visible = false
 				setBars(false)
 				camMode = "return"
