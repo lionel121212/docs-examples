@@ -871,7 +871,7 @@ local function incomeOf(p)
 			total = total + inc * Config.GIANT_INCOME * n
 		end
 	end
-	return total * Config.incomeMult(worn(p)) * storeMult(p, "money")
+	return total * Config.incomeMult(worn(p)) * storeMult(p, "money") * Config.indexMult(p.zoo, p.giants)
 end
 
 local function countIn(list, id)
@@ -906,6 +906,7 @@ local function publish(player)
 	player:SetAttribute("Ball", p.ball)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
+	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
 	local nowS, nowT = workspace:GetServerTimeNow(), os.time()
 	for _, kind in ipairs({ "luck", "money", "power" }) do
 		local b = p.boosts[kind]
@@ -1060,6 +1061,7 @@ Players.PlayerAdded:Connect(function(player)
 					end
 				end
 			end
+			p.freeClaimed = data.freeClaimed == true
 			if type(data.passes) == "table" then
 				for id, v in pairs(data.passes) do
 					if Config.STORE_BY_ID[id] and v then
@@ -1510,6 +1512,14 @@ do
 			player:SetAttribute("ForceNext", p.forceNext)
 		elseif item.cash then
 			p.money = p.money + math.max(item.minCash, incomeOf(p) * item.cash)
+		elseif item.strength then
+			p.strength = p.strength + math.max(item.minStrength, p.strength * item.strength)
+		elseif item.kind == "free" then
+			if p.freeClaimed then
+				return false
+			end
+			p.freeClaimed = true
+			p.zoo[item.animal] = (p.zoo[item.animal] or 0) + 1
 		elseif item.hatch then
 			hatched = {}
 			for _ = 1, item.hatch do
@@ -1546,6 +1556,9 @@ do
 		end
 		if item.kind == "pass" and p.passes[item.id] then
 			return false, "owned"
+		end
+		if item.kind == "free" then
+			return grant(player, item), "free"
 		end
 		local realId = item.kind == "pass" and item.passId or item.productId
 		if realId ~= 0 then

@@ -34955,11 +34955,17 @@ Config.STORE = {
 	{ id = "egg_lucky",  kind = "product", productId = 0, robux = 49,  section = "Lucky Eggs", icon = "🥚", name = "Lucky Egg",      desc = "Next kick catches a rare animal", egg = "rare",   color = Color3.fromRGB(90, 190, 255) },
 	{ id = "egg_secret", kind = "product", productId = 0, robux = 149, section = "Lucky Eggs", icon = "🔮", name = "Secret Egg",     desc = "Next kick catches the rarest animal you can reach", egg = "secret", color = Color3.fromRGB(200, 70, 255) },
 	{ id = "egg_giant",  kind = "product", productId = 0, robux = 399, section = "Lucky Eggs", icon = "🐲", name = "Giant Egg",      desc = "Next kick catches a GIANT",     egg = "giant",  color = Color3.fromRGB(255, 140, 20) },
-	{ id = "cash_s",     kind = "product", productId = 0, robux = 25,  section = "Cash", icon = "💵", name = "Bag of Cash",        desc = "10 minutes of your income",     cash = 600,   minCash = 5000,   color = Color3.fromRGB(80, 200, 110) },
-	{ id = "cash_l",     kind = "product", productId = 0, robux = 99,  section = "Cash", icon = "🚚", name = "Truck of Cash",      desc = "1 hour of your income",         cash = 3600,  minCash = 50000,  color = Color3.fromRGB(40, 160, 80) },
-	{ id = "vip",        kind = "pass",    passId = 0,    robux = 199, section = "Forever", icon = "👑", name = "VIP",               desc = "x2 money forever",               color = Color3.fromRGB(255, 190, 30) },
-	{ id = "lucky",      kind = "pass",    passId = 0,    robux = 249, section = "Forever", icon = "✨", name = "Lucky Forever",     desc = "x2 luck forever",                color = Color3.fromRGB(120, 230, 120) },
-	{ id = "slots",      kind = "pass",    passId = 0,    robux = 149, section = "Forever", icon = "🎒", name = "+2 Pet Slots",      desc = "Carry 2 more animals",           color = Color3.fromRGB(90, 140, 255) },
+	{ id = "cash1", kind = "product", productId = 0, robux = 29,  section = "Packs", icon = "💵", name = "Cash Pack",  desc = "5 min of income",  cash = 300,   minCash = 5000,   color = Color3.fromRGB(60, 200, 90) },
+	{ id = "cash2", kind = "product", productId = 0, robux = 69,  section = "Packs", icon = "💰", name = "Cash Pile",  desc = "30 min of income", cash = 1800,  minCash = 35000,  color = Color3.fromRGB(60, 200, 90), tag = "Good Value" },
+	{ id = "cash3", kind = "product", productId = 0, robux = 95,  section = "Packs", icon = "🏦", name = "Cash Vault", desc = "1 hour of income", cash = 3600,  minCash = 70000,  color = Color3.fromRGB(60, 200, 90), tag = "Great Value" },
+	{ id = "cash4", kind = "product", productId = 0, robux = 229, section = "Packs", icon = "🚚", name = "Cash Truck", desc = "3 hours of income", cash = 10800, minCash = 210000, color = Color3.fromRGB(60, 200, 90), tag = "Most Value" },
+	{ id = "pow1",  kind = "product", productId = 0, robux = 35,  section = "Packs", icon = "💪", name = "Power Pack", desc = "+25% strength", strength = 0.25, minStrength = 50,  color = Color3.fromRGB(255, 160, 30) },
+	{ id = "pow2",  kind = "product", productId = 0, robux = 79,  section = "Packs", icon = "🏋️", name = "Power Pile", desc = "+75% strength", strength = 0.75, minStrength = 150, color = Color3.fromRGB(255, 160, 30), tag = "Good Value" },
+	{ id = "pow3",  kind = "product", productId = 0, robux = 149, section = "Packs", icon = "🦾", name = "Power Mountain", desc = "+150% strength", strength = 1.5, minStrength = 295, color = Color3.fromRGB(255, 160, 30), tag = "Most Value" },
+	{ id = "free",  kind = "free", robux = 0, section = "Free Item", icon = "🦊", name = "Free Animal!", desc = "Claim your free Fox!", animal = "fox", color = Color3.fromRGB(40, 140, 255) },
+	{ id = "vip",        kind = "pass",    passId = 0,    robux = 199, section = "Gamepasses", icon = "👑", name = "VIP",               desc = "x2 money forever",               color = Color3.fromRGB(255, 190, 30) },
+	{ id = "lucky",      kind = "pass",    passId = 0,    robux = 249, section = "Gamepasses", icon = "✨", name = "Lucky Forever",     desc = "x2 luck forever",                color = Color3.fromRGB(120, 230, 120) },
+	{ id = "slots",      kind = "pass",    passId = 0,    robux = 149, section = "Gamepasses", icon = "🎒", name = "+2 Pet Slots",      desc = "Carry 2 more animals",           color = Color3.fromRGB(90, 140, 255) },
 }
 Config.STORE_BY_ID = {}
 for _, it in ipairs(Config.STORE) do
@@ -34972,6 +34978,61 @@ function Config.storeMult(kind, passes, boosts)
 	if kind == "money" and passes and passes.vip then m = m * 2 end
 	if kind == "luck" and passes and passes.lucky then m = m * 2 end
 	return m
+end
+
+-- the Animal Index: finding every animal of a world gives +10% money forever
+Config.INDEX_BONUS = 0.1
+function Config.indexWorlds()
+	local worlds = {}
+	for _, z in ipairs(Config.ZONES) do
+		table.insert(worlds, { id = z.id, name = z.name, color = z.color, animals = {} })
+	end
+	table.insert(worlds, { id = "egg", name = "Mystery Egg", color = Color3.fromRGB(150, 80, 255), animals = {} })
+	local byId = {}
+	for _, w in ipairs(worlds) do
+		byId[w.id] = w
+	end
+	for _, a in ipairs(Config.ANIMALS) do
+		if byId[a.zone] then
+			table.insert(byId[a.zone].animals, a)
+		end
+	end
+	return worlds
+end
+
+function Config.indexDone(world, zoo, giants)
+	local n = 0
+	for _, a in ipairs(world.animals) do
+		if ((zoo or {})[a.id] or 0) > 0 or ((giants or {})[a.id] or 0) > 0 then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function Config.indexMult(zoo, giants)
+	local m = 1
+	for _, w in ipairs(Config.indexWorlds()) do
+		if #w.animals > 0 and Config.indexDone(w, zoo, giants) == #w.animals then
+			m = m + Config.INDEX_BONUS
+		end
+	end
+	return m
+end
+
+function Config.rarity(a)
+	if a.zone == "egg" then
+		return "Robux", Color3.fromRGB(255, 80, 200)
+	elseif a.odds <= 3 then
+		return "Common", Color3.fromRGB(200, 200, 210)
+	elseif a.odds <= 8 then
+		return "Uncommon", Color3.fromRGB(90, 220, 110)
+	elseif a.odds <= 25 then
+		return "Rare", Color3.fromRGB(70, 150, 255)
+	elseif a.odds <= 60 then
+		return "Epic", Color3.fromRGB(180, 90, 255)
+	end
+	return "Legendary", Color3.fromRGB(255, 190, 30)
 end
 
 function Config.extraSlots(passes)
@@ -49003,7 +49064,7 @@ local function incomeOf(p)
 			total = total + inc * Config.GIANT_INCOME * n
 		end
 	end
-	return total * Config.incomeMult(worn(p)) * storeMult(p, "money")
+	return total * Config.incomeMult(worn(p)) * storeMult(p, "money") * Config.indexMult(p.zoo, p.giants)
 end
 
 local function countIn(list, id)
@@ -49038,6 +49099,7 @@ local function publish(player)
 	player:SetAttribute("Ball", p.ball)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
+	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
 	local nowS, nowT = workspace:GetServerTimeNow(), os.time()
 	for _, kind in ipairs({ "luck", "money", "power" }) do
 		local b = p.boosts[kind]
@@ -49192,6 +49254,7 @@ Players.PlayerAdded:Connect(function(player)
 					end
 				end
 			end
+			p.freeClaimed = data.freeClaimed == true
 			if type(data.passes) == "table" then
 				for id, v in pairs(data.passes) do
 					if Config.STORE_BY_ID[id] and v then
@@ -49642,6 +49705,14 @@ do
 			player:SetAttribute("ForceNext", p.forceNext)
 		elseif item.cash then
 			p.money = p.money + math.max(item.minCash, incomeOf(p) * item.cash)
+		elseif item.strength then
+			p.strength = p.strength + math.max(item.minStrength, p.strength * item.strength)
+		elseif item.kind == "free" then
+			if p.freeClaimed then
+				return false
+			end
+			p.freeClaimed = true
+			p.zoo[item.animal] = (p.zoo[item.animal] or 0) + 1
 		elseif item.hatch then
 			hatched = {}
 			for _ = 1, item.hatch do
@@ -49678,6 +49749,9 @@ do
 		end
 		if item.kind == "pass" and p.passes[item.id] then
 			return false, "owned"
+		end
+		if item.kind == "free" then
+			return grant(player, item), "free"
 		end
 		local realId = item.kind == "pass" and item.passId or item.productId
 		if realId ~= 0 then
@@ -49881,7 +49955,7 @@ local distLabel = label({ Text = "0 m", Size = UDim2.new(1, -16, 0, 40), Positio
 local zoneLabel = label({ Text = "Meadow", Size = UDim2.new(1, -16, 0, 18), Position = UDim2.fromOffset(8, 42), StrokeT = 1, Parent = distChip })
 
 -- power meter
-local meter = new("Frame", { Size = UDim2.new(0, 38, 0.36, 0), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -36, 0.4, 0), BackgroundColor3 = WHITE, Parent = gui }, {
+local meter = new("Frame", { Size = UDim2.new(0, 38, 0.36, 0), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -150, 0.4, 0), BackgroundColor3 = WHITE, Parent = gui }, {
 	corner(19), stroke(3, WHITE),
 	new("UIGradient", { Rotation = -90, Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(232, 51, 59)),
@@ -49899,16 +49973,16 @@ label({ Text = "POWER", Size = UDim2.fromOffset(70, 20), AnchorPoint = Vector2.n
 local bottom = new("Frame", { Size = UDim2.fromOffset(380, 84), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), BackgroundTransparency = 1, Parent = gui })
 local kickBtn = new("TextButton", { Text = "KICK!", Font = TITLE, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(220, 80), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 107, 26), AutoButtonColor = true, Parent = bottom }, { corner(22), stroke(5, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }) })
 -- big square menu buttons on the left
-local function sideButton(icon, text, color, y)
-	local btn = new("TextButton", { Text = "", Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 18, 0.5, y), BackgroundColor3 = Color3.fromRGB(44, 44, 54), AutoButtonColor = true, Parent = gui }, { corner(20), stroke(4, Color3.new(0, 0, 0)) })
+local function sideButton(icon, text, color, y, right)
+	local btn = new("TextButton", { Text = "", Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = right and UDim2.new(1, -18, 0.5, y) or UDim2.new(0, 18, 0.5, y), BackgroundColor3 = Color3.fromRGB(44, 44, 54), AutoButtonColor = true, Parent = gui }, { corner(20), stroke(4, Color3.new(0, 0, 0)) })
 	new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = color, Parent = btn }, { corner(16), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(170, 170, 170)) }) })
 	label({ Text = icon, Size = UDim2.new(1, -20, 1, -34), Position = UDim2.fromOffset(10, 6), StrokeT = 0, ZIndex = 2, Parent = btn })
 	label({ Text = text, Font = TITLE, Size = UDim2.new(1.3, 0, 0, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -30), StrokeT = 3, ZIndex = 3, Parent = btn })
 	return btn
 end
-local zooBtn = sideButton("🐾", "Zoo", Color3.fromRGB(120, 210, 255), -120)
-local storeBtn = sideButton("🛍️", "Shop", Color3.fromRGB(255, 90, 160), 0)
-local ballBtn = sideButton("⚽", "Balls", Color3.fromRGB(255, 210, 70), 120)
+local zooBtn = sideButton("🐾", "Animals", Color3.fromRGB(255, 150, 60), 90, true)
+local storeBtn = sideButton("🛒", "Shop", Color3.fromRGB(255, 90, 110), 60)
+local ballBtn = sideButton("⚽", "Balls", Color3.fromRGB(255, 210, 70), 210, true)
 local adminBtn = new("TextButton", { Text = "ADMIN", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(96, 40), Position = UDim2.fromOffset(70, 8), BackgroundColor3 = Color3.fromRGB(150, 60, 230), Visible = false, Parent = gui }, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
 
 local zooDot = new("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -12, 0, -6), BackgroundColor3 = Color3.fromRGB(255, 59, 59), Visible = false, Parent = zooBtn }, { corner(9), stroke(2, WHITE) })
@@ -50184,11 +50258,12 @@ do
 	local StoreFn = Remotes:WaitForChild("Store")
 	local storePanel, storeList = panel("Shop")
 	storePanel.Name = "StorePanel"
+	storePanel:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(860, 680)
 	local TweenService = game:GetService("TweenService")
 	local RARITY = { [50] = Color3.fromRGB(90, 220, 110), [30] = Color3.fromRGB(70, 160, 255), [15] = Color3.fromRGB(190, 90, 255), [5] = Color3.fromRGB(255, 190, 30) }
 
 	-- a little 3D view of an animal model (standing still)
-	local function animalView(id, parent, props)
+	local function animalView(id, parent, props, black)
 		local data = ModelData.animals[id]
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
@@ -50203,7 +50278,7 @@ do
 		for _, p in ipairs(data.parts) do
 			local cf = CFrame.new(p.cf[1], p.cf[2], p.cf[3], p.cf[4], p.cf[5], p.cf[6], p.cf[7])
 			local size = Vector3.new(p.s[1], p.s[2], p.s[3])
-			new("Part", { Anchored = true, Size = size, CFrame = cf, Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3]), Material = p.n and Enum.Material.Neon or Enum.Material.SmoothPlastic, Parent = m })
+			new("Part", { Anchored = true, Size = size, CFrame = cf, Color = black and Color3.new(0, 0, 0) or Color3.fromRGB(p.c[1], p.c[2], p.c[3]), Material = (p.n and not black) and Enum.Material.Neon or Enum.Material.SmoothPlastic, Parent = m })
 			lo = lo:Min(cf.Position - size / 2)
 			hi = hi:Max(cf.Position + size / 2)
 		end
@@ -50221,34 +50296,78 @@ do
 	end
 
 	local buy -- set below
-	local function renderEgg(order)
-		local box = new("Frame", { Size = UDim2.new(1, -8, 0, 372), BackgroundColor3 = Color3.fromRGB(60, 30, 110), LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
-			corner(18), stroke(4, Color3.fromRGB(255, 200, 60)),
-			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(150, 90, 255), Color3.fromRGB(60, 20, 120)) }),
+	local ORANGE = Color3.fromRGB(255, 150, 20)
+	local TAGS = {
+		["Good Value"] = { Color3.fromRGB(40, 140, 255), Color3.fromRGB(20, 90, 220) },
+		["Great Value"] = { Color3.fromRGB(255, 190, 30), Color3.fromRGB(255, 110, 20) },
+		["Most Value"] = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(190, 60, 255) },
+	}
+	local function grad(a, b, rot)
+		return new("UIGradient", { Rotation = rot or 90, Color = ColorSequence.new(a, b) })
+	end
+	local function pill(parent, text, props)
+		local f = new("Frame", { BackgroundColor3 = Color3.fromRGB(25, 25, 40), BackgroundTransparency = 0.25, ZIndex = 14, Parent = parent }, { corner(12) })
+		for k, v in pairs(props or {}) do
+			f[k] = v
+		end
+		label({ Text = text, Font = TITLE, Size = UDim2.new(1, -12, 1, -6), Position = UDim2.fromOffset(6, 3), StrokeT = 2, ZIndex = 15, Parent = f })
+		return f
+	end
+	local function priceButton(parent, it, owned, props)
+		local b = new("TextButton", { Text = "", BackgroundColor3 = owned and Color3.fromRGB(107, 115, 149) or Color3.fromRGB(80, 220, 60), AutoButtonColor = not owned, ZIndex = 15, Parent = parent }, {
+			corner(12), stroke(3, Color3.fromRGB(20, 60, 10)), owned and nil or grad(Color3.fromRGB(150, 255, 90), Color3.fromRGB(40, 180, 30)),
 		})
-		label({ Text = "🥚 MYSTERY EGG", Font = TITLE, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 6), StrokeT = 4, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = box })
-		label({ Text = "Animals you can ONLY get here, with Robux-only powers!", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 46), StrokeT = 2, ZIndex = 13, Parent = box })
-		local row = new("Frame", { Size = UDim2.new(1, -16, 0, 214), Position = UDim2.fromOffset(8, 74), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
-			new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+		for k, v in pairs(props) do
+			b[k] = v
+		end
+		label({ Text = owned and "OWNED" or (it.kind == "free" and "CLAIM!" or ("R$ " .. it.robux)), Font = TITLE, Size = UDim2.new(1, -12, 1, -10), Position = UDim2.fromOffset(6, 5), StrokeT = 3, ZIndex = 16, Parent = b })
+		b.Activated:Connect(function()
+			if not owned then
+				buy(it)
+			end
+		end)
+		return b
+	end
+	local function sectionHeader(text, order)
+		local h = new("Frame", { Size = UDim2.new(1, -8, 0, 50), BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 12, Parent = storeList })
+		new("Frame", { Size = UDim2.new(1, -20, 0, 3), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(90, 95, 120), BorderSizePixel = 0, ZIndex = 12, Parent = h })
+		pill(h, text, { Size = UDim2.fromOffset(280, 44), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(40, 44, 66), BackgroundTransparency = 0 })
+	end
+
+	local function renderEgg(order)
+		local box = new("Frame", { Size = UDim2.new(1, -8, 0, 300), BackgroundColor3 = WHITE, LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
+			corner(18), stroke(5, Color3.fromRGB(255, 210, 80)), grad(Color3.fromRGB(170, 70, 255), Color3.fromRGB(40, 80, 220), 35),
+		})
+		-- the egg with a glow behind it
+		local glow = new("Frame", { Size = UDim2.fromOffset(190, 190), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 110, 0.5, 6), BackgroundColor3 = Color3.fromRGB(255, 230, 140), BackgroundTransparency = 0.55, ZIndex = 13, Parent = box }, { corner(999) })
+		new("Frame", { Size = UDim2.fromScale(0.7, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = WHITE, BackgroundTransparency = 0.5, ZIndex = 13, Parent = glow }, { corner(999) })
+		label({ Text = "🥚", Size = UDim2.fromOffset(150, 150), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), StrokeT = 0, ZIndex = 14, Parent = glow })
+		label({ Text = "MYSTERY EGG", Font = TITLE, Size = UDim2.fromOffset(300, 46), Position = UDim2.fromOffset(16, 8), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 4, ZIndex = 15, Parent = box })
+		local newTag = pill(box, "ROBUX ONLY!", { Size = UDim2.fromOffset(150, 34), Position = UDim2.fromOffset(310, 14), BackgroundColor3 = Color3.fromRGB(80, 220, 60), BackgroundTransparency = 0 })
+		newTag.Rotation = -4
+		local right = new("Frame", { Size = UDim2.new(1, -230, 0, 160), Position = UDim2.fromOffset(222, 58), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+			new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for i, a in ipairs(Config.EGG_PETS) do
 			local rc = RARITY[a.chance] or WHITE
-			local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(30, 20, 60), LayoutOrder = i, ZIndex = 13, Parent = row }, { corner(14), stroke(3, rc) })
-			animalView(a.id, card, { Size = UDim2.new(1, -8, 0, 96), Position = UDim2.fromOffset(4, 4), ZIndex = 14 })
-			label({ Text = a.chance .. "%", Font = TITLE, Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 98), TextColor3 = rc, StrokeT = 3, ZIndex = 14, Parent = card })
-			label({ Text = a.name, Font = TITLE, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 126), StrokeT = 2, ZIndex = 14, Parent = card })
-			label({ Text = eggTagline(a), Size = UDim2.new(1, -8, 0, 30), Position = UDim2.fromOffset(4, 148), TextWrapped = true, StrokeT = 1, TextColor3 = Color3.fromRGB(125, 255, 138), ZIndex = 14, Parent = card })
-			local ab = Config.ABILITIES[a.ability]
-			label({ Text = ab and ab.desc:gsub("ROBUX ONLY: ", "") or "", Size = UDim2.new(1, -8, 0, 30), Position = UDim2.fromOffset(4, 180), TextWrapped = true, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 14, Parent = card })
+			local cell = new("Frame", { BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 13, Parent = right })
+			label({ Text = a.chance .. "%", Font = TITLE, Size = UDim2.new(1, 0, 0, 32), StrokeT = 3, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 15, Parent = cell })
+			local frame = new("Frame", { Size = UDim2.new(1, 0, 0, 104), Position = UDim2.fromOffset(0, 32), BackgroundColor3 = Color3.fromRGB(25, 20, 55), ZIndex = 13, Parent = cell }, { corner(10), stroke(a.eggGiant and 4 or 3, a.eggGiant and ORANGE or rc) })
+			animalView(a.id, frame, { Size = UDim2.new(1, -6, 1, -26), Position = UDim2.fromOffset(3, 2), ZIndex = 14 })
+			pill(frame, (a.eggGiant and "GIANT " or "") .. "+" .. math.floor(a.boost * 100) .. "%", { Size = UDim2.new(1, -10, 0, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), BackgroundColor3 = Color3.fromRGB(20, 60, 20), BackgroundTransparency = 0.1 })
+			label({ Text = a.name, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 138), StrokeT = 2, TextColor3 = rc, ZIndex = 15, Parent = cell })
 		end
-		local btns = new("Frame", { Size = UDim2.new(1, -16, 0, 66), Position = UDim2.new(0, 8, 1, -74), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
-			new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+		local btns = new("Frame", { Size = UDim2.new(1, -230, 0, 72), Position = UDim2.new(0, 222, 1, -80), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+			new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for _, it in ipairs(Config.STORE) do
 			if it.hatch then
-				local b = new("TextButton", { Text = "", BackgroundColor3 = Color3.fromRGB(68, 209, 107), LayoutOrder = it.hatch, ZIndex = 14, Parent = btns }, { corner(12), stroke(3, Color3.new(0, 0, 0)) })
-				label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -8, 0.5, -2), Position = UDim2.fromOffset(4, 3), StrokeT = 2, ZIndex = 15, Parent = b })
-				label({ Text = "R$ " .. it.robux, Font = TITLE, Size = UDim2.new(1, -8, 0.5, -2), Position = UDim2.new(0, 4, 0.5, 0), StrokeT = 2, TextColor3 = Color3.fromRGB(255, 240, 120), ZIndex = 15, Parent = b })
+				local cell = new("Frame", { BackgroundTransparency = 1, LayoutOrder = it.hatch, ZIndex = 13, Parent = btns })
+				label({ Text = "Buy x" .. it.hatch, Font = TITLE, Size = UDim2.new(1, 0, 0, 24), StrokeT = 3, ZIndex = 15, Parent = cell })
+				local b = new("TextButton", { Text = "", Size = UDim2.new(1, 0, 1, -26), Position = UDim2.fromOffset(0, 26), BackgroundColor3 = ORANGE, ZIndex = 15, Parent = cell }, {
+					corner(12), stroke(3, Color3.fromRGB(90, 40, 0)), grad(Color3.fromRGB(255, 220, 60), Color3.fromRGB(255, 120, 10)),
+				})
+				label({ Text = "R$ " .. it.robux, Font = TITLE, Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), StrokeT = 3, ZIndex = 16, Parent = b })
 				b.Activated:Connect(function()
 					buy(it)
 				end)
@@ -50320,41 +50439,58 @@ do
 			end
 		end
 		local passes = decode(player:GetAttribute("Passes"), {})
+		local income = player:GetAttribute("Income") or 0
+		local strength = player:GetAttribute("Strength") or 0
 		local order, lastSection, grid = 1, nil, nil
 		renderEgg(1)
 		for _, it in ipairs(Config.STORE) do
 			if it.hatch then
 				continue
 			end
+			local wide = it.kind == "pass" or it.kind == "free"
 			if it.section ~= lastSection then
 				lastSection = it.section
 				order = order + 1
-				label({ Text = it.section, Font = TITLE, Size = UDim2.new(1, -8, 0, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 74), StrokeT = 3, LayoutOrder = order, ZIndex = 12, Parent = storeList })
+				sectionHeader(it.section, order)
 				order = order + 1
 				grid = new("Frame", { Size = UDim2.new(1, -8, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
-					new("UIGridLayout", { CellSize = UDim2.fromOffset(170, 210), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+					new("UIGridLayout", { CellSize = wide and UDim2.new(0.5, -8, 0, 190) or UDim2.new(0.25, -8, 0, 230), CellPadding = UDim2.fromOffset(10, 12), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 				})
 			end
-			local owned = it.kind == "pass" and passes[it.id]
-			local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(48, 58, 99), ZIndex = 12, Parent = grid }, {
-				corner(16), stroke(3, Color3.new(0, 0, 0)),
-				new("UIGradient", { Rotation = 90, Color = ColorSequence.new(it.color:Lerp(WHITE, 0.25), it.color:Lerp(Color3.new(0, 0, 0), 0.45)) }),
+			local owned = (it.kind == "pass" and passes[it.id]) or (it.kind == "free" and player:GetAttribute("FreeClaimed"))
+			local card = new("Frame", { BackgroundColor3 = WHITE, ZIndex = 12, Parent = grid }, {
+				corner(16), stroke(4, it.color:Lerp(Color3.new(0, 0, 0), 0.55)), grad(it.color:Lerp(WHITE, 0.3), it.color:Lerp(Color3.new(0, 0, 0), 0.25), 25),
 			})
-			-- glowing round icon
-			new("Frame", { Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), BackgroundColor3 = WHITE, BackgroundTransparency = 0.75, ZIndex = 13, Parent = card }, { corner(42), stroke(3, WHITE) })
-			label({ Text = it.icon, Size = UDim2.fromOffset(64, 64), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 18), StrokeT = 0, ZIndex = 14, Parent = card })
-			label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -12, 0, 26), Position = UDim2.fromOffset(6, 96), StrokeT = 3, ZIndex = 13, Parent = card })
-			label({ Text = it.desc, Size = UDim2.new(1, -14, 0, 34), Position = UDim2.fromOffset(7, 122), TextWrapped = true, StrokeT = 2, ZIndex = 13, Parent = card })
-			local btn = new("TextButton", {
-				Text = owned and "OWNED" or ("R$ " .. it.robux), Font = TITLE, TextScaled = true, TextColor3 = WHITE,
-				Size = UDim2.new(1, -20, 0, 40), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8),
-				BackgroundColor3 = owned and Color3.fromRGB(107, 115, 149) or Color3.fromRGB(68, 209, 107), AutoButtonColor = not owned, ZIndex = 13, Parent = card,
-			}, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
-			btn.Activated:Connect(function()
-				if not owned then
-					buy(it)
+			if wide then
+				-- big gamepass / free item card: title, round icon on the left, text and button on the right
+				label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(12, 6), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 4, ZIndex = 14, Parent = card })
+				local circle = new("Frame", { Size = UDim2.fromOffset(120, 120), Position = UDim2.fromOffset(12, 54), BackgroundColor3 = WHITE, BackgroundTransparency = 0.6, ZIndex = 13, Parent = card }, { corner(999) })
+				if it.animal then
+					animalView(it.animal, circle, { Size = UDim2.fromScale(1, 1), ZIndex = 14 })
+				else
+					label({ Text = it.icon, Size = UDim2.fromScale(0.7, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), StrokeT = 0, ZIndex = 14, Parent = circle })
 				end
-			end)
+				local extra = it.animal and Config.ANIMAL_BY_ID[it.animal] and ("\n+$" .. Config.format(Config.ANIMAL_BY_ID[it.animal].income) .. "/s") or ""
+				label({ Text = it.desc .. extra, Size = UDim2.new(1, -156, 0, 66), Position = UDim2.fromOffset(144, 50), TextWrapped = true, StrokeT = 3, ZIndex = 14, Parent = card })
+				priceButton(card, it, owned, { Size = UDim2.new(1, -160, 0, 52), Position = UDim2.new(0, 146, 1, -62) })
+			else
+				if it.tag then
+					local tc = TAGS[it.tag]
+					local t = new("Frame", { Size = UDim2.new(1, -16, 0, 30), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -10), BackgroundColor3 = WHITE, ZIndex = 15, Parent = card }, { corner(12), stroke(3, Color3.new(0, 0, 0)), grad(tc[1], tc[2], 0) })
+					label({ Text = it.tag, Font = TITLE, Size = UDim2.new(1, -8, 1, -6), Position = UDim2.fromOffset(4, 3), StrokeT = 2, ZIndex = 16, Parent = t })
+				end
+				local glow = new("Frame", { Size = UDim2.fromOffset(104, 104), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 26), BackgroundColor3 = WHITE, BackgroundTransparency = 0.7, ZIndex = 13, Parent = card }, { corner(999) })
+				label({ Text = it.icon, Size = UDim2.fromScale(0.75, 0.75), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), StrokeT = 0, ZIndex = 14, Parent = glow })
+				label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 132), StrokeT = 3, ZIndex = 14, Parent = card })
+				local info = it.desc
+				if it.cash then
+					info = "+$" .. Config.format(math.max(it.minCash, income * it.cash))
+				elseif it.strength then
+					info = "+" .. Config.format(math.max(it.minStrength, strength * it.strength)) .. " 💪"
+				end
+				pill(card, info, { Size = UDim2.new(1, -16, 0, 30), Position = UDim2.fromOffset(8, 158) })
+				priceButton(card, it, owned, { Size = UDim2.new(1, -16, 0, 40), Position = UDim2.new(0, 8, 1, -46) })
+			end
 		end
 	end
 
@@ -50385,6 +50521,107 @@ do
 	player:GetAttributeChangedSignal("Passes"):Connect(function()
 		if storePanel.Visible then
 			render()
+		end
+	end)
+
+
+	------------------------------------------------------------ Animal Index
+	-- every world's animals: found ones in color, the rest as black ??? shadows.
+	-- Finding a whole world gives +10% money forever (Config.indexMult on the server).
+	local indexBtn = sideButton("📖", "Index", Color3.fromRGB(60, 140, 255), -60)
+	local indexPanel, indexList = panel("Animal Index")
+	indexPanel:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(860, 680)
+	new("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = indexList })
+	do -- purple header like a book
+		local header = indexPanel:FindFirstChildWhichIsA("Frame")
+		local g = header and header:FindFirstChildOfClass("UIGradient")
+		if g then
+			g.Color = ColorSequence.new(Color3.fromRGB(230, 80, 255), Color3.fromRGB(150, 40, 200))
+			for _, f in ipairs(header:GetChildren()) do
+				if f:IsA("Frame") then
+					f.BackgroundColor3 = Color3.fromRGB(150, 40, 200)
+				end
+			end
+		end
+	end
+	local function renderIndex()
+		for _, c in ipairs(indexList:GetChildren()) do
+			if c:IsA("Frame") then
+				c:Destroy()
+			end
+		end
+		local z, g = zoo(), decode(player:GetAttribute("Giants"), {})
+		local total, found = 0, 0
+		for wi, w in ipairs(Config.indexWorlds()) do
+			local done = Config.indexDone(w, z, g)
+			total, found = total + #w.animals, found + done
+			local cols = 4
+			local rows = math.ceil(#w.animals / cols)
+			local row = new("Frame", { Size = UDim2.new(1, -8, 0, rows * 136 + 54), BackgroundColor3 = Color3.fromRGB(34, 36, 52), LayoutOrder = wi, ZIndex = 12, Parent = indexList }, { corner(16) })
+			-- the world card on the left
+			local card = new("Frame", { Size = UDim2.new(0, 150, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = WHITE, ZIndex = 13, Parent = row }, {
+				corner(14), stroke(4, WHITE), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(w.color:Lerp(WHITE, 0.35), w.color:Lerp(Color3.new(0, 0, 0), 0.2)) }),
+			})
+			label({ Text = w.name, Font = TITLE, Size = UDim2.new(1, -10, 0, 54), Position = UDim2.fromOffset(5, 8), TextWrapped = true, StrokeT = 3, ZIndex = 14, Parent = card })
+			label({ Text = "(" .. math.floor(done / math.max(1, #w.animals) * 100 + 0.5) .. "%)", Font = TITLE, Size = UDim2.new(1, -10, 0, 40), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 5, 1, -8), StrokeT = 3, ZIndex = 14, Parent = card })
+			local grid = new("Frame", { Size = UDim2.new(1, -176, 0, rows * 136), Position = UDim2.fromOffset(166, 6), BackgroundTransparency = 1, ZIndex = 13, Parent = row }, {
+				new("UIGridLayout", { CellSize = UDim2.new(1 / cols, -8, 0, 128), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			for ai, a in ipairs(w.animals) do
+				local have = (z[a.id] or 0) > 0 or (g[a.id] or 0) > 0
+				local rname, rc = Config.rarity(a)
+				local cell = new("Frame", { BackgroundColor3 = WHITE, LayoutOrder = ai, ZIndex = 13, Parent = grid }, {
+					corner(12), stroke(3, have and rc:Lerp(WHITE, 0.4) or Color3.fromRGB(20, 20, 30)), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(rc:Lerp(WHITE, 0.45), rc:Lerp(Color3.new(0, 0, 0), 0.25)) }),
+				})
+				animalView(a.id, cell, { Size = UDim2.new(1, -8, 1, -44), Position = UDim2.fromOffset(4, 22), ZIndex = 14 }, not have)
+				label({ Text = have and a.name or "???", Font = TITLE, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 2), StrokeT = 3, ZIndex = 15, Parent = cell })
+				label({ Text = rname, Font = TITLE, Size = UDim2.new(1, -8, 0, 22), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -3), StrokeT = 3, ZIndex = 15, Parent = cell })
+			end
+			-- progress bar and the reward for finishing this world
+			local bar = new("Frame", { Size = UDim2.new(1, -300, 0, 30), Position = UDim2.new(0, 166, 1, -40), BackgroundColor3 = Color3.fromRGB(20, 20, 30), ZIndex = 13, Parent = row }, { corner(10) })
+			new("Frame", { Size = UDim2.fromScale(done / math.max(1, #w.animals), 1), BackgroundColor3 = WHITE, ZIndex = 14, Parent = bar }, { corner(10), new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(220, 255, 40), Color3.fromRGB(110, 230, 20)) }) })
+			label({ Text = done .. "/" .. #w.animals, Font = TITLE, Size = UDim2.fromScale(1, 1), StrokeT = 3, ZIndex = 15, Parent = bar })
+			local complete = done == #w.animals and #w.animals > 0
+			label({ Text = (complete and "✅ " or "🔒 ") .. "+10% money", Font = TITLE, Size = UDim2.fromOffset(130, 30), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 1, -40), TextColor3 = complete and Color3.fromRGB(125, 255, 138) or Color3.fromRGB(170, 170, 190), StrokeT = 2, ZIndex = 14, Parent = row })
+		end
+		-- total at the bottom
+		local foot = new("Frame", { Size = UDim2.new(1, -8, 0, 56), BackgroundColor3 = Color3.fromRGB(30, 32, 48), LayoutOrder = 999, ZIndex = 12, Parent = indexList }, { corner(14), stroke(3, Color3.new(0, 0, 0)) })
+		new("Frame", { Size = UDim2.fromScale(found / math.max(1, total), 1), BackgroundColor3 = Color3.fromRGB(60, 140, 255), BackgroundTransparency = 0.4, ZIndex = 13, Parent = foot }, { corner(14) })
+		label({ Text = "📖 Unlocked: " .. found .. "/" .. total, Font = TITLE, Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), StrokeT = 3, ZIndex = 14, Parent = foot })
+	end
+	indexPanel.Name = "IndexPanel"
+	for _, o in ipairs(others) do
+		o:GetPropertyChangedSignal("Visible"):Connect(function()
+			if o.Visible then
+				indexPanel.Visible = false
+			end
+		end)
+	end
+	storePanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if storePanel.Visible then
+			indexPanel.Visible = false
+		end
+	end)
+	indexPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if indexPanel.Visible then
+			storePanel.Visible = false
+		end
+	end)
+	indexBtn.Activated:Connect(function()
+		if indexPanel.Visible then
+			indexPanel.Visible = false
+			return
+		end
+		for _, o in ipairs(others) do
+			o.Visible = false
+		end
+		storePanel.Visible = false
+		renderIndex()
+		indexPanel.Visible = true
+	end)
+	player:GetAttributeChangedSignal("Zoo"):Connect(function()
+		if indexPanel.Visible then
+			renderIndex()
 		end
 	end)
 
@@ -50677,6 +50914,13 @@ local function refreshPen()
 	local z = zoo()
 	local held = pets()
 	local i = 0
+	local ref = Config.eggRef(z, decode(player:GetAttribute("Giants"), {}))
+	-- name in its rarity color and the money it makes, like a little sign above every animal
+	local function tag(a, prefix, n, mult)
+		local _, rc = Config.rarity(a)
+		local inc = select(2, Config.statsFor(a, ref)) * (mult or 1)
+		return string.format('<font color="#%s">%s%s</font>\n<font color="#7DFF8A">$%s/s</font>', rc:ToHex(), prefix, a.name .. (n > 1 and (" x" .. n) or ""), Config.format(inc * n))
+	end
 	for _, a in ipairs(Config.ANIMALS) do
 		local n = (z[a.id] or 0) - countIn(held, a.id)
 		local entry = pen[a.id]
@@ -50684,7 +50928,7 @@ local function refreshPen()
 			if not entry then
 				local rig = BlockRig.new(ModelData.animals[a.id], penFolder, a.id)
 				rig:play("Idle")
-				local bb = new("BillboardGui", { Size = UDim2.fromOffset(140, 30), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = false, MaxDistance = 120, Adornee = rig.parts[1], Parent = rig.model })
+				local bb = new("BillboardGui", { Size = UDim2.fromOffset(150, 52), StudsOffsetWorldSpace = Vector3.new(0, 7, 0), AlwaysOnTop = false, MaxDistance = 120, Adornee = rig.parts[1], Parent = rig.model })
 				local prompt = new("ProximityPrompt", { ActionText = "Pick up", ObjectText = a.name, KeyboardKeyCode = Enum.KeyCode.R, HoldDuration = 0, MaxActivationDistance = 10, RequiresLineOfSight = false, Parent = rig.parts[1] })
 				prompt.Triggered:Connect(function()
 					local ok, why = CarryFn:InvokeServer(a.id)
@@ -50692,7 +50936,7 @@ local function refreshPen()
 						showMessage("Your hands are full! Buy more Pet Slots")
 					end
 				end)
-				entry = { rig = rig, text = label({ Text = "", Size = UDim2.fromScale(1, 1), Parent = bb }) }
+				entry = { rig = rig, text = label({ Text = "", RichText = true, Font = TITLE, Size = UDim2.fromScale(1, 1), Parent = bb }) }
 				pen[a.id] = entry
 			end
 			if not entry.pos then
@@ -50701,7 +50945,7 @@ local function refreshPen()
 				entry.yaw = math.random() * math.pi * 2
 				entry.rig:setCFrame(CFrame.new(entry.pos) * CFrame.Angles(0, entry.yaw, 0))
 			end
-			entry.text.Text = a.name .. " x" .. n
+			entry.text.Text = tag(a, "", n)
 			i = i + 1
 		elseif entry then
 			entry.rig:destroy()
@@ -50720,12 +50964,12 @@ local function refreshPen()
 				local scale = Config.PEN_GIANT_SCALE
 				local rig = BlockRig.new(ModelData.animals[a.id], penFolder, "Giant_" .. a.id, { scale = scale })
 				rig:play("Idle")
-				local bb = new("BillboardGui", { Size = UDim2.fromOffset(200, 34), StudsOffsetWorldSpace = Vector3.new(0, 6 + 4 * scale, 0), MaxDistance = 160, Adornee = rig.parts[1], Parent = rig.model })
+				local bb = new("BillboardGui", { Size = UDim2.fromOffset(220, 60), StudsOffsetWorldSpace = Vector3.new(0, 6 + 4 * scale, 0), MaxDistance = 160, Adornee = rig.parts[1], Parent = rig.model })
 				local prompt = new("ProximityPrompt", { ActionText = "Follow me", ObjectText = "GIANT " .. a.name, KeyboardKeyCode = Enum.KeyCode.R, HoldDuration = 0, MaxActivationDistance = 16, RequiresLineOfSight = false, Parent = rig.parts[1] })
 				prompt.Triggered:Connect(function()
 					Remotes.Guard:InvokeServer(a.id)
 				end)
-				entry = { rig = rig, giant = true, margin = 5, text = label({ Text = "", TextColor3 = Color3.fromRGB(255, 205, 40), Size = UDim2.fromScale(1, 1), Parent = bb }) }
+				entry = { rig = rig, giant = true, margin = 5, text = label({ Text = "", RichText = true, Font = TITLE, Size = UDim2.fromScale(1, 1), Parent = bb }) }
 				pen[key] = entry
 			end
 			if not entry.pos then
@@ -50735,7 +50979,7 @@ local function refreshPen()
 				entry.yaw = math.random() * math.pi * 2
 				entry.rig:setCFrame(CFrame.new(entry.pos) * CFrame.Angles(0, entry.yaw, 0))
 			end
-			entry.text.Text = "GIANT " .. string.upper(a.name) .. (n > 1 and (" x" .. n) or "")
+			entry.text.Text = tag(a, "GIANT ", n, Config.GIANT_INCOME)
 		elseif entry then
 			entry.rig:destroy()
 			pen[key] = nil
@@ -51576,7 +51820,7 @@ local function finishKick()
 end
 
 local function tryKick()
-	if not ready or gui.StorePanel.Visible or upPanel.Visible or zooPanel.Visible or ballPanel.Visible or adminPanel.Visible or onTread then
+	if not ready or gui.StorePanel.Visible or gui.IndexPanel.Visible or upPanel.Visible or zooPanel.Visible or ballPanel.Visible or adminPanel.Visible or onTread then
 		return
 	end
 	local char = player.Character

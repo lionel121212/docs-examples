@@ -283,11 +283,17 @@ Config.STORE = {
 	{ id = "egg_lucky",  kind = "product", productId = 0, robux = 49,  section = "Lucky Eggs", icon = "🥚", name = "Lucky Egg",      desc = "Next kick catches a rare animal", egg = "rare",   color = Color3.fromRGB(90, 190, 255) },
 	{ id = "egg_secret", kind = "product", productId = 0, robux = 149, section = "Lucky Eggs", icon = "🔮", name = "Secret Egg",     desc = "Next kick catches the rarest animal you can reach", egg = "secret", color = Color3.fromRGB(200, 70, 255) },
 	{ id = "egg_giant",  kind = "product", productId = 0, robux = 399, section = "Lucky Eggs", icon = "🐲", name = "Giant Egg",      desc = "Next kick catches a GIANT",     egg = "giant",  color = Color3.fromRGB(255, 140, 20) },
-	{ id = "cash_s",     kind = "product", productId = 0, robux = 25,  section = "Cash", icon = "💵", name = "Bag of Cash",        desc = "10 minutes of your income",     cash = 600,   minCash = 5000,   color = Color3.fromRGB(80, 200, 110) },
-	{ id = "cash_l",     kind = "product", productId = 0, robux = 99,  section = "Cash", icon = "🚚", name = "Truck of Cash",      desc = "1 hour of your income",         cash = 3600,  minCash = 50000,  color = Color3.fromRGB(40, 160, 80) },
-	{ id = "vip",        kind = "pass",    passId = 0,    robux = 199, section = "Forever", icon = "👑", name = "VIP",               desc = "x2 money forever",               color = Color3.fromRGB(255, 190, 30) },
-	{ id = "lucky",      kind = "pass",    passId = 0,    robux = 249, section = "Forever", icon = "✨", name = "Lucky Forever",     desc = "x2 luck forever",                color = Color3.fromRGB(120, 230, 120) },
-	{ id = "slots",      kind = "pass",    passId = 0,    robux = 149, section = "Forever", icon = "🎒", name = "+2 Pet Slots",      desc = "Carry 2 more animals",           color = Color3.fromRGB(90, 140, 255) },
+	{ id = "cash1", kind = "product", productId = 0, robux = 29,  section = "Packs", icon = "💵", name = "Cash Pack",  desc = "5 min of income",  cash = 300,   minCash = 5000,   color = Color3.fromRGB(60, 200, 90) },
+	{ id = "cash2", kind = "product", productId = 0, robux = 69,  section = "Packs", icon = "💰", name = "Cash Pile",  desc = "30 min of income", cash = 1800,  minCash = 35000,  color = Color3.fromRGB(60, 200, 90), tag = "Good Value" },
+	{ id = "cash3", kind = "product", productId = 0, robux = 95,  section = "Packs", icon = "🏦", name = "Cash Vault", desc = "1 hour of income", cash = 3600,  minCash = 70000,  color = Color3.fromRGB(60, 200, 90), tag = "Great Value" },
+	{ id = "cash4", kind = "product", productId = 0, robux = 229, section = "Packs", icon = "🚚", name = "Cash Truck", desc = "3 hours of income", cash = 10800, minCash = 210000, color = Color3.fromRGB(60, 200, 90), tag = "Most Value" },
+	{ id = "pow1",  kind = "product", productId = 0, robux = 35,  section = "Packs", icon = "💪", name = "Power Pack", desc = "+25% strength", strength = 0.25, minStrength = 50,  color = Color3.fromRGB(255, 160, 30) },
+	{ id = "pow2",  kind = "product", productId = 0, robux = 79,  section = "Packs", icon = "🏋️", name = "Power Pile", desc = "+75% strength", strength = 0.75, minStrength = 150, color = Color3.fromRGB(255, 160, 30), tag = "Good Value" },
+	{ id = "pow3",  kind = "product", productId = 0, robux = 149, section = "Packs", icon = "🦾", name = "Power Mountain", desc = "+150% strength", strength = 1.5, minStrength = 295, color = Color3.fromRGB(255, 160, 30), tag = "Most Value" },
+	{ id = "free",  kind = "free", robux = 0, section = "Free Item", icon = "🦊", name = "Free Animal!", desc = "Claim your free Fox!", animal = "fox", color = Color3.fromRGB(40, 140, 255) },
+	{ id = "vip",        kind = "pass",    passId = 0,    robux = 199, section = "Gamepasses", icon = "👑", name = "VIP",               desc = "x2 money forever",               color = Color3.fromRGB(255, 190, 30) },
+	{ id = "lucky",      kind = "pass",    passId = 0,    robux = 249, section = "Gamepasses", icon = "✨", name = "Lucky Forever",     desc = "x2 luck forever",                color = Color3.fromRGB(120, 230, 120) },
+	{ id = "slots",      kind = "pass",    passId = 0,    robux = 149, section = "Gamepasses", icon = "🎒", name = "+2 Pet Slots",      desc = "Carry 2 more animals",           color = Color3.fromRGB(90, 140, 255) },
 }
 Config.STORE_BY_ID = {}
 for _, it in ipairs(Config.STORE) do
@@ -300,6 +306,61 @@ function Config.storeMult(kind, passes, boosts)
 	if kind == "money" and passes and passes.vip then m = m * 2 end
 	if kind == "luck" and passes and passes.lucky then m = m * 2 end
 	return m
+end
+
+-- the Animal Index: finding every animal of a world gives +10% money forever
+Config.INDEX_BONUS = 0.1
+function Config.indexWorlds()
+	local worlds = {}
+	for _, z in ipairs(Config.ZONES) do
+		table.insert(worlds, { id = z.id, name = z.name, color = z.color, animals = {} })
+	end
+	table.insert(worlds, { id = "egg", name = "Mystery Egg", color = Color3.fromRGB(150, 80, 255), animals = {} })
+	local byId = {}
+	for _, w in ipairs(worlds) do
+		byId[w.id] = w
+	end
+	for _, a in ipairs(Config.ANIMALS) do
+		if byId[a.zone] then
+			table.insert(byId[a.zone].animals, a)
+		end
+	end
+	return worlds
+end
+
+function Config.indexDone(world, zoo, giants)
+	local n = 0
+	for _, a in ipairs(world.animals) do
+		if ((zoo or {})[a.id] or 0) > 0 or ((giants or {})[a.id] or 0) > 0 then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function Config.indexMult(zoo, giants)
+	local m = 1
+	for _, w in ipairs(Config.indexWorlds()) do
+		if #w.animals > 0 and Config.indexDone(w, zoo, giants) == #w.animals then
+			m = m + Config.INDEX_BONUS
+		end
+	end
+	return m
+end
+
+function Config.rarity(a)
+	if a.zone == "egg" then
+		return "Robux", Color3.fromRGB(255, 80, 200)
+	elseif a.odds <= 3 then
+		return "Common", Color3.fromRGB(200, 200, 210)
+	elseif a.odds <= 8 then
+		return "Uncommon", Color3.fromRGB(90, 220, 110)
+	elseif a.odds <= 25 then
+		return "Rare", Color3.fromRGB(70, 150, 255)
+	elseif a.odds <= 60 then
+		return "Epic", Color3.fromRGB(180, 90, 255)
+	end
+	return "Legendary", Color3.fromRGB(255, 190, 30)
 end
 
 function Config.extraSlots(passes)

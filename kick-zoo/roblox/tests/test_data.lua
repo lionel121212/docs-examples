@@ -142,8 +142,8 @@ end
 
 -- Robux store: every item has a price and does something
 for _, it in ipairs(Config.STORE) do
-	check(it.robux > 0 and (it.kind == "pass" or it.kind == "product"), it.id .. " store item")
-	check(it.kind == "pass" or it.boost or it.egg or it.cash or it.hatch, it.id .. " does nothing")
+	check((it.robux > 0 and (it.kind == "pass" or it.kind == "product")) or it.kind == "free", it.id .. " store item")
+	check(it.kind == "pass" or it.boost or it.egg or it.cash or it.hatch or it.strength or it.animal, it.id .. " does nothing")
 end
 check(Config.storeMult("money", { vip = true }, { money = 2 }) == 4, "vip and money potion stack")
 check(Config.storeMult("luck", {}, {}) == 1, "no boost is x1")
