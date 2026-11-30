@@ -652,6 +652,67 @@ local function save(player)
 	end
 end
 
+-- bases: every player gets a free one when they join
+local baseOwner = {}   -- [base index] = player
+local function baseOf(player)
+	for i, plr in pairs(baseOwner) do
+		if plr == player then
+			return i
+		end
+	end
+	return nil
+end
+
+local function setBaseSign(i, text)
+	local sign = workspace.KickZooWorld.Bases:FindFirstChild("BaseSign" .. i)
+	if sign then
+		for _, g in ipairs(sign:GetChildren()) do
+			local lbl = g:IsA("SurfaceGui") and g:FindFirstChild("Owner")
+			if lbl then
+				lbl.Text = text
+			end
+		end
+	end
+end
+
+local function assignBase(player)
+	local free
+	for i in ipairs(Config.BASES) do
+		if not baseOwner[i] then
+			free = i
+			break
+		end
+	end
+	free = free or ((#Players:GetPlayers() - 1) % #Config.BASES + 1) -- server full: share one
+	if not baseOwner[free] then
+		baseOwner[free] = player
+		setBaseSign(free, string.upper(player.DisplayName) .. "'S BASE")
+	end
+	player:SetAttribute("Base", free)
+	return free
+end
+
+local function sendHome(player, char)
+	local i = player:GetAttribute("Base")
+	if not i then
+		return
+	end
+	local root = char:WaitForChild("HumanoidRootPart", 5)
+	if root then
+		task.wait()
+		char:PivotTo(CFrame.new(Config.basePos(i, Config.BASE_SPAWN)))
+	end
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	local i = baseOf(player)
+	if i then
+		baseOwner[i] = nil
+		setBaseSign(i, "FREE BASE")
+		buildBaseTreadmill(i, 1)
+	end
+end)
+
 Players.PlayerAdded:Connect(function(player)
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
@@ -749,67 +810,6 @@ end)
 game:BindToClose(function()
 	for _, player in ipairs(Players:GetPlayers()) do
 		save(player)
-	end
-end)
-
--- bases: every player gets a free one when they join
-local baseOwner = {}   -- [base index] = player
-local function baseOf(player)
-	for i, plr in pairs(baseOwner) do
-		if plr == player then
-			return i
-		end
-	end
-	return nil
-end
-
-local function setBaseSign(i, text)
-	local sign = workspace.KickZooWorld.Bases:FindFirstChild("BaseSign" .. i)
-	if sign then
-		for _, g in ipairs(sign:GetChildren()) do
-			local lbl = g:IsA("SurfaceGui") and g:FindFirstChild("Owner")
-			if lbl then
-				lbl.Text = text
-			end
-		end
-	end
-end
-
-local function assignBase(player)
-	local free
-	for i in ipairs(Config.BASES) do
-		if not baseOwner[i] then
-			free = i
-			break
-		end
-	end
-	free = free or ((#Players:GetPlayers() - 1) % #Config.BASES + 1) -- server full: share one
-	if not baseOwner[free] then
-		baseOwner[free] = player
-		setBaseSign(free, string.upper(player.DisplayName) .. "'S BASE")
-	end
-	player:SetAttribute("Base", free)
-	return free
-end
-
-local function sendHome(player, char)
-	local i = player:GetAttribute("Base")
-	if not i then
-		return
-	end
-	local root = char:WaitForChild("HumanoidRootPart", 5)
-	if root then
-		task.wait()
-		char:PivotTo(CFrame.new(Config.basePos(i, Config.BASE_SPAWN)))
-	end
-end
-
-Players.PlayerRemoving:Connect(function(player)
-	local i = baseOf(player)
-	if i then
-		baseOwner[i] = nil
-		setBaseSign(i, "FREE BASE")
-		buildBaseTreadmill(i, 1)
 	end
 end)
 
