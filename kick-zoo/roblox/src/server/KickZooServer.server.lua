@@ -887,6 +887,7 @@ KickFn.OnServerInvoke = function(player, power)
 		count = isGiant and p.giants[animal.id] or p.zoo[animal.id],
 		gained = gained,
 		giant = isGiant,
+		style = Config.kickStyle(power, perfect),
 		fromX = pos.X,
 		fromZ = pos.Z,
 		landX = math.clamp(pos.X + (math.random() - 0.5) * 10, -Config.FIELD_WIDTH / 2 + 4, Config.FIELD_WIDTH / 2 - 4),

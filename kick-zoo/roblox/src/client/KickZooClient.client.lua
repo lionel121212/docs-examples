@@ -166,6 +166,16 @@ local popup = new("Frame", { Size = UDim2.fromOffset(380, 150), AnchorPoint = Ve
 local oddsPill = new("TextLabel", { Size = UDim2.fromOffset(120, 32), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 207, 51), Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(58, 37, 0), Text = "1 in 3", Parent = popup }, { corner(16), new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }) })
 local popName = label({ Text = "", Font = Enum.Font.LuckiestGuy, Size = UDim2.new(1, 0, 0, 56), Position = UDim2.fromOffset(0, 36), StrokeT = 4, Parent = popup })
 local newBadge = new("TextLabel", { Text = "NEW!", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(110, 46), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, 20, 0, 70), Rotation = -12, BackgroundColor3 = Color3.fromRGB(255, 140, 20), Visible = false, Parent = popup }, { corner(10), stroke(4, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
+-- bricks that hide the animal's name until it is revealed
+local nameCover = new("Frame", { Size = UDim2.new(0.9, 0, 0, 60), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 34), BackgroundTransparency = 1, ClipsDescendants = false, ZIndex = 5, Visible = false, Parent = popup })
+do
+	local cols = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 190, 40), Color3.fromRGB(80, 200, 90), Color3.fromRGB(60, 160, 255), Color3.fromRGB(170, 90, 255), Color3.fromRGB(255, 120, 200) }
+	for i = 0, 5 do
+		local home = UDim2.new(i / 6, 0, 0, 0)
+		local b = new("Frame", { Size = UDim2.new(1 / 6, -2, 1, 0), Position = home, BackgroundColor3 = cols[i + 1], ZIndex = 6, Parent = nameCover }, { corner(8), stroke(3, Color3.new(0, 0, 0)), new("TextLabel", { Text = "?", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0, 0.1), ZIndex = 7 }) })
+		b:SetAttribute("Home", home)
+	end
+end
 local popNew = label({ Text = "", Size = UDim2.new(1, 0, 0, 24), Position = UDim2.fromOffset(0, 90), TextColor3 = Color3.fromRGB(255, 207, 51), Parent = popup })
 local popEarn = label({ Text = "", Size = UDim2.new(1, 0, 0, 26), Position = UDim2.fromOffset(0, 116), TextColor3 = Color3.fromRGB(125, 255, 138), Parent = popup })
 
@@ -1067,26 +1077,104 @@ local function onLanded(f)
 		if result.giant then
 			animalPos = animalPos + Vector3.new(0, 0, -6)
 		end
-		spawnAnimal(result.animal, animalPos, 12, result.giant and Config.GIANT_SCALE or nil)
 		revealPos = animalPos
 		camMode = "reveal"
 		zoneBanner.Visible = false
-		sparkleAt(animalPos, Color3.fromRGB(255, 240, 150), 3)
-		local showTime = epicReveal(result, animalPos)
-		if showTime then
-			camMode = "epic"
-			popup.Visible = false
-		else
-			showPopup(result)
-		end
-		if result.isNew then
-			zooDot.Visible = true
-			AvatarAnim.play(player.Character, "Cheer")
-		end
-		task.delay(0.7, function()
+		task.delay(0.3, function()
 			f.ball:show(false)
 		end)
-		task.delay(showTime or 3.2, function()
+		-- 1) a mystery crate shakes harder and harder...
+		local a = Config.ANIMAL_BY_ID[result.animal]
+		local glowColor = result.giant and Color3.fromRGB(255, 205, 40)
+			or (a.odds >= 25 and Color3.fromRGB(255, 190, 40))
+			or (a.odds >= 8 and Color3.fromRGB(190, 90, 255))
+			or Color3.fromRGB(90, 190, 255)
+		local crateSize = result.giant and 9 or 4.5
+		local crate = fxPart({ Material = Enum.Material.Plastic, Color = Color3.fromRGB(255, 170, 40), Size = Vector3.new(crateSize, crateSize, crateSize), CFrame = CFrame.new(animalPos + Vector3.new(0, crateSize / 2, 0)) })
+		BlockRig.studify(crate)
+		local band = fxPart({ Material = Enum.Material.Neon, Color = glowColor, Size = Vector3.new(crateSize + 0.3, crateSize * 0.25, crateSize + 0.3), CFrame = crate.CFrame })
+		local light = new("PointLight", { Color = glowColor, Range = 18, Brightness = 1, Parent = band })
+		new("TextLabel", { Text = "?", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = new("SurfaceGui", { Face = Enum.NormalId.Back, Parent = crate }) })
+		new("TextLabel", { Text = "?", Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = new("SurfaceGui", { Face = Enum.NormalId.Front, Parent = crate }) })
+		local SUSPENSE = 2.2
+		local base = crate.CFrame
+		local t0 = os.clock()
+		local conn
+		conn = RunService.RenderStepped:Connect(function()
+			local t = os.clock() - t0
+			local k = math.min(1, t / SUSPENSE)
+			local amp = 0.04 + k * k * 0.32
+			local hop = (k > 0.6) and math.abs(math.sin(t * 18)) * 0.6 * k or 0
+			local cf = base * CFrame.new(0, hop, 0) * CFrame.Angles(math.sin(t * 31) * amp, math.sin(t * 23) * amp * 0.5, math.cos(t * 27) * amp)
+			crate.CFrame = cf
+			band.CFrame = cf
+			light.Brightness = 1 + k * 5 + math.sin(t * 20) * k * 2
+			if t >= SUSPENSE then
+				conn:Disconnect()
+			end
+		end)
+		-- the name card waits, covered by bricks
+		showPopup(result)
+		popName.Text = string.upper(a.name)
+		oddsPill.Visible = false
+		popNew.Visible = false
+		popEarn.Visible = false
+		newBadge.Visible = false
+		for _, b in ipairs(nameCover:GetChildren()) do
+			b.Position = b:GetAttribute("Home")
+			b.BackgroundTransparency = 0
+			b.Rotation = 0
+		end
+		nameCover.Visible = true
+		task.delay(SUSPENSE, function()
+			-- 2) ...and bursts open
+			conn:Disconnect()
+			screenFlash(glowColor, 0.2)
+			shakeT = 0.3
+			for i = 1, 10 do
+				local dir = Vector3.new(math.random() - 0.5, math.random() * 0.8 + 0.3, math.random() - 0.5).Unit
+				local bit = fxPart({ Material = Enum.Material.Plastic, Color = (i % 2 == 0) and Color3.fromRGB(255, 170, 40) or glowColor, Size = Vector3.new(1.4, 1.4, 1.4), CFrame = base })
+				TweenService:Create(bit, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { CFrame = base + dir * 12, Transparency = 1 }):Play()
+				task.delay(0.8, function()
+					bit:Destroy()
+				end)
+			end
+			crate:Destroy()
+			band:Destroy()
+			sparkleAt(animalPos, glowColor, 2)
+			-- 3) the animal appears as a dark shadow and its colours fade in
+			local rig = spawnAnimal(result.animal, animalPos, 11, result.giant and Config.GIANT_SCALE or nil)
+			for _, part in ipairs(rig.parts or {}) do
+				local c = part.Color
+				part.Color = Color3.new(0.05, 0.05, 0.08)
+				TweenService:Create(part, TweenInfo.new(1.0, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.5), { Color = c }):Play()
+			end
+			-- 4) the bricks over the name fall away one by one
+			for i, b in ipairs(nameCover:GetChildren()) do
+				task.delay(0.6 + i * 0.12, function()
+					TweenService:Create(b, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = b.Position + UDim2.fromOffset(math.random(-30, 30), 120), Rotation = math.random(-60, 60), BackgroundTransparency = 1 }):Play()
+				end)
+			end
+			task.delay(1.6, function()
+				nameCover.Visible = false
+				oddsPill.Visible = true
+				popNew.Visible = true
+				popEarn.Visible = true
+				newBadge.Visible = result.isNew == true
+				if result.isNew then
+					zooDot.Visible = true
+					AvatarAnim.play(player.Character, "Cheer")
+				end
+			end)
+			-- 5) rare ones keep going with their own big show
+			local showTime
+			if result.giant or EPIC[result.animal] then
+				task.wait(1.8)
+				popup.Visible = false
+				camMode = "epic"
+				showTime = epicReveal(result, animalPos)
+			end
+			task.wait(showTime or 2.6)
 			popup.Visible = false
 			setBars(false)
 			camMode = "return"
@@ -1110,17 +1198,23 @@ local function inKickArea(pos)
 end
 
 -- the moment the foot hits the ball: shockwave, flash and a little camera shake
-local function impactFx(pos, color)
+local IMPACT = { WeakKick = 0.35, Kick = 0.7, PowerKick = 1, FlipKick = 1.6 }
+local function impactFx(pos, color, style)
+	local k = IMPACT[style] or 1
 	local ring = new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = color, Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 0.1, Parent = fx })
-	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Size = Vector3.new(0.3, 22, 22), Transparency = 1 }):Play()
+	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { Size = Vector3.new(0.3, 22 * k, 22 * k), Transparency = 1 }):Play()
 	local burst = new("Part", { Shape = Enum.PartType.Ball, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = Color3.new(1, 1, 0.8), Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(pos), Parent = fx })
-	TweenService:Create(burst, TweenInfo.new(0.25), { Size = Vector3.new(7, 7, 7), Transparency = 1 }):Play()
+	TweenService:Create(burst, TweenInfo.new(0.25), { Size = Vector3.new(7, 7, 7) * k, Transparency = 1 }):Play()
 	sparkleAt(pos - Vector3.new(0, 3, 0), color, 0.6)
 	task.delay(0.6, function()
 		ring:Destroy()
 		burst:Destroy()
 	end)
-	shakeT = 0.35
+	shakeT = 0.35 * k
+	if style == "FlipKick" then
+		screenFlash(Color3.fromRGB(255, 240, 160), 0.35)
+		popCard("MAX KICK!", Color3.fromRGB(255, 120, 30), UDim2.fromScale(0.5, 0.3), -6, 0, 1.4, UDim2.fromOffset(380, 90))
+	end
 end
 
 local function finishKick()
@@ -1161,20 +1255,23 @@ local function tryKick()
 	local oldJump = hum.JumpPower
 	hum.WalkSpeed = 0
 	hum.JumpPower = 0
-	AvatarAnim.play(char, "PowerKick")
-	-- the ball pops up in front of you to meet the flying kick
+	local style = Config.kickStyle(power, power >= Config.perfectAt(Config.petEffects(pets()).abilities))
+	local contact = AvatarAnim.contact(style)
+	AvatarAnim.play(char, style)
+	-- the ball pops up in front of you to meet the kick
 	local ground = footBallCF(char)
 	if ground then
 		local t0 = os.clock()
 		local conn
+		local popStart = contact * 0.45
 		conn = RunService.RenderStepped:Connect(function()
 			local t = os.clock() - t0
-			local k = math.clamp((t - 0.35) / (AvatarAnim.POWER_CONTACT - 0.35), 0, 1)
+			local k = math.clamp((t - popStart) / (contact - popStart), 0, 1)
 			local foot = char:FindFirstChild("RightFoot")
 			local goal = foot and (foot.Position + Vector3.new(0, 0, -1.2)) or ground.Position
 			local pos = ground.Position:Lerp(goal, k) + Vector3.new(0, 5 * k * (1 - k), 0)
 			myBall:place(CFrame.new(pos) * AvatarAnim.ballSpin(t * 3))
-			if t >= AvatarAnim.POWER_CONTACT then
+			if t >= contact then
 				conn:Disconnect()
 			end
 		end)
@@ -1189,11 +1286,11 @@ local function tryKick()
 	end)
 
 	task.spawn(function()
-		task.wait(AvatarAnim.POWER_CONTACT)
+		task.wait(contact)
 		local foot = char:FindFirstChild("RightFoot")
 		local startCF = foot and CFrame.new(foot.Position + Vector3.new(0, 0, -1.2)) or footBallCF(char) or CFrame.new(hrp.Position)
 		local b = Config.BALL_BY_ID[player:GetAttribute("Ball") or "classic"] or Config.BALLS[1]
-		impactFx(startCF.Position, b.neon and b.color or Color3.fromRGB(255, 214, 10))
+		impactFx(startCF.Position, b.neon and b.color or Color3.fromRGB(255, 214, 10), style)
 		local t0 = os.clock()
 		while result == nil and os.clock() - t0 < 6 do
 			task.wait()
@@ -1229,8 +1326,9 @@ KickFx.OnClientEvent:Connect(function(kicker, result)
 	if not char then
 		return
 	end
-	AvatarAnim.play(char, "PowerKick")
-	task.delay(AvatarAnim.POWER_CONTACT, function()
+	local style = result.style or "Kick"
+	AvatarAnim.play(char, style)
+	task.delay(AvatarAnim.contact(style), function()
 		local foot = char:FindFirstChild("RightFoot")
 		local startCF = foot and CFrame.new(foot.Position) or CFrame.new(result.fromX, 1, result.fromZ)
 		local b = makeBall()

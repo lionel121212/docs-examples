@@ -100,5 +100,9 @@ end
 
 AvatarAnim.KICK_CONTACT = AnimData.kickContact
 AvatarAnim.POWER_CONTACT = AnimData.powerKickContact or 0.8
+-- seconds from the start of each kick clip to the moment the foot hits the ball
+function AvatarAnim.contact(style)
+	return (AnimData.contacts and AnimData.contacts[style]) or AnimData.kickContact
+end
 
 return AvatarAnim

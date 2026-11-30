@@ -17,6 +17,19 @@ for i, x in ipairs({ -30, -15, 0, 15, 30 }) do
 end
 Config.PAD_RADIUS = 4.5          -- stand this close to a pad's centre to kick
 
+-- which kick you do depends on how much power you hit: a weak tap at the bottom
+-- of the meter, a big spin kick near the top and a 360 flip kick when it is PERFECT
+function Config.kickStyle(meter, perfect)
+	if perfect then
+		return "FlipKick"
+	elseif meter >= 0.7 then
+		return "PowerKick"
+	elseif meter >= 0.35 then
+		return "Kick"
+	end
+	return "WeakKick"
+end
+
 -- index of the kick pad at a world position, or nil
 function Config.padAt(pos)
 	for i, c in ipairs(Config.PADS) do
