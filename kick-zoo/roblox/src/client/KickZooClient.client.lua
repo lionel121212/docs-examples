@@ -10,6 +10,7 @@ local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("KickZoo")
 local Config = require(Shared:WaitForChild("Config"))
 local ModelData = require(Shared:WaitForChild("ModelData"))
+require(Shared:WaitForChild("EggPets")) -- adds the Mystery Egg animals to ModelData
 local BlockRig = require(Shared:WaitForChild("BlockRig"))
 local AvatarAnim = require(Shared:WaitForChild("AvatarAnim"))
 local Remotes = Shared:WaitForChild("Remotes")
@@ -330,8 +331,8 @@ local function renderZoo()
 				zoneName = zz.name
 			end
 		end
-		label({ Text = zoneName .. " - 1 in " .. a.odds, Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 78), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 13, Parent = cell })
-		label({ Text = "+$" .. Config.format(a.income) .. "/s", Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 97), StrokeT = 1, TextColor3 = Color3.fromRGB(125, 255, 138), ZIndex = 13, Parent = cell })
+		label({ Text = a.zone == "egg" and ("Mystery Egg - " .. a.chance .. "%") or (zoneName .. " - 1 in " .. a.odds), Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 78), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 13, Parent = cell })
+		label({ Text = "+$" .. Config.format(select(2, Config.statsFor(a, Config.eggRef(z, decode(player:GetAttribute("Giants"), {}))))) .. "/s", Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 97), StrokeT = 1, TextColor3 = Color3.fromRGB(125, 255, 138), ZIndex = 13, Parent = cell })
 		local ab = a.ability and Config.ABILITIES[a.ability]
 		label({ Text = "Power +" .. math.floor(a.power * 100 + 0.5) .. "%" .. (ab and (" | " .. ab.name) or ""), Size = UDim2.new(1, -10, 0, 16), Position = UDim2.fromOffset(5, 116), StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = cell })
 		if n > 0 then
@@ -437,6 +438,125 @@ do
 	local StoreFn = Remotes:WaitForChild("Store")
 	local storePanel, storeList = panel("Shop")
 	storePanel.Name = "StorePanel"
+	local TweenService = game:GetService("TweenService")
+	local RARITY = { [50] = Color3.fromRGB(90, 220, 110), [30] = Color3.fromRGB(70, 160, 255), [15] = Color3.fromRGB(190, 90, 255), [5] = Color3.fromRGB(255, 190, 30) }
+
+	-- a little 3D view of an animal model (standing still)
+	local function animalView(id, parent, props)
+		local data = ModelData.animals[id]
+		local vp = new("ViewportFrame", props)
+		vp.BackgroundTransparency = 1
+		vp.Ambient = Color3.fromRGB(180, 180, 180)
+		vp.LightDirection = Vector3.new(-1, -1.5, -1)
+		vp.Parent = parent
+		if not data then
+			return vp
+		end
+		local m = new("Model", { Parent = vp })
+		local lo, hi = Vector3.one * 1e9, -Vector3.one * 1e9
+		for _, p in ipairs(data.parts) do
+			local cf = CFrame.new(p.cf[1], p.cf[2], p.cf[3], p.cf[4], p.cf[5], p.cf[6], p.cf[7])
+			local size = Vector3.new(p.s[1], p.s[2], p.s[3])
+			new("Part", { Anchored = true, Size = size, CFrame = cf, Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3]), Material = p.n and Enum.Material.Neon or Enum.Material.SmoothPlastic, Parent = m })
+			lo = lo:Min(cf.Position - size / 2)
+			hi = hi:Max(cf.Position + size / 2)
+		end
+		local center, ext = (lo + hi) / 2, (hi - lo).Magnitude
+		local cam = new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(center + Vector3.new(-0.9, 0.5, -1.4).Unit * ext * 1.45, center), Parent = vp })
+		vp.CurrentCamera = cam
+		return vp
+	end
+
+	local function eggTagline(a)
+		if a.eggGiant then
+			return "GIANT! +" .. math.floor(a.boost * 100) .. "% stronger"
+		end
+		return "+" .. math.floor(a.boost * 100) .. "% stronger than your best"
+	end
+
+	local buy -- set below
+	local function renderEgg(order)
+		local box = new("Frame", { Size = UDim2.new(1, -8, 0, 372), BackgroundColor3 = Color3.fromRGB(60, 30, 110), LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
+			corner(18), stroke(4, Color3.fromRGB(255, 200, 60)),
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(150, 90, 255), Color3.fromRGB(60, 20, 120)) }),
+		})
+		label({ Text = "🥚 MYSTERY EGG", Font = TITLE, Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 6), StrokeT = 4, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 13, Parent = box })
+		label({ Text = "Animals you can ONLY get here, with Robux-only powers!", Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 46), StrokeT = 2, ZIndex = 13, Parent = box })
+		local row = new("Frame", { Size = UDim2.new(1, -16, 0, 214), Position = UDim2.fromOffset(8, 74), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+			new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		for i, a in ipairs(Config.EGG_PETS) do
+			local rc = RARITY[a.chance] or WHITE
+			local card = new("Frame", { BackgroundColor3 = Color3.fromRGB(30, 20, 60), LayoutOrder = i, ZIndex = 13, Parent = row }, { corner(14), stroke(3, rc) })
+			animalView(a.id, card, { Size = UDim2.new(1, -8, 0, 96), Position = UDim2.fromOffset(4, 4), ZIndex = 14 })
+			label({ Text = a.chance .. "%", Font = TITLE, Size = UDim2.new(1, -8, 0, 28), Position = UDim2.fromOffset(4, 98), TextColor3 = rc, StrokeT = 3, ZIndex = 14, Parent = card })
+			label({ Text = a.name, Font = TITLE, Size = UDim2.new(1, -8, 0, 20), Position = UDim2.fromOffset(4, 126), StrokeT = 2, ZIndex = 14, Parent = card })
+			label({ Text = eggTagline(a), Size = UDim2.new(1, -8, 0, 30), Position = UDim2.fromOffset(4, 148), TextWrapped = true, StrokeT = 1, TextColor3 = Color3.fromRGB(125, 255, 138), ZIndex = 14, Parent = card })
+			local ab = Config.ABILITIES[a.ability]
+			label({ Text = ab and ab.desc:gsub("ROBUX ONLY: ", "") or "", Size = UDim2.new(1, -8, 0, 30), Position = UDim2.fromOffset(4, 180), TextWrapped = true, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 14, Parent = card })
+		end
+		local btns = new("Frame", { Size = UDim2.new(1, -16, 0, 66), Position = UDim2.new(0, 8, 1, -74), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+			new("UIGridLayout", { CellSize = UDim2.new(0.25, -6, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		for _, it in ipairs(Config.STORE) do
+			if it.hatch then
+				local b = new("TextButton", { Text = "", BackgroundColor3 = Color3.fromRGB(68, 209, 107), LayoutOrder = it.hatch, ZIndex = 14, Parent = btns }, { corner(12), stroke(3, Color3.new(0, 0, 0)) })
+				label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -8, 0.5, -2), Position = UDim2.fromOffset(4, 3), StrokeT = 2, ZIndex = 15, Parent = b })
+				label({ Text = "R$ " .. it.robux, Font = TITLE, Size = UDim2.new(1, -8, 0.5, -2), Position = UDim2.new(0, 4, 0.5, 0), StrokeT = 2, TextColor3 = Color3.fromRGB(255, 240, 120), ZIndex = 15, Parent = b })
+				b.Activated:Connect(function()
+					buy(it)
+				end)
+			end
+		end
+	end
+
+	-- hatching: the eggs wobble, crack and show what came out
+	local hatchGui = new("Frame", { Name = "Hatch", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, Visible = false, ZIndex = 30, Parent = gui })
+	local function playHatch(list)
+		hatchGui:ClearAllChildren()
+		hatchGui.Visible = true
+		local n = #list
+		local cols = n <= 3 and n or (n <= 8 and 4 or 8)
+		local cell = n == 1 and 220 or (n <= 8 and 150 or 100)
+		local grid = new("Frame", { Size = UDim2.fromOffset(cols * (cell + 10), math.ceil(n / cols) * (cell + 40)), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), BackgroundTransparency = 1, ZIndex = 31, Parent = hatchGui }, {
+			new("UIGridLayout", { CellSize = UDim2.fromOffset(cell, cell + 30), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
+		})
+		local eggs = {}
+		for i, id in ipairs(list) do
+			local slot = new("Frame", { BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 31, Parent = grid })
+			local egg = label({ Text = "🥚", Size = UDim2.fromScale(0.8, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), StrokeT = 0, ZIndex = 32, Parent = slot })
+			eggs[i] = { slot = slot, egg = egg, id = id }
+		end
+		-- wobble faster and faster
+		for k = 1, 8 do
+			for _, e in ipairs(eggs) do
+				e.egg.Rotation = (k % 2 == 0 and 1 or -1) * (6 + k * 2)
+			end
+			task.wait(0.22 - k * 0.018)
+		end
+		local best = nil
+		for i, e in ipairs(eggs) do
+			local a = Config.ANIMAL_BY_ID[e.id]
+			local rc = RARITY[a.chance] or WHITE
+			e.egg:Destroy()
+			local burst = new("Frame", { Size = UDim2.fromScale(0.2, 0.2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), BackgroundColor3 = rc, ZIndex = 31, Parent = e.slot }, { corner(999) })
+			TweenService:Create(burst, TweenInfo.new(0.4), { Size = UDim2.fromScale(1.2, 1.2), BackgroundTransparency = 1 }):Play()
+			animalView(e.id, e.slot, { Size = UDim2.fromScale(1, 0.85), ZIndex = 33 })
+			label({ Text = (a.eggGiant and "GIANT " or "") .. a.name, Font = TITLE, Size = UDim2.new(1, 0, 0, 26), Position = UDim2.new(0, 0, 1, -30), TextColor3 = rc, StrokeT = 3, ZIndex = 34, Parent = e.slot })
+			if not best or a.chance < best.chance then
+				best = a
+			end
+			task.wait(n > 8 and 0.08 or 0.18)
+		end
+		if best then
+			showMessage(best.eggGiant and "🐲 A GIANT " .. best.name .. "!!!" or ("You got a " .. best.name .. "!"))
+		end
+		local ok = new("TextButton", { Text = "AWESOME!", Font = TITLE, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(220, 60), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), BackgroundColor3 = Color3.fromRGB(68, 209, 107), ZIndex = 35, Parent = hatchGui }, { corner(14), stroke(4, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+		ok.Activated:Connect(function()
+			hatchGui.Visible = false
+			hatchGui:ClearAllChildren()
+		end)
+	end
 	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = storeList })
 	local others = { upPanel, zooPanel, ballPanel, adminPanel }
 	for _, o in ipairs(others) do
@@ -454,8 +574,12 @@ do
 			end
 		end
 		local passes = decode(player:GetAttribute("Passes"), {})
-		local order, lastSection, grid = 0, nil, nil
+		local order, lastSection, grid = 1, nil, nil
+		renderEgg(1)
 		for _, it in ipairs(Config.STORE) do
+			if it.hatch then
+				continue
+			end
 			if it.section ~= lastSection then
 				lastSection = it.section
 				order = order + 1
@@ -481,20 +605,23 @@ do
 				BackgroundColor3 = owned and Color3.fromRGB(107, 115, 149) or Color3.fromRGB(68, 209, 107), AutoButtonColor = not owned, ZIndex = 13, Parent = card,
 			}, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }) })
 			btn.Activated:Connect(function()
-				if owned then
-					return
-				end
-				local ok, extra = StoreFn:InvokeServer(it.id)
-				if ok == "prompt" then
-					if it.kind == "pass" then
-						MarketplaceService:PromptGamePassPurchase(player, extra)
-					else
-						MarketplaceService:PromptProductPurchase(player, extra)
-					end
-				elseif not ok and extra == "soon" then
-					showMessage("Coming soon!")
+				if not owned then
+					buy(it)
 				end
 			end)
+		end
+	end
+
+	buy = function(it)
+		local ok, extra = StoreFn:InvokeServer(it.id)
+		if ok == "prompt" then
+			if it.kind == "pass" then
+				MarketplaceService:PromptGamePassPurchase(player, extra)
+			else
+				MarketplaceService:PromptProductPurchase(player, extra)
+			end
+		elseif not ok and extra == "soon" then
+			showMessage("Coming soon!")
 		end
 	end
 
@@ -520,12 +647,16 @@ do
 		luck = "🍀 Luck boost on! Kick now!", money = "💰 Money boost on!", power = "💪 Power boost on! Kick far!",
 		rare = "🥚 Your next kick hatches a RARE animal!", secret = "🔮 Your next kick hatches a SECRET animal!", giant = "🐲 Your next kick hatches a GIANT!",
 	}
-	Remotes:WaitForChild("StoreFx").OnClientEvent:Connect(function(id)
+	Remotes:WaitForChild("StoreFx").OnClientEvent:Connect(function(id, hatched)
 		local it = Config.STORE_BY_ID[id]
 		if not it then
 			return
 		end
 		storePanel.Visible = false
+		if hatched then
+			playHatch(hatched)
+			return
+		end
 		showMessage(THANKS[it.boost or it.egg or ""] or ("Thanks! You got " .. it.name .. "!"))
 	end)
 
@@ -1015,7 +1146,7 @@ end)
 
 local function refreshCarry()
 	local list = pets()
-	local fx2 = Config.petEffects(Config.wornPets(list, player:GetAttribute("Giant")))
+	local fx2 = Config.petEffects(Config.wornPets(list, player:GetAttribute("Giant"), zoo(), decode(player:GetAttribute("Giants"), {})))
 	carryLabel.Text = "Carrying " .. #list .. "/" .. Config.carrySlots(level("slots") + Config.extraSlots(decode(player:GetAttribute("Passes"), {})))
 	powerLabel.Text = string.format("Kick power x%.2f", fx2.mult)
 	local names = {}

@@ -11,6 +11,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Shared = ReplicatedStorage:WaitForChild("KickZoo")
 local Config = require(Shared.Config)
 local ModelData = require(Shared.ModelData)
+require(Shared.EggPets) -- adds the Mystery Egg animals to ModelData
 local BlockRig = require(Shared.BlockRig)
 local HouseData = require(Shared.HouseData)
 
@@ -831,7 +832,7 @@ end
 
 -- the animals on your head plus your giant (it boosts you like GIANT_POWER animals)
 local function worn(p)
-	return Config.wornPets(p.pets, guardOf(p))
+	return Config.wornPets(p.pets, guardOf(p), p.zoo, p.giants)
 end
 
 -- potions that are still running: { luck = 2, money = 2, power = 1.5 }
@@ -855,16 +856,19 @@ end
 
 local function incomeOf(p)
 	local total = 0
+	local ref = Config.eggRef(p.zoo, p.giants)
 	for id, n in pairs(p.zoo) do
 		local a = Config.ANIMAL_BY_ID[id]
 		if a then
-			total = total + a.income * n
+			local _, inc = Config.statsFor(a, ref)
+			total = total + inc * n
 		end
 	end
 	for id, n in pairs(p.giants or {}) do
 		local a = Config.ANIMAL_BY_ID[id]
 		if a then
-			total = total + a.income * Config.GIANT_INCOME * n
+			local _, inc = Config.statsFor(a, ref)
+			total = total + inc * Config.GIANT_INCOME * n
 		end
 	end
 	return total * Config.incomeMult(worn(p)) * storeMult(p, "money")
@@ -1482,6 +1486,7 @@ do
 	end
 
 	local function grant(player, item)
+		local hatched = nil
 		local p = profiles[player]
 		if not p then
 			return false
@@ -1505,9 +1510,20 @@ do
 			player:SetAttribute("ForceNext", p.forceNext)
 		elseif item.cash then
 			p.money = p.money + math.max(item.minCash, incomeOf(p) * item.cash)
+		elseif item.hatch then
+			hatched = {}
+			for _ = 1, item.hatch do
+				local a = Config.rollEgg(math.random())
+				if a.eggGiant then
+					p.giants[a.id] = (p.giants[a.id] or 0) + 1
+				else
+					p.zoo[a.id] = (p.zoo[a.id] or 0) + 1
+				end
+				table.insert(hatched, a.id)
+			end
 		end
 		publish(player)
-		StoreFx:FireClient(player, item.id)
+		StoreFx:FireClient(player, item.id, hatched)
 		task.spawn(save, player)
 		return true
 	end

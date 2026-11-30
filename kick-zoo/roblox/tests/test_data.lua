@@ -10,6 +10,13 @@ Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = y or 0
 local Config = dofile("src/shared/Config.lua")
 local ModelData = dofile("src/shared/ModelData.lua")
 local AnimData = dofile("src/shared/AnimData.lua")
+do -- EggPets adds the Mystery Egg models (it uses Roblox's require on its siblings)
+	local realRequire = require
+	script = { Parent = { Config = Config, ModelData = ModelData } }
+	require = function(m) return m end
+	dofile("src/shared/EggPets.lua")
+	require, script = realRequire, nil
+end
 
 local fails = 0
 local function check(cond, msg)
@@ -54,7 +61,7 @@ for _, a in ipairs(Config.ANIMALS) do
 			end
 		end
 	end
-	local zoneOk = false
+	local zoneOk = a.zone == "egg"
 	for _, z in ipairs(Config.ZONES) do
 		if z.id == a.zone then zoneOk = true end
 	end
@@ -136,11 +143,22 @@ end
 -- Robux store: every item has a price and does something
 for _, it in ipairs(Config.STORE) do
 	check(it.robux > 0 and (it.kind == "pass" or it.kind == "product"), it.id .. " store item")
-	check(it.kind == "pass" or it.boost or it.egg or it.cash, it.id .. " does nothing")
+	check(it.kind == "pass" or it.boost or it.egg or it.cash or it.hatch, it.id .. " does nothing")
 end
 check(Config.storeMult("money", { vip = true }, { money = 2 }) == 4, "vip and money potion stack")
 check(Config.storeMult("luck", {}, {}) == 1, "no boost is x1")
 check(Config.carrySlots(Config.extraSlots({ slots = true })) == 5, "slots pass")
+-- Mystery Egg: chances add up to 100 and egg animals beat your best animal
+local total = 0
+for _, a in ipairs(Config.EGG_PETS) do total = total + a.chance end
+check(#Config.EGG_PETS == 4 and total == 100, "egg chances add up to 100")
+local ref = Config.eggRef({ dragon = 1, chick = 3, golden_lion = 2 }, {})
+check(ref.power == 12 and ref.income == 12000, "best non-egg animal is the dragon")
+local pw = Config.statsFor(Config.ANIMAL_BY_ID.shadow_wolf, ref)
+check(math.abs(pw - 14.4) < 1e-6, "shadow wolf is 20% stronger than the dragon")
+check(Config.rollEgg(0).id == "shadow_wolf" and Config.rollEgg(0.999).id == "celestial_dragon", "egg roll")
+local worn = Config.wornPets({ "golden_lion" }, nil, { dragon = 1 }, {})
+check(Config.petEffects(worn).mult > 1 + 12, "egg animal power grows with your zoo")
 
 print(fails == 0 and "ALL CHECKS PASSED" or (fails .. " CHECK(S) FAILED"))
 os.exit(fails == 0 and 0 or 1)

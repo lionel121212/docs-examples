@@ -138,6 +138,12 @@ Config.ANIMALS = {
 	{ id = "phoenix",      name = "Phoenix",      zone = "sun",     odds = 70,  income = 6000000000,   power = 800,  ability = "rebirth" },
 	{ id = "void_cat",     name = "Void Cat",     zone = "void",    odds = 10,  income = 20000000000,  power = 1200, ability = "phase" },
 	{ id = "mecha_rex",    name = "Mecha Rex",    zone = "void",    odds = 150, income = 150000000000, power = 2000, ability = "rocket" },
+	-- Mystery Egg animals (Robux only, never from a kick). boost: stronger than your best animal by this much.
+	-- base/palette: a recolored copy of another animal's model (see EggPets.lua)
+	{ id = "shadow_wolf",    name = "Shadow Wolf",    zone = "egg", odds = 2,  chance = 50, boost = 0.2, income = 100,  power = 1,  ability = "shadow",    base = "crystal_wolf", palette = { { 18, 8, 32 },   { 150, 70, 235 } } },
+	{ id = "golden_lion",    name = "Golden Lion",    zone = "egg", odds = 3,  chance = 30, boost = 0.4, income = 300,  power = 2,  ability = "midas",     base = "lion",         palette = { { 130, 80, 0 },  { 255, 230, 100 } } },
+	{ id = "galaxy_unicorn", name = "Galaxy Unicorn", zone = "egg", odds = 7,  chance = 15, boost = 0.8, income = 1000, power = 5,  ability = "starluck",  base = "unicorn",      palette = { { 25, 20, 95 },  { 255, 120, 235 } } },
+	{ id = "celestial_dragon", name = "Celestial Dragon", zone = "egg", odds = 20, chance = 5, boost = 1.0, income = 3000, power = 10, ability = "celestial", base = "dragon", palette = { { 170, 120, 20 }, { 255, 255, 235 } }, eggGiant = true },
 }
 
 Config.ABILITIES = {
@@ -160,7 +166,59 @@ Config.ABILITIES = {
 	rebirth   = { name = "Rebirth Flame", desc = "Giant animals x3 more likely" },
 	phase     = { name = "Phase Shift",  desc = "Rare animals x3 more likely" },
 	rocket    = { name = "Rocket Boost", desc = "The ball flies 50% farther" },
+	-- Robux only (Mystery Egg)
+	shadow    = { name = "Shadow Step",  desc = "ROBUX ONLY: ball flies 40% farther", robux = true },
+	midas     = { name = "Midas Touch",  desc = "ROBUX ONLY: x3 money from your zoo", robux = true },
+	starluck  = { name = "Star Luck",    desc = "ROBUX ONLY: rare animals x4 more likely", robux = true },
+	celestial = { name = "Celestial Power", desc = "ROBUX ONLY: x2 distance, x5 money, x5 luck", robux = true },
 }
+
+-- the Mystery Egg (bought with Robux): the animals inside and how many eggs you can buy at once
+Config.EGG_PETS = {}
+for _, a in ipairs(Config.ANIMALS) do
+	if a.zone == "egg" then
+		table.insert(Config.EGG_PETS, a)
+	end
+end
+
+-- pick an egg animal by its chance (r = 0..1)
+function Config.rollEgg(r)
+	local total = 0
+	for _, a in ipairs(Config.EGG_PETS) do
+		total = total + a.chance
+	end
+	local x = r * total
+	for _, a in ipairs(Config.EGG_PETS) do
+		x = x - a.chance
+		if x < 0 then
+			return a
+		end
+	end
+	return Config.EGG_PETS[#Config.EGG_PETS]
+end
+
+-- your best animal (by power and by money) that did not come from an egg: egg animals are stronger than it
+function Config.eggRef(zoo, giants)
+	local power, income = 0, 0
+	for _, list in ipairs({ zoo or {}, giants or {} }) do
+		for id, n in pairs(list) do
+			local a = Config.ANIMAL_BY_ID and Config.ANIMAL_BY_ID[id]
+			if a and a.zone ~= "egg" and (tonumber(n) or 0) > 0 then
+				power = math.max(power, a.power)
+				income = math.max(income, a.income)
+			end
+		end
+	end
+	return { power = power, income = income }
+end
+
+-- an animal's power and money for you (egg animals grow with your best animal)
+function Config.statsFor(a, ref)
+	if a.boost and ref then
+		return math.max(a.power, ref.power * (1 + a.boost)), math.max(a.income, ref.income * (1 + a.boost))
+	end
+	return a.power, a.income
+end
 
 Config.ANIMAL_BY_ID = {}
 for _, a in ipairs(Config.ANIMALS) do
@@ -214,6 +272,10 @@ Config.UPGRADES = {
 -- While an id is 0 the item is free, and only in Studio, so it can be tested.
 Config.BOOST_SECS = 15 * 60
 Config.STORE = {
+	{ id = "megg1",  kind = "product", productId = 0, robux = 99,   section = "Mystery Egg", hatch = 1,  icon = "🥚", name = "1 Egg",   desc = "", color = Color3.fromRGB(150, 80, 255) },
+	{ id = "megg3",  kind = "product", productId = 0, robux = 279,  section = "Mystery Egg", hatch = 3,  icon = "🥚", name = "3 Eggs",  desc = "", color = Color3.fromRGB(150, 80, 255) },
+	{ id = "megg8",  kind = "product", productId = 0, robux = 699,  section = "Mystery Egg", hatch = 8,  icon = "🥚", name = "8 Eggs",  desc = "", color = Color3.fromRGB(150, 80, 255) },
+	{ id = "megg16", kind = "product", productId = 0, robux = 1299, section = "Mystery Egg", hatch = 16, icon = "🥚", name = "16 Eggs", desc = "", color = Color3.fromRGB(150, 80, 255) },
 	{ id = "luck2",      kind = "product", productId = 0, robux = 29,  section = "Potions", icon = "🍀", name = "Luck Potion",       desc = "x2 luck for 15 min",            boost = "luck",  mult = 2, color = Color3.fromRGB(70, 200, 90) },
 	{ id = "luck5",      kind = "product", productId = 0, robux = 99,  section = "Potions", icon = "🌈", name = "Mega Luck Potion",  desc = "x5 luck for 15 min",            boost = "luck",  mult = 5, color = Color3.fromRGB(170, 90, 255) },
 	{ id = "money2",     kind = "product", productId = 0, robux = 29,  section = "Potions", icon = "💰", name = "Money Potion",      desc = "x2 money for 15 min",           boost = "money", mult = 2, color = Color3.fromRGB(255, 200, 40) },
@@ -253,10 +315,11 @@ end
 -- pets: list of animal ids. Returns { mult = power multiplier, abilities = set }
 function Config.petEffects(pets)
 	local mult, abilities = 1, {}
+	local ref = pets and pets.ref
 	for _, id in ipairs(pets or {}) do
 		local a = Config.ANIMAL_BY_ID[id]
 		if a then
-			mult = mult + a.power
+			mult = mult + (Config.statsFor(a, ref))
 			if a.ability then
 				abilities[a.ability] = true
 			end
@@ -267,13 +330,16 @@ end
 
 -- the giant that walks next to you counts like GIANT_POWER animals on your head
 Config.GIANT_POWER = 3
-function Config.wornPets(pets, giant)
-	if not giant or not Config.ANIMAL_BY_ID[giant] then
-		return pets or {}
+-- zoo/giants (optional) let egg animals know how strong your best animal is
+function Config.wornPets(pets, giant, zoo, giants)
+	local list = { table.unpack(pets or {}) }
+	if giant and Config.ANIMAL_BY_ID[giant] then
+		for _ = 1, Config.GIANT_POWER do
+			table.insert(list, giant)
+		end
 	end
-	local list = table.clone and table.clone(pets or {}) or { table.unpack(pets or {}) }
-	for _ = 1, Config.GIANT_POWER do
-		table.insert(list, giant)
+	if zoo or giants then
+		list.ref = Config.eggRef(zoo, giants)
 	end
 	return list
 end
@@ -302,6 +368,8 @@ function Config.kickDistance(meter, strength, pets)
 	if fx.abilities.storm then d = d * 1.3 end
 	if fx.abilities.sunpounce then d = d * 1.3 end
 	if fx.abilities.rocket then d = d * 1.5 end
+	if fx.abilities.shadow then d = d * 1.4 end
+	if fx.abilities.celestial then d = d * 2 end
 	return math.clamp(d, 6, Config.MAX_DISTANCE), perfect
 end
 
@@ -312,6 +380,8 @@ function Config.incomeMult(pets)
 	if ab.king then m = m * 1.5 end
 	if ab.stone then m = m * 2 end
 	if ab.chomp then m = m * 2.5 end
+	if ab.midas then m = m * 3 end
+	if ab.celestial then m = m * 5 end
 	return m
 end
 
@@ -327,6 +397,8 @@ function Config.totalLuck(luckLevel, pets)
 	if ab.lucky then m = m * 1.5 end
 	if ab.shard then m = m * 2 end
 	if ab.phase then m = m * 3 end
+	if ab.starluck then m = m * 4 end
+	if ab.celestial then m = m * 5 end
 	return m
 end
 
