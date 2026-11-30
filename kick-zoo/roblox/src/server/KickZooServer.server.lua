@@ -67,7 +67,9 @@ local function signText(part, face, text, bg, fg)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
+	-- text can only grow to 100 px, so big signs get fewer pixels per stud
+	local h = (face == Enum.NormalId.Top or face == Enum.NormalId.Bottom) and part.Size.Z or part.Size.Y
+	gui.PixelsPerStud = math.clamp(120 / h, 6, 50)
 	gui.Parent = part
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -590,8 +592,8 @@ local function buildWorld()
 			local gl = g1 - g0
 			local full = W + 2 * SIDE
 			brick("RiverBed", Vector3.new(full, 1, gl), CFrame.new(0, FY - 4.5, -(g0 + gl / 2)), Color3.fromRGB(120, 96, 70), world)
-			local water = block("River", Vector3.new(full, 3, gl - 2), CFrame.new(0, FY - 2.6, -(g0 + gl / 2)), Color3.fromRGB(60, 160, 255), world, Enum.Material.Glass)
-			water.Transparency = 0.25
+			local water = block("River", Vector3.new(full, 3, gl - 2), CFrame.new(0, FY - 2.6, -(g0 + gl / 2)), Color3.fromRGB(30, 110, 210), world, Enum.Material.Glass)
+			water.Transparency = 0.12
 			water.CanCollide = false
 			for _, zz in ipairs({ g0 + 1, g1 - 1 }) do
 				brick("RiverBank", Vector3.new(full, 5, 2), CFrame.new(0, FY - 2.5, -zz), Color3.fromRGB(150, 150, 160), world)
@@ -618,7 +620,7 @@ local function buildWorld()
 		if z.from > 0 then
 			-- a big gate: two striped towers and a framed sign with the world's name
 			local accent = z.color:Lerp(Color3.new(1, 1, 1), 0.35)
-			local deep = z.color:Lerp(Color3.new(0, 0, 0), 0.55)
+			local deep = z.color:Lerp(Color3.new(0, 0, 0), 0.4)
 			for _, s in ipairs({ -1, 1 }) do
 				for k = 0, 6 do
 					brick("GateTower", Vector3.new(6, 4, 6), CFrame.new(s * 44, FY + 2 + k * 4, -z.from - 3), (k % 2 == 0) and deep or accent, world)
