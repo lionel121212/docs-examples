@@ -1,0 +1,356 @@
+"""
+Kick Zoo - Blender -> Roblox exporter.
+
+Runs the same Blender scene builders as build_assets.py, then writes the result
+as Luau ModuleScripts for the Roblox game:
+
+  roblox/src/shared/ModelData.lua  - every animal / prop as a list of Parts
+                                     (bone, rest CFrame, size, color) plus all
+                                     Blender animation clips sampled per bone.
+  roblox/src/shared/AnimData.lua   - the avatar clips (Kick, Cheer) authored in
+                                     Blender on an R15-named rig, exported as
+                                     Motor6D.Transform keyframes, and the ball Spin.
+
+Run:  blender --background --python export_roblox.py   (or: python export_roblox.py with bpy)
+
+Axis conversion: Blender is Z-up with characters facing -Y and their right
+side at -X. Roblox is Y-up, characters face -Z, right side is +X.
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import bpy  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
+
+import build_assets as BA  # noqa: E402
+
+OUT = os.path.normpath(os.path.join(HERE, "..", "roblox", "src", "shared"))
+ANIMAL_SCALE = 2.5   # Blender metres -> studs for animals/props
+SAMPLE_STEP = 2      # sample every 2nd frame (15 fps) for animal clips
+
+# Blender (x, y, z) -> Roblox (-x, z, y)
+M3 = Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0)))
+M3T = M3.transposed()
+
+
+# --- record what each box() call built, so parts can be rebuilt in Roblox ---
+_orig_box = BA.box
+
+
+def box_meta(name, center, size, color, emit=0.0, rot=(0, 0, 0), taper=None):
+    ob = _orig_box(name, center, size, color, emit=emit, rot=rot, taper=taper)
+    ob["kz_center"] = list(center)
+    ob["kz_size"] = list(size)
+    ob["kz_rot"] = list(rot)
+    ob["kz_taper"] = taper if taper else 1.0
+    ob["kz_color"] = list(color[:3])
+    ob["kz_emit"] = emit
+    return ob
+
+
+BA.box = box_meta
+_exported = {}
+BA.export = lambda path, objs: _exported.__setitem__(os.path.basename(path), objs)
+
+
+# ------------------------------------------------------------ conversions ---
+def conv_rot(m3):
+    return M3 @ m3 @ M3T
+
+
+def conv_mat(m4, scale):
+    r = conv_rot(m4.to_3x3().normalized())
+    t = M3 @ m4.to_translation() * scale
+    return r, t
+
+
+def cf7(r, t):
+    q = r.to_quaternion()
+    if q.w < 0:
+        q.negate()
+    return [round(t.x, 3), round(t.y, 3), round(t.z, 3),
+            round(q.x, 4), round(q.y, 4), round(q.z, 4), round(q.w, 4)]
+
+
+def part_rest(ob):
+    c = Vector(ob["kz_center"])
+    rx, ry, rz = ob["kz_rot"]
+    rot = Matrix.Rotation(rz, 4, "Z") @ Matrix.Rotation(ry, 4, "Y") @ Matrix.Rotation(rx, 4, "X")
+    return Matrix.Translation(c) @ rot
+
+
+def part_size(ob, scale):
+    sx, sy, sz = ob["kz_size"]
+    tp = ob["kz_taper"]
+    k = (1 + tp) / 2  # tapered boxes become their average footprint
+    # Roblox size axes: (x, y, z) = Blender (x, z, y)
+    return [round(sx * k * scale, 3), round(sz * scale, 3), round(sy * k * scale, 3)]
+
+
+def part_entry(ob, bone_index, rest_world, scale):
+    r, t = conv_mat(rest_world, scale)
+    col = ob["kz_color"]
+    return {
+        "b": bone_index,
+        "cf": cf7(r, t),
+        "s": part_size(ob, scale),
+        "c": [int(round(v * 255)) for v in col],
+        "n": ob["kz_emit"] > 0,
+    }
+
+
+def tracks_of(idb):
+    ad = idb.animation_data
+    return [] if not ad else list(ad.nla_tracks)
+
+
+def activate(idb, act):
+    ad = idb.animation_data
+    for tr in ad.nla_tracks:
+        tr.mute = True
+    ad.action = act
+    if hasattr(ad, "action_slot") and ad.action_slot is None and len(getattr(act, "slots", [])):
+        ad.action_slot = act.slots[0]
+
+
+def deactivate(idb):
+    ad = idb.animation_data
+    ad.action = None
+    for tr in ad.nla_tracks:
+        tr.mute = False
+
+
+# ---------------------------------------------------------------- animals ---
+def export_rig(arm, scale):
+    scn = bpy.context.scene
+    bones = [pb.name for pb in arm.pose.bones]
+    parts = []
+    for ob in arm.children_recursive:
+        if ob.type != "MESH" or "kz_center" not in ob:
+            continue
+        parts.append(part_entry(ob, bones.index(ob.parent_bone) + 1, part_rest(ob), scale))
+
+    clips = {}
+    for tr in tracks_of(arm):
+        act = tr.strips[0].action
+        activate(arm, act)
+        f0, f1 = (int(v) for v in act.frame_range)
+        frames = list(range(f0, f1 + 1, SAMPLE_STEP))
+        if frames[-1] != f1:
+            frames.append(f1)
+        per_bone = {}
+        for f in frames:
+            scn.frame_set(f)
+            for i, pb in enumerate(arm.pose.bones):
+                delta = pb.matrix @ pb.bone.matrix_local.inverted()
+                r, t = conv_mat(delta, scale)
+                per_bone.setdefault(i + 1, []).append(cf7(r, t))
+        ident = [0, 0, 0, 0, 0, 0, 1]
+        per_bone = {k: v for k, v in per_bone.items() if any(
+            max(abs(a - b) for a, b in zip(s, ident)) > 1e-3 for s in v)}
+        clips[tr.name] = {"fps": 30 / SAMPLE_STEP, "n": len(frames), "len": (f1 - f0) / 30, "t": per_bone}
+        deactivate(arm)
+    scn.frame_set(0)
+    return {"bones": bones, "parts": parts, "clips": clips}
+
+
+def export_props():
+    BA.build_props()
+    props = {}
+    for root in _exported["props.glb"]:
+        if root.name in ("Star", "Spot"):
+            continue
+        parts = [part_entry(ob, 0, part_rest(ob), ANIMAL_SCALE) for ob in root.children if "kz_center" in ob]
+        props[root.name] = {"bones": [], "parts": parts, "clips": {}}
+    return props
+
+
+# ---------------------------------------------------------- R15 avatar rig ---
+R15 = [
+    # Motor6D name, head, tail, parent   (studs, Blender axes, facing -Y)
+    ("Root", (0, 0, 2.0), (0, 0, 2.4), None),
+    ("Waist", (0, 0, 2.4), (0, 0, 4.0), "Root"),
+    ("Neck", (0, 0, 4.0), (0, 0, 5.0), "Waist"),
+    ("LeftShoulder", (1.5, 0, 3.8), (1.5, 0, 2.8), "Waist"),
+    ("LeftElbow", (1.5, 0, 2.8), (1.5, 0, 2.0), "LeftShoulder"),
+    ("LeftWrist", (1.5, 0, 2.0), (1.5, 0, 1.7), "LeftElbow"),
+    ("RightShoulder", (-1.5, 0, 3.8), (-1.5, 0, 2.8), "Waist"),
+    ("RightElbow", (-1.5, 0, 2.8), (-1.5, 0, 2.0), "RightShoulder"),
+    ("RightWrist", (-1.5, 0, 2.0), (-1.5, 0, 1.7), "RightElbow"),
+    ("LeftHip", (0.5, 0, 2.0), (0.5, 0, 1.0), "Root"),
+    ("LeftKnee", (0.5, 0, 1.0), (0.5, 0, 0.2), "LeftHip"),
+    ("LeftAnkle", (0.5, 0, 0.2), (0.5, 0, 0.0), "LeftKnee"),
+    ("RightHip", (-0.5, 0, 2.0), (-0.5, 0, 1.0), "Root"),
+    ("RightKnee", (-0.5, 0, 1.0), (-0.5, 0, 0.2), "RightHip"),
+    ("RightAnkle", (-0.5, 0, 0.2), (-0.5, 0, 0.0), "RightKnee"),
+]
+
+
+def build_r15():
+    BA.reset_scene()
+    arm = BA.make_armature("R15", R15)
+    # simple block body so the rig can be previewed in Blender
+    body = [("Root", (0, 0, 2.2), (2, 1, 0.4)), ("Waist", (0, 0, 3.2), (2, 1, 1.6)),
+            ("Neck", (0, 0, 4.6), (1.2, 1.2, 1.2)),
+            ("LeftShoulder", (1.5, 0, 3.3), (1, 1, 1)), ("LeftElbow", (1.5, 0, 2.4), (1, 1, 0.8)),
+            ("RightShoulder", (-1.5, 0, 3.3), (1, 1, 1)), ("RightElbow", (-1.5, 0, 2.4), (1, 1, 0.8)),
+            ("LeftHip", (0.5, 0, 1.5), (1, 1, 1)), ("LeftKnee", (0.5, 0, 0.6), (1, 1, 0.8)),
+            ("RightHip", (-0.5, 0, 1.5), (1, 1, 1)), ("RightKnee", (-0.5, 0, 0.6), (1, 1, 0.8)),
+            ("RightAnkle", (-0.5, -0.15, 0.1), (1, 1.3, 0.2)), ("LeftAnkle", (0.5, -0.15, 0.1), (1, 1.3, 0.2))]
+    for bone, c, s in body:
+        BA.attach(BA.box(bone + "_mesh", c, s, (0.9, 0.5, 0.2)), arm, bone)
+
+    # Kick (0.9 s): wind-up, strike on frame 12, follow-through, recover
+    c = BA.Clip(arm, "Kick")
+    keys = [
+        # f  rootZ  waist  neck  lSh   rSh   lEl   rEl   lHip  lKnee rHip  rKnee
+        (0, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00),
+        (7, -0.25, -0.25, 0.20, 0.70, -0.70, 0.40, 0.30, 0.15, -0.35, -0.95, -1.55),
+        (12, -0.10, 0.20, -0.10, -0.60, 0.75, 0.30, 0.40, -0.10, -0.15, 1.25, -0.15),
+        (16, 0.05, 0.30, -0.15, -0.85, 1.00, 0.30, 0.40, -0.10, -0.10, 1.70, 0.00),
+        (27, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00, 0.00),
+    ]
+    for f, rz, wa, ne, lsh, rsh, lel, rel, lhip, lkn, rhip, rkn in keys:
+        c.k(f, "Root", loc=(0, rz, 0))  # bone-local Y is world up for the vertical root bone
+        c.k(f, "Waist", swing=wa, twist=0.25 * rhip / 1.7)
+        c.k(f, "Neck", swing=ne)
+        c.k(f, "LeftShoulder", swing=lsh)
+        c.k(f, "RightShoulder", swing=rsh)
+        c.k(f, "LeftElbow", swing=lel)
+        c.k(f, "RightElbow", swing=rel)
+        c.k(f, "LeftHip", swing=lhip)
+        c.k(f, "LeftKnee", swing=lkn)
+        c.k(f, "RightHip", swing=rhip)
+        c.k(f, "RightKnee", swing=rkn)
+        c.k(f, "RightAnkle", swing=0.3 * rhip / 1.7)
+    c.done()
+
+    # Cheer (1 s): crouch, jump with both arms up, land
+    c = BA.Clip(arm, "Cheer")
+    for f, z, a, kn in ((0, 0, 0, 0), (6, -0.5, 1.0, -0.8), (12, 1.4, 2.9, -0.3),
+                        (18, 1.0, 2.8, -0.5), (24, -0.3, 1.4, -0.6), (30, 0, 0, 0)):
+        c.k(f, "Root", loc=(0, z, 0))
+        c.k(f, "LeftShoulder", swing=a)
+        c.k(f, "RightShoulder", swing=a)
+        c.k(f, "LeftElbow", swing=0.3 * a / 2.9)
+        c.k(f, "RightElbow", swing=0.3 * a / 2.9)
+        c.k(f, "LeftHip", swing=-kn * 0.6)
+        c.k(f, "RightHip", swing=-kn * 0.6)
+        c.k(f, "LeftKnee", swing=kn)
+        c.k(f, "RightKnee", swing=kn)
+        c.k(f, "Neck", swing=-0.3 * a / 2.9)
+    c.done()
+    return arm
+
+
+def export_avatar_clips(arm):
+    scn = bpy.context.scene
+    clips = {}
+    for tr in tracks_of(arm):
+        act = tr.strips[0].action
+        activate(arm, act)
+        f0, f1 = (int(v) for v in act.frame_range)
+        joints = {}
+        for f in range(f0, f1 + 1):
+            scn.frame_set(f)
+            for pb in arm.pose.bones:
+                rot_w = (pb.matrix @ pb.bone.matrix_local.inverted()).to_3x3().normalized()
+                if pb.parent:
+                    par_w = (pb.parent.matrix @ pb.parent.bone.matrix_local.inverted()).to_3x3().normalized()
+                    rel = par_w.inverted() @ rot_w
+                else:
+                    rel = rot_w
+                if pb.parent is None:
+                    t = M3 @ (pb.head - pb.bone.head_local)
+                else:
+                    t = Vector((0, 0, 0))
+                joints.setdefault(pb.name, []).append(cf7(conv_rot(rel), t))
+        ident = [0, 0, 0, 0, 0, 0, 1]
+        joints = {k: v for k, v in joints.items() if any(
+            max(abs(a - b) for a, b in zip(s, ident)) > 1e-3 for s in v)}
+        clips[tr.name] = {"fps": 30, "n": f1 - f0 + 1, "len": (f1 - f0) / 30, "j": joints}
+        deactivate(arm)
+    return clips
+
+
+def export_ball_spin():
+    BA.build_ball()
+    ball = _exported["ball.glb"][0]
+    scn = bpy.context.scene
+    tr = tracks_of(ball)[0]
+    act = tr.strips[0].action
+    activate(ball, act)
+    f0, f1 = (int(v) for v in act.frame_range)
+    keys = []
+    for f in range(f0, f1 + 1):
+        scn.frame_set(f)
+        r = conv_rot(ball.matrix_world.to_3x3().normalized())
+        keys.append(cf7(r, Vector((0, 0, 0))))
+    deactivate(ball)
+    return {"fps": 30, "n": len(keys), "len": (f1 - f0) / 30, "k": keys}
+
+
+# ------------------------------------------------------------- Luau writer ---
+def lua(v, ind=0):
+    pad = "  " * ind
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        if isinstance(v, float) and v.is_integer():
+            return str(int(v))
+        return repr(round(v, 4)) if isinstance(v, float) else str(v)
+    if isinstance(v, str):
+        return '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(v, list):
+        if all(isinstance(x, (int, float)) for x in v):
+            return "{" + ",".join(lua(x) for x in v) + "}"
+        return "{\n" + "".join(pad + "  " + lua(x, ind + 1) + ",\n" for x in v) + pad + "}"
+    if isinstance(v, dict):
+        items = []
+        for k, x in v.items():
+            key = "[%d]" % k if isinstance(k, int) else ("%s" % k if str(k).isidentifier() else "[%s]" % lua(str(k)))
+            items.append(pad + "  " + key + " = " + lua(x, ind + 1) + ",\n")
+        return "{\n" + "".join(items) + pad + "}"
+    raise TypeError(type(v))
+
+
+def write_module(path, header, data):
+    with open(path, "w") as f:
+        f.write("-- GENERATED by kick-zoo/blender/export_roblox.py from the Blender scenes. Do not edit by hand.\n")
+        f.write("-- " + header + "\n")
+        f.write("return " + lua(data) + "\n")
+    print("wrote", path, os.path.getsize(path), "bytes")
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    models = {"animals": {}, "props": {}}
+    for key, fn in BA.ANIMALS.items():
+        arm = fn()
+        models["animals"][key] = export_rig(arm, ANIMAL_SCALE)
+    models["props"] = export_props()
+    write_module(os.path.join(OUT, "ModelData.lua"),
+                 "Parts: b=bone index (0 = model root), cf={x,y,z,qx,qy,qz,qw} rest CFrame, s=size, c=RGB, n=neon. "
+                 "Clips: t[bone] = per-sample delta CFrames (part CFrame = model * delta * rest).",
+                 models)
+
+    avatar = export_avatar_clips(build_r15())
+    anim = {"avatar": avatar, "ballSpin": export_ball_spin(), "kickContact": 12 / 30}
+    write_module(os.path.join(OUT, "AnimData.lua"),
+                 "avatar[clip].j[Motor6D name] = per-frame Motor6D.Transform {x,y,z,qx,qy,qz,qw} (R15).",
+                 anim)
+
+    # sanity check: at the strike frame the right hip must swing the leg forward (-Z in Roblox)
+    q = avatar["Kick"]["j"]["RightHip"][12]
+    rot = Quaternion((q[6], q[3], q[4], q[5])).to_matrix()
+    foot = rot @ Vector((0, -1, 0))
+    print("RightHip @strike: foot direction (Roblox axes) =", [round(v, 2) for v in foot])
+    assert foot.z < -0.5, "kick goes the wrong way"
+
+
+if __name__ == "__main__":
+    main()

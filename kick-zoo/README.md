@@ -1,5 +1,8 @@
 # Kick Zoo ⚽🐾
 
+> **Roblox version:** see [`roblox/`](roblox/README.md). Open `roblox/KickZoo.rbxlx` in Roblox Studio.
+> The rest of this page describes the browser (three.js) version.
+
 A 3D browser game: time the power meter, kick the ball as far as you can, and
 whatever animal catches it joins your zoo and earns you money every second.
 Spend the money on upgrades to kick further, into new zones with rarer animals.

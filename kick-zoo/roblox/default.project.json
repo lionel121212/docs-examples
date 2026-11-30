@@ -1,0 +1,17 @@
+{
+  "name": "KickZoo",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "KickZoo": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "KickZooServer": { "$path": "src/server/KickZooServer.server.lua" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "KickZooClient": { "$path": "src/client/KickZooClient.client.lua" }
+      }
+    }
+  }
+}

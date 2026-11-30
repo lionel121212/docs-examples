@@ -1,0 +1,187 @@
+-- Kick Zoo: builds the Blender-made block models out of Parts and plays their
+-- Blender animation clips (exported by blender/export_roblox.py into ModelData).
+--
+-- Every part is anchored and follows one Blender bone:
+--   part.CFrame = rig.CFrame * boneDelta(clip, time) * part.rest
+local BlockRig = {}
+BlockRig.__index = BlockRig
+
+local IDENTITY = CFrame.new()
+local live = {}
+
+local function toCF(t)
+	return CFrame.new(t[1], t[2], t[3], t[4], t[5], t[6], t[7])
+end
+BlockRig.toCF = toCF
+
+local function makePart(p, parent)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Size = Vector3.new(math.max(p.s[1], 0.05), math.max(p.s[2], 0.05), math.max(p.s[3], 0.05))
+	part.Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3])
+	part.Material = p.n and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	part.Parent = parent
+	return part
+end
+
+-- A model that never moves (trees, rocks...).
+function BlockRig.buildStatic(data, cframe, parent, name)
+	local model = Instance.new("Model")
+	model.Name = name or "Prop"
+	for _, p in ipairs(data.parts) do
+		local part = makePart(p, model)
+		part.CFrame = cframe * toCF(p.cf)
+	end
+	model.Parent = parent
+	return model
+end
+
+-- Convert a clip's sample lists to CFrames once, the first time it is used.
+local function prepare(clip)
+	if clip._cf then
+		return clip._cf
+	end
+	local out = {}
+	for bone, samples in pairs(clip.t) do
+		local list = {}
+		for i, s in ipairs(samples) do
+			list[i] = toCF(s)
+		end
+		out[bone] = list
+	end
+	clip._cf = out
+	return out
+end
+
+local function sample(clip, bone, time)
+	local tracks = prepare(clip)
+	local list = tracks[bone]
+	if not list then
+		return IDENTITY
+	end
+	local f = time * clip.fps
+	local i = math.floor(f)
+	local a = f - i
+	local n = #list
+	local c1 = list[math.clamp(i + 1, 1, n)]
+	local c2 = list[math.clamp(i + 2, 1, n)]
+	return c1:Lerp(c2, a)
+end
+
+-- An animated model (animals).
+function BlockRig.new(data, parent, name)
+	local self = setmetatable({}, BlockRig)
+	self.data = data
+	self.model = Instance.new("Model")
+	self.model.Name = name or "Rig"
+	self.parts = {}
+	self.rest = {}
+	self.bone = {}
+	self.cframes = {}
+	for i, p in ipairs(data.parts) do
+		self.parts[i] = makePart(p, self.model)
+		self.rest[i] = toCF(p.cf)
+		self.bone[i] = p.b
+		self.cframes[i] = self.rest[i]
+	end
+	self.CFrame = IDENTITY
+	self.model.Parent = parent
+	self.cur = nil
+	self.prev = nil
+	live[self] = true
+	self:update(0)
+	return self
+end
+
+function BlockRig:setCFrame(cf)
+	self.CFrame = cf
+end
+
+-- opts: loop (default true), fade (seconds), speed
+function BlockRig:play(name, opts)
+	opts = opts or {}
+	local clip = self.data.clips[name]
+	if not clip then
+		return
+	end
+	local fade = opts.fade or 0.15
+	if self.cur and fade > 0 then
+		self.prev = { clip = self.cur.clip, time = self.cur.time, loop = self.cur.loop, speed = self.cur.speed }
+		self.fade = fade
+		self.fadeT = 0
+	else
+		self.prev = nil
+	end
+	self.cur = { clip = clip, time = 0, loop = opts.loop ~= false, speed = opts.speed or 1, name = name }
+end
+
+function BlockRig:isPlaying(name)
+	return self.cur ~= nil and self.cur.name == name and (self.cur.loop or self.cur.time < self.cur.clip.len)
+end
+
+local function advance(state, dt)
+	state.time = state.time + dt * state.speed
+	local len = state.clip.len
+	if state.loop and len > 0 then
+		state.time = state.time % len
+	elseif state.time > len then
+		state.time = len
+	end
+end
+
+function BlockRig:update(dt)
+	local boneCF = {}
+	local cur, prev = self.cur, self.prev
+	if cur then
+		advance(cur, dt)
+	end
+	local w = 1
+	if prev then
+		advance(prev, dt)
+		self.fadeT = self.fadeT + dt
+		w = math.clamp(self.fadeT / self.fade, 0, 1)
+		if w >= 1 then
+			self.prev = nil
+			prev = nil
+		end
+	end
+	for i = 1, #self.parts do
+		local b = self.bone[i]
+		local d = boneCF[b]
+		if d == nil then
+			if b == 0 or not cur then
+				d = IDENTITY
+			else
+				d = sample(cur.clip, b, cur.time)
+				if prev then
+					d = sample(prev.clip, b, prev.time):Lerp(d, w)
+				end
+			end
+			boneCF[b] = d
+		end
+		self.cframes[i] = self.CFrame * d * self.rest[i]
+	end
+	workspace:BulkMoveTo(self.parts, self.cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+function BlockRig:destroy()
+	live[self] = nil
+	self.model:Destroy()
+end
+
+function BlockRig.stepAll(dt)
+	for rig in pairs(live) do
+		if rig.model.Parent then
+			rig:update(dt)
+		else
+			live[rig] = nil
+		end
+	end
+end
+
+return BlockRig
