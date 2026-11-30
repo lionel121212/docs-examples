@@ -167,6 +167,55 @@ local function showTitle(tier, name, color)
 	end)
 end
 
+--------------------------------------------------- movie mode for the screen
+-- hide the game buttons and slide in black movie bars
+local hiddenGuis = {}
+local barsGui
+local function movieMode(on)
+	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if not pg then
+		return
+	end
+	if on then
+		for _, g in ipairs(pg:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled and g.Name ~= "KickZooCineTitle" and g.Name ~= "KickZooCineBars" then
+				g.Enabled = false
+				table.insert(hiddenGuis, g)
+			end
+		end
+		if not barsGui then
+			barsGui = Instance.new("ScreenGui")
+			barsGui.Name = "KickZooCineBars"
+			barsGui.IgnoreGuiInset = true
+			barsGui.DisplayOrder = 40
+			for _, top in ipairs({ true, false }) do
+				local b = Instance.new("Frame")
+				b.Name = top and "Top" or "Bottom"
+				b.BorderSizePixel = 0
+				b.BackgroundColor3 = Color3.new(0, 0, 0)
+				b.Size = UDim2.fromScale(1, 0.12)
+				b.Position = UDim2.fromScale(0, top and -0.12 or 1)
+				b.Parent = barsGui
+			end
+		end
+		barsGui.Parent = pg
+		TweenService:Create(barsGui.Top, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(0, 0) }):Play()
+		TweenService:Create(barsGui.Bottom, TweenInfo.new(0.5, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(0, 0.88) }):Play()
+	else
+		for _, g in ipairs(hiddenGuis) do
+			if g.Parent then
+				g.Enabled = true
+			end
+		end
+		table.clear(hiddenGuis)
+		if barsGui then
+			barsGui.Top.Position = UDim2.fromScale(0, -0.12)
+			barsGui.Bottom.Position = UDim2.fromScale(0, 1)
+			barsGui.Parent = nil
+		end
+	end
+end
+
 ----------------------------------------------------------------- the show
 -- opts: animal (id), scale (number), animalScale, parent (Instance), tier, title, color,
 -- hooks = { flash(Color3) }
@@ -178,6 +227,7 @@ function Cinematic.play(name, origin, opts)
 	end
 	local s = opts.scale or 1
 	local hooks = opts.hooks or {}
+	movieMode(true)
 	local folder = Instance.new("Folder")
 	folder.Name = "Cinematic_" .. name
 	folder.Parent = opts.parent or workspace
@@ -369,6 +419,7 @@ function Cinematic.stop()
 	end
 	Cinematic.camera = nil
 	Cinematic.resetSky()
+	movieMode(false)
 end
 
 return Cinematic

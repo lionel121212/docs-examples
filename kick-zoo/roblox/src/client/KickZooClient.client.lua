@@ -1406,7 +1406,6 @@ local function onLanded(f)
 				popup.Visible = false
 				nameCover.Visible = false
 				camMode = "cine"
-				setBars(true)
 				local e = EPIC[result.animal]
 				local len = Cin.play(cineName, CFrame.new(animalPos) * CFrame.Angles(0, math.pi, 0), {
 					animal = result.animal,
