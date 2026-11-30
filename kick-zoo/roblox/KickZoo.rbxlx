@@ -34814,8 +34814,8 @@ Config.ANIMALS = {
 	-- base/palette: a recolored copy of another animal's model (see EggPets.lua)
 	{ id = "shadow_wolf",    name = "Shadow Wolf",    zone = "egg", odds = 2,  chance = 50, boost = 0.2, income = 100,  power = 1,  ability = "shadow",    base = "crystal_wolf", palette = { { 18, 8, 32 },   { 150, 70, 235 } } },
 	{ id = "golden_lion",    name = "Golden Lion",    zone = "egg", odds = 3,  chance = 30, boost = 0.4, income = 300,  power = 2,  ability = "midas",     base = "lion",         palette = { { 130, 80, 0 },  { 255, 230, 100 } } },
-	{ id = "galaxy_unicorn", name = "Galaxy Unicorn", zone = "egg", odds = 7,  chance = 15, boost = 0.8, income = 1000, power = 5,  ability = "starluck",  base = "unicorn",      palette = { { 25, 20, 95 },  { 255, 120, 235 } } },
-	{ id = "celestial_dragon", name = "Celestial Dragon", zone = "egg", odds = 20, chance = 5, boost = 1.0, income = 3000, power = 10, ability = "celestial", base = "dragon", palette = { { 170, 120, 20 }, { 255, 255, 235 } }, eggGiant = true },
+	{ id = "galaxy_unicorn", name = "Galaxy Unicorn", zone = "egg", odds = 7,  chance = 15, boost = 0.8, income = 1000, power = 5,  ability = "starluck",  base = "unicorn",      palette = { { 40, 20, 140 }, { 255, 110, 220 } } },
+	{ id = "celestial_dragon", name = "Celestial Dragon", zone = "egg", odds = 20, chance = 5, boost = 1.0, income = 3000, power = 10, ability = "celestial", base = "dragon", palette = { { 235, 160, 30 }, { 255, 250, 210 } }, eggGiant = true },
 }
 
 Config.ABILITIES = {
@@ -35148,8 +35148,9 @@ function EggPets.recolor(model, palette)
 	for _, p in ipairs(m.parts) do
 		local r, g, b = p.c[1], p.c[2], p.c[3]
 		local lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-		if lum > 0.1 and lum < 0.93 then
-			local t = math.clamp((lum - 0.1) / 0.75, 0, 1)
+		local tiny = math.max(p.s[1], p.s[2], p.s[3]) < 0.45 -- eyes and other small details keep their color
+		if not (tiny and (lum <= 0.1 or lum >= 0.9)) then
+			local t = math.clamp((lum - 0.05) / 0.9, 0, 1)
 			p.c = {
 				math.floor(dark[1] + (light[1] - dark[1]) * t + 0.5),
 				math.floor(dark[2] + (light[2] - dark[2]) * t + 0.5),

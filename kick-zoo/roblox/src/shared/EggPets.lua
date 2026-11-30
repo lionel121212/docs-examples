@@ -24,8 +24,9 @@ function EggPets.recolor(model, palette)
 	for _, p in ipairs(m.parts) do
 		local r, g, b = p.c[1], p.c[2], p.c[3]
 		local lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
-		if lum > 0.1 and lum < 0.93 then
-			local t = math.clamp((lum - 0.1) / 0.75, 0, 1)
+		local tiny = math.max(p.s[1], p.s[2], p.s[3]) < 0.45 -- eyes and other small details keep their color
+		if not (tiny and (lum <= 0.1 or lum >= 0.9)) then
+			local t = math.clamp((lum - 0.05) / 0.9, 0, 1)
 			p.c = {
 				math.floor(dark[1] + (light[1] - dark[1]) * t + 0.5),
 				math.floor(dark[2] + (light[2] - dark[2]) * t + 0.5),

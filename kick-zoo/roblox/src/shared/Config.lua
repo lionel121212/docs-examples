@@ -142,8 +142,8 @@ Config.ANIMALS = {
 	-- base/palette: a recolored copy of another animal's model (see EggPets.lua)
 	{ id = "shadow_wolf",    name = "Shadow Wolf",    zone = "egg", odds = 2,  chance = 50, boost = 0.2, income = 100,  power = 1,  ability = "shadow",    base = "crystal_wolf", palette = { { 18, 8, 32 },   { 150, 70, 235 } } },
 	{ id = "golden_lion",    name = "Golden Lion",    zone = "egg", odds = 3,  chance = 30, boost = 0.4, income = 300,  power = 2,  ability = "midas",     base = "lion",         palette = { { 130, 80, 0 },  { 255, 230, 100 } } },
-	{ id = "galaxy_unicorn", name = "Galaxy Unicorn", zone = "egg", odds = 7,  chance = 15, boost = 0.8, income = 1000, power = 5,  ability = "starluck",  base = "unicorn",      palette = { { 25, 20, 95 },  { 255, 120, 235 } } },
-	{ id = "celestial_dragon", name = "Celestial Dragon", zone = "egg", odds = 20, chance = 5, boost = 1.0, income = 3000, power = 10, ability = "celestial", base = "dragon", palette = { { 170, 120, 20 }, { 255, 255, 235 } }, eggGiant = true },
+	{ id = "galaxy_unicorn", name = "Galaxy Unicorn", zone = "egg", odds = 7,  chance = 15, boost = 0.8, income = 1000, power = 5,  ability = "starluck",  base = "unicorn",      palette = { { 40, 20, 140 }, { 255, 110, 220 } } },
+	{ id = "celestial_dragon", name = "Celestial Dragon", zone = "egg", odds = 20, chance = 5, boost = 1.0, income = 3000, power = 10, ability = "celestial", base = "dragon", palette = { { 235, 160, 30 }, { 255, 250, 210 } }, eggGiant = true },
 }
 
 Config.ABILITIES = {
