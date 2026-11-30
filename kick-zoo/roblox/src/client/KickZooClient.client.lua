@@ -1647,7 +1647,7 @@ local GUIDE = {
 	kick = Config.PADS[myBase],
 	pen = (atBase(Config.BASE_PEN_MIN) + atBase(Config.BASE_PEN_MAX)) / 2,
 	tread = atBase(Config.BASE_TREAD),
-	shop = Vector3.new(-14, 0, Config.PLAZA_Z + 10),
+	shop = Vector3.new(-16, 0, Config.PLAZA_Z + 3),
 }
 local guideMarker = new("Part", { Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(1, 1, 1), Parent = fx })
 local markerGui = new("BillboardGui", { Size = UDim2.fromOffset(70, 70), AlwaysOnTop = true, Adornee = guideMarker, Enabled = false, Parent = gui })

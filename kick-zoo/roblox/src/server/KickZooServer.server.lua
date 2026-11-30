@@ -130,7 +130,7 @@ end
 
 -- a cute house on the plaza (made in Blender: blender/house.py)
 local function buildHouse(world)
-	local cf = CFrame.new(-56, 0, Config.PLAZA_Z + 6) * CFrame.Angles(0, math.pi, 0)
+	local cf = CFrame.new(-Config.FIELD_WIDTH / 2 - 26, 0, Config.PLAZA_Z + 4) * CFrame.Angles(0, -math.pi / 2, 0)
 	BlockRig.buildStatic(HouseData, cf, world, "House", { collide = true, studs = true })
 end
 
@@ -207,36 +207,73 @@ local function fence(parent, a, b, gap)
 	end
 end
 
--- a market stall with a striped awning
-local function stall(parent, cf, colorA, colorB, title, promptName, actionText)
+-- a shop booth: platform, back wall, counter with things on display, striped
+-- awning, a big glowing sign and two lamps. Its front (where you stand) is -Z.
+local function stall(parent, cf, colorA, colorB, title, promptName, actionText, kind)
 	local m = Instance.new("Model")
 	m.Name = title .. "Stall"
 	m.Parent = parent
-	brick("Counter", Vector3.new(10, 3.4, 3.4), cf * CFrame.new(0, 1.7, 0), WOOD, m).CanCollide = true
-	brick("CounterTop", Vector3.new(10.6, 0.6, 4), cf * CFrame.new(0, 3.7, 0), WOOD2, m)
-	for _, x in ipairs({ -4.8, 4.8 }) do
-		for _, z in ipairs({ -1.4, 1.4 }) do
-			brick("Pole", Vector3.new(0.8, 9, 0.8), cf * CFrame.new(x, 4.5, z), WOOD2, m)
+	local dark = colorA:Lerp(Color3.new(0, 0, 0), 0.35)
+	brick("Floor", Vector3.new(20, 1, 15), cf * CFrame.new(0, 0.5, 1.5), dark, m)
+	brick("BackWall", Vector3.new(18, 11, 1), cf * CFrame.new(0, 6.5, 8), colorA, m)
+	for i = -2, 2 do
+		brick("WallStripe", Vector3.new(1.4, 11, 1.1), cf * CFrame.new(i * 3.6, 6.5, 8), colorB, m)
+	end
+	local counter = brick("Counter", Vector3.new(15, 3.4, 3), cf * CFrame.new(0, 2.7, -2), WOOD, m)
+	counter.CanCollide = true
+	brick("CounterTop", Vector3.new(15.6, 0.6, 3.6), cf * CFrame.new(0, 4.7, -2), WOOD2, m)
+	for _, x in ipairs({ -8.6, 8.6 }) do
+		brick("Pole", Vector3.new(1, 11, 1), cf * CFrame.new(x, 6.5, -4.5), WOOD2, m)
+	end
+	for i = 0, 10 do
+		local x = -8.8 + i * 1.6
+		local c = (i % 2 == 0) and colorA or colorB
+		local stripe = brick("Awning", Vector3.new(1.6, 0.5, 14), cf * CFrame.new(x + 0.8, 12.6, 1.2) * CFrame.Angles(math.rad(10), 0, 0), c, m)
+		stripe.CanCollide = false
+		brick("Valance", Vector3.new(1.6, 1.4, 0.4), cf * CFrame.new(x + 0.8, 11.3, -5.8), c, m)
+	end
+	-- big glowing sign on top
+	local sign = brick("Sign", Vector3.new(15, 4.4, 1), cf * CFrame.new(0, 16.4, -3), Color3.fromRGB(35, 35, 48), m)
+	local lbl = signText(sign, Enum.NormalId.Front, title, nil, Color3.new(1, 1, 1))
+	lbl.Font = Enum.Font.LuckiestGuy
+	signText(sign, Enum.NormalId.Back, title, nil, Color3.new(1, 1, 1)).Font = Enum.Font.LuckiestGuy
+	for _, e in ipairs({ { 0, 2.4, 15.6, 0.4 }, { 0, -2.4, 15.6, 0.4 }, { -7.8, 0, 0.4, 5.2 }, { 7.8, 0, 0.4, 5.2 } }) do
+		block("SignGlow", Vector3.new(e[3], e[4], 1.2), cf * CFrame.new(e[1], 16.4 + e[2], -3), colorA:Lerp(Color3.new(1, 1, 1), 0.3), m, Enum.Material.Neon)
+	end
+	-- lamps
+	for _, x in ipairs({ -11, 11 }) do
+		brick("LampPost", Vector3.new(0.8, 9, 0.8), cf * CFrame.new(x, 4.5, -6), Color3.fromRGB(60, 60, 70), m)
+		local bulb = block("Bulb", Vector3.new(1.8, 1.8, 1.8), cf * CFrame.new(x, 9.6, -6), Color3.fromRGB(255, 240, 180), m, Enum.Material.Neon)
+		bulb.Shape = Enum.PartType.Ball
+		local l = Instance.new("PointLight")
+		l.Range = 16
+		l.Brightness = 1.5
+		l.Color = Color3.fromRGB(255, 230, 170)
+		l.Parent = bulb
+	end
+	-- things on display
+	if kind == "balls" then
+		for i, b in ipairs(Config.BALLS) do
+			local ball = block("ShowBall", Vector3.new(1.8, 1.8, 1.8), cf * CFrame.new(-6 + (i - 1) * 2.4, 5.9, -2), b.color, m, b.neon and Enum.Material.Neon or Enum.Material.SmoothPlastic)
+			ball.Shape = Enum.PartType.Ball
+		end
+	else
+		for i, c in ipairs({ Color3.fromRGB(255, 90, 90), Color3.fromRGB(80, 200, 90), Color3.fromRGB(170, 90, 255), Color3.fromRGB(255, 190, 40) }) do
+			local cfBox = cf * CFrame.new(-5.4 + (i - 1) * 3.6, 6.1, -2) * CFrame.Angles(0, (i % 2) * 0.4, 0)
+			brick("Gift", Vector3.new(2.2, 2.2, 2.2), cfBox, c, m)
+			block("Ribbon", Vector3.new(2.3, 2.3, 0.4), cfBox, Color3.new(1, 1, 1), m)
+			block("Ribbon", Vector3.new(0.4, 2.3, 2.3), cfBox, Color3.new(1, 1, 1), m)
 		end
 	end
-	for i = 0, 7 do
-		local x = -5.25 + i * 1.5
-		local stripe = brick("Awning", Vector3.new(1.5, 0.5, 6.2), cf * CFrame.new(x + 0.75, 9.6, -0.4) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and colorA or colorB, m)
-		brick("Valance", Vector3.new(1.5, 1.2, 0.4), cf * CFrame.new(x + 0.75, 9.3, -3.5), (i % 2 == 0) and colorA or colorB, m)
-		stripe.CanCollide = false
-	end
-	local sign = brick("Sign", Vector3.new(9, 2.6, 0.6), cf * CFrame.new(0, 11.8, 1), Color3.fromRGB(40, 40, 52), m)
-	signText(sign, Enum.NormalId.Front, title, nil, Color3.new(1, 1, 1))
-	signText(sign, Enum.NormalId.Back, title, nil, Color3.new(1, 1, 1))
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = promptName
 	prompt.ActionText = actionText
 	prompt.ObjectText = title
 	prompt.KeyboardKeyCode = Enum.KeyCode.R
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = m.Counter
+	prompt.Parent = counter
 	return m
 end
 
@@ -534,8 +571,8 @@ local function buildWorld()
 	-- the plaza behind the bases: shops, the house and the giant statues
 	buildHouse(world)
 	local PZ = Config.PLAZA_Z
-	stall(world, CFrame.new(-14, 0, PZ + 14) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
-	stall(world, CFrame.new(14, 0, PZ + 14) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls")
+	stall(world, CFrame.new(-16, 0, PZ + 10), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop", "shop")
+	stall(world, CFrame.new(16, 0, PZ + 10), Color3.fromRGB(255, 200, 40), Color3.fromRGB(232, 51, 59), "BALLS", "BallPrompt", "Buy balls", "balls")
 	-- animals face -Z; turn them to look at the plaza
 	giant(world, "dragon", CFrame.new(-110, 0, PZ + 12) * CFrame.Angles(0, math.rad(-40), 0), 6, Color3.fromRGB(255, 120, 40))
 	giant(world, "unicorn", CFrame.new(110, 0, PZ + 12) * CFrame.Angles(0, math.rad(40), 0), 6, Color3.fromRGB(190, 120, 255))

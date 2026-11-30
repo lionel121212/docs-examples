@@ -27,11 +27,12 @@ Config.BASE_TREAD = Vector3.new(-14, 0, 28)
 Config.BASE_PEN_MIN = Vector3.new(5, 0, 16)
 Config.BASE_PEN_MAX = Vector3.new(21, 0, 42)
 Config.BASE_SPAWN = Vector3.new(-4, 3, 46)
-Config.PLAZA_Z = 80              -- shops and the spawn are behind the bases
+Config.BASE_Z = 10               -- bases start this far back from the cliff edge
+Config.PLAZA_Z = 76              -- shops and the spawn are right behind the bases
 
 function Config.basePos(i, offset)
 	local b = Config.BASES[i] or Config.BASES[1]
-	return Vector3.new(b.x, 0, 0) + (offset or Vector3.new())
+	return Vector3.new(b.x, 0, Config.BASE_Z) + (offset or Vector3.new())
 end
 
 -- kick pads: one at the front of every base (they grow when you kick)
