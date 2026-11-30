@@ -30,8 +30,6 @@ local function makePart(p, parent, s, accent)
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Size = Vector3.new(math.max(p.s[1] * s, 0.05), math.max(p.s[2] * s, 0.05), math.max(p.s[3] * s, 0.05))
 	local key = p.c[1] .. "," .. p.c[2] .. "," .. p.c[3]
 	if accent and key == ACCENT then
@@ -39,22 +37,42 @@ local function makePart(p, parent, s, accent)
 	else
 		part.Color = Color3.fromRGB(p.c[1], p.c[2], p.c[3])
 	end
-	part.Material = p.n and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	part.Material = p.n and Enum.Material.Neon or Enum.Material.Plastic
+	-- toy-brick look: studs on the top and bottom of every block
+	part.TopSurface = Enum.SurfaceType.Studs
+	part.BottomSurface = Enum.SurfaceType.Inlet
 	part.Parent = parent
 	return part
 end
 
--- A model that never moves (trees, rocks, treadmills...). opts: accent (Color3), collide (bool)
+local STUD_FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
+
+-- give a part the blocky toy-brick look: plastic with studs on every face
+function BlockRig.studify(part)
+	if part.Material ~= Enum.Material.Neon then
+		part.Material = Enum.Material.Plastic
+	end
+	for _, f in ipairs(STUD_FACES) do
+		part[f] = Enum.SurfaceType.Studs
+	end
+end
+
+-- A model that never moves (trees, rocks, treadmills...).
+-- opts: accent (Color3), collide (bool), scale (number), studs (bool)
 function BlockRig.buildStatic(data, cframe, parent, name, opts)
 	opts = opts or {}
+	local s = opts.scale or 1
 	local model = Instance.new("Model")
 	model.Name = name or "Prop"
 	for _, p in ipairs(data.parts) do
-		local part = makePart(p, model, 1, opts.accent)
-		part.CFrame = cframe * toCF(p.cf)
+		local part = makePart(p, model, s, opts.accent)
+		part.CFrame = cframe * scaled(toCF(p.cf), s)
 		if opts.collide then
 			part.CanCollide = true
 			part.CanQuery = true
+		end
+		if opts.studs then
+			BlockRig.studify(part)
 		end
 	end
 	model.Parent = parent

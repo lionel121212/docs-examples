@@ -10,7 +10,7 @@ Config.MAX_DISTANCE = 815
 Config.PET_SCALE = 0.55          -- pets that follow you are smaller than in the zoo
 
 Config.ZONES = {
-	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  material = "Grass",       color = Color3.fromRGB(96, 196, 72),  props = { "Tree", "Bush" } },
+	{ id = "meadow", name = "Meadow", from = 0,   to = 80,  material = "Grass",       color = Color3.fromRGB(104, 228, 48),  props = { "Tree", "Bush" } },
 	{ id = "desert", name = "Desert", from = 80,  to = 200, material = "Sand",        color = Color3.fromRGB(240, 207, 120), props = { "Cactus", "Skull" } },
 	{ id = "snow",   name = "Snow",   from = 200, to = 360, material = "Snow",        color = Color3.fromRGB(240, 248, 255), props = { "Pine", "SnowRock" } },
 	{ id = "lava",   name = "Lava",   from = 360, to = 560, material = "CrackedLava", color = Color3.fromRGB(110, 40, 30),   props = { "LavaRock" } },

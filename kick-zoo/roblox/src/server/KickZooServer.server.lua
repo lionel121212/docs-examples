@@ -84,7 +84,7 @@ local function buildTreadmills(world)
 	signText(title, Enum.NormalId.Front, "TREADMILLS", nil, Color3.new(1, 1, 1))
 	for i, t in ipairs(Config.TREADMILLS) do
 		local cf = CFrame.new(-37 + (i - 1) * 6.5, 0, 32)
-		local model = BlockRig.buildStatic(ModelData.props.Treadmill, cf, folder, "Treadmill_" .. t.id, { accent = t.color, collide = true })
+		local model = BlockRig.buildStatic(ModelData.props.Treadmill, cf, folder, "Treadmill_" .. t.id, { accent = t.color, collide = true, studs = true })
 		model:SetAttribute("Id", t.id)
 		-- invisible box used to find who is running on it
 		local zone = block("RunZone", Vector3.new(4.5, 6, 9.5), cf * CFrame.new(0, 3.9, 0.1), Color3.new(1, 1, 1), model)
@@ -117,7 +117,179 @@ end
 -- a cute house next to the zoo pen (made in Blender: blender/house.py)
 local function buildHouse(world)
 	local cf = CFrame.new(58, 0, 26) * CFrame.Angles(0, math.pi / 2, 0)
-	BlockRig.buildStatic(HouseData, cf, world, "House", { collide = true })
+	BlockRig.buildStatic(HouseData, cf, world, "House", { collide = true, studs = true })
+end
+
+-------------------------------------------------------------- toy-brick look
+local LIME = Color3.fromRGB(104, 228, 48)
+local LIME2 = Color3.fromRGB(84, 204, 36)
+local DIRT = Color3.fromRGB(158, 100, 54)
+local DIRT2 = Color3.fromRGB(134, 82, 42)
+local WOOD = Color3.fromRGB(212, 156, 84)
+local WOOD2 = Color3.fromRGB(170, 116, 58)
+
+local function brick(name, size, cframe, color, parent)
+	local p = block(name, size, cframe, color, parent, Enum.Material.Plastic)
+	BlockRig.studify(p)
+	return p
+end
+
+-- a dirt cliff with a grass top and grass "drips" down its face.
+-- side = +1: the cliff is on the +X side of x (its inner face looks at -X); -1 the opposite.
+-- axis = "Z" runs along Z, "X" runs along X (then side is +1 for +Z)
+local function cliffRow(parent, rng, along0, along1, inner, side, axis)
+	local seg = 16
+	local a = along0
+	while a < along1 do
+		local len = math.min(seg, along1 - a)
+		local h = 18 + rng:NextInteger(0, 3) * 5
+		local mid = a + len / 2
+		local depth = 14
+		local function at(off, y)
+			if axis == "Z" then
+				return CFrame.new(inner + side * off, y, mid)
+			end
+			return CFrame.new(mid, y, inner + side * off)
+		end
+		local function sz(d, hh, l)
+			if axis == "Z" then
+				return Vector3.new(d, hh, l)
+			end
+			return Vector3.new(l, hh, d)
+		end
+		brick("Cliff", sz(depth, h, len), at(depth / 2, h / 2 - 1), (rng:NextNumber() < 0.5) and DIRT or DIRT2, parent)
+		brick("CliffGrass", sz(depth + 1, 3, len + 0.2), at(depth / 2 - 0.5, h - 1 + 1.5), LIME, parent)
+		for _ = 1, rng:NextInteger(1, 3) do
+			local dl = rng:NextInteger(2, 4)
+			local dh = rng:NextInteger(2, 6)
+			local off = rng:NextNumber() * (len - dl) - (len - dl) / 2
+			local cf = at(-0.3, h - 1 - dh / 2)
+			if axis == "Z" then
+				cf = cf * CFrame.new(0, 0, off)
+			else
+				cf = cf * CFrame.new(off, 0, 0)
+			end
+			brick("Drip", sz(1.2, dh, dl), cf, LIME, parent)
+		end
+		a = a + len
+	end
+end
+
+-- wooden fence from a to b (on the ground)
+local function fence(parent, a, b, gap)
+	gap = gap or 5
+	local d = b - a
+	local len = d.Magnitude
+	local dir = d.Unit
+	local n = math.max(1, math.floor(len / gap + 0.5))
+	for i = 0, n do
+		local p = a + dir * (len * i / n)
+		brick("FencePost", Vector3.new(1.2, 4.4, 1.2), CFrame.lookAt(p + Vector3.new(0, 2.2, 0), p + Vector3.new(0, 2.2, 0) + dir), WOOD2, parent).CanCollide = true
+	end
+	for _, y in ipairs({ 1.6, 3.3 }) do
+		local mid = a + d / 2 + Vector3.new(0, y, 0)
+		brick("FenceRail", Vector3.new(0.6, 0.8, len), CFrame.lookAt(mid, mid + dir), WOOD, parent).CanCollide = true
+	end
+end
+
+-- yellow chevrons on the ground showing where to go
+local function arrows(parent, from, to)
+	local d = to - from
+	local dir = Vector3.new(d.X, 0, d.Z).Unit
+	local n = math.floor(d.Magnitude / 3)
+	for i = 0, n do
+		local pos = from + dir * (i * 3) + Vector3.new(0, 0.12, 0)
+		local cf = CFrame.lookAt(pos, pos + dir)
+		for _, s in ipairs({ -1, 1 }) do
+			local bar = block("Arrow", Vector3.new(0.7, 0.15, 1.9), cf * CFrame.new(s * 0.55, 0, 0) * CFrame.Angles(0, s * math.rad(45), 0), Color3.fromRGB(255, 214, 10), parent, Enum.Material.Neon)
+			bar.CanCollide = false
+			bar.CanQuery = false
+			bar.CanTouch = false
+		end
+	end
+end
+
+-- a market stall with a striped awning
+local function stall(parent, cf, colorA, colorB, title, promptName, actionText)
+	local m = Instance.new("Model")
+	m.Name = title .. "Stall"
+	m.Parent = parent
+	brick("Counter", Vector3.new(10, 3.4, 3.4), cf * CFrame.new(0, 1.7, 0), WOOD, m).CanCollide = true
+	brick("CounterTop", Vector3.new(10.6, 0.6, 4), cf * CFrame.new(0, 3.7, 0), WOOD2, m)
+	for _, x in ipairs({ -4.8, 4.8 }) do
+		for _, z in ipairs({ -1.4, 1.4 }) do
+			brick("Pole", Vector3.new(0.8, 9, 0.8), cf * CFrame.new(x, 4.5, z), WOOD2, m)
+		end
+	end
+	for i = 0, 7 do
+		local x = -5.25 + i * 1.5
+		local stripe = brick("Awning", Vector3.new(1.5, 0.5, 6.2), cf * CFrame.new(x + 0.75, 9.6, -0.4) * CFrame.Angles(math.rad(-14), 0, 0), (i % 2 == 0) and colorA or colorB, m)
+		brick("Valance", Vector3.new(1.5, 1.2, 0.4), cf * CFrame.new(x + 0.75, 9.3, -3.5), (i % 2 == 0) and colorA or colorB, m)
+		stripe.CanCollide = false
+	end
+	local sign = brick("Sign", Vector3.new(9, 2.6, 0.6), cf * CFrame.new(0, 11.8, 1), Color3.fromRGB(40, 40, 52), m)
+	signText(sign, Enum.NormalId.Front, title, nil, Color3.new(1, 1, 1))
+	signText(sign, Enum.NormalId.Back, title, nil, Color3.new(1, 1, 1))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = promptName
+	prompt.ActionText = actionText
+	prompt.ObjectText = title
+	prompt.KeyboardKeyCode = Enum.KeyCode.R
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = m.Counter
+	return m
+end
+
+-- a giant glowing statue of one of our animals, made of bricks
+local function giant(parent, id, cf, scale, glow)
+	local data = ModelData.animals[id]
+	brick("GiantBase", Vector3.new(26, 3, 26), cf * CFrame.new(0, 1.5, 0), Color3.fromRGB(70, 74, 92), parent)
+	local model = BlockRig.buildStatic(data, cf * CFrame.new(0, 3, 0), parent, "Giant_" .. id, { scale = scale, collide = true, studs = true })
+	local top
+	for _, part in ipairs(model:GetChildren()) do
+		if part:IsA("BasePart") then
+			if not top or part.Position.Y > top.Position.Y then
+				top = part
+			end
+			if part.Material == Enum.Material.Neon or part.Size.Magnitude < 2.5 * scale then
+				local light = Instance.new("PointLight")
+				light.Color = glow
+				light.Brightness = 1.5
+				light.Range = 14
+				light.Parent = part
+			end
+		end
+	end
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(glow)
+	sparkle.LightEmission = 1
+	sparkle.Rate = 12
+	sparkle.Lifetime = NumberRange.new(1.5, 2.5)
+	sparkle.Speed = NumberRange.new(2, 5)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Size = NumberSequence.new(1.2)
+	sparkle.Parent = top
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(260, 60)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+	bb.MaxDistance = 300
+	bb.Adornee = top
+	bb.Parent = model
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.fromScale(1, 1)
+	lbl.BackgroundTransparency = 1
+	lbl.Font = Enum.Font.LuckiestGuy
+	lbl.TextScaled = true
+	lbl.TextColor3 = glow
+	lbl.Text = "GIANT " .. string.upper(Config.ANIMAL_BY_ID[id].name)
+	lbl.Parent = bb
+	local st = Instance.new("UIStroke")
+	st.Thickness = 3
+	st.Parent = lbl
+	return model
 end
 
 local function buildWorld()
@@ -125,54 +297,80 @@ local function buildWorld()
 	world.Name = "KickZooWorld"
 	world.Parent = workspace
 	local W = Config.FIELD_WIDTH
+	local rng = Random.new(7)
+	local TILE = 10
 
-	-- start area + kick line
-	block("StartArea", Vector3.new(W, 1, 50), CFrame.new(0, -0.5, 25), Color3.fromRGB(110, 214, 90), world)
+	-- start area: lime checkerboard of studded bricks
+	for ix = 0, W / TILE - 1 do
+		for iz = 0, 5 - 1 do
+			local c = ((ix + iz) % 2 == 0) and LIME or LIME2
+			brick("StartArea", Vector3.new(TILE, 1, TILE), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, -0.5, TILE / 2 + iz * TILE), c, world)
+		end
+	end
 	block("KickLine", Vector3.new(W, 0.05, 1), CFrame.new(0, 0.03, 0), Color3.new(1, 1, 1), world, Enum.Material.Neon)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
 	spawn.CFrame = CFrame.new(0, 0.01, 24)
 	spawn.Color = Color3.fromRGB(255, 107, 26)
+	spawn.Material = Enum.Material.Plastic
+	spawn.TopSurface = Enum.SurfaceType.Studs
 	spawn.Duration = 0
 	spawn.Neutral = true
 	spawn.Parent = world
 
-	-- zones, striped like a football pitch
+	-- zones: checkerboards in each zone's colours
 	for _, z in ipairs(Config.ZONES) do
-		z.ground = z.ground or z.color
-		z.ground2 = z.ground2 or z.color:Lerp(Color3.new(1, 1, 1), 0.12)
+		local c1 = z.color
+		local c2 = z.color:Lerp(Color3.new(0, 0, 0), 0.12)
 		local len = z.to - z.from
-		local i = 0
-		for d = z.from, z.to - 1, 10 do
-			local l = math.min(10, z.to - d)
-			block("Ground", Vector3.new(W, 1, l), CFrame.new(0, -0.5, -(d + l / 2)), (i % 2 == 0) and z.ground2 or z.ground, world)
-			i = i + 1
+		local row = 0
+		for d = z.from, z.to - 1, TILE do
+			local l = math.min(TILE, z.to - d)
+			for ix = 0, W / TILE - 1 do
+				brick("Ground", Vector3.new(TILE, 1, l), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, -0.5, -(d + l / 2)), ((ix + row) % 2 == 0) and c1 or c2, world)
+			end
+			row = row + 1
 		end
 		for _, s in ipairs({ -1, 1 }) do
-			block("Side", Vector3.new(120, 1, len), CFrame.new(s * (W / 2 + 60), -0.6, -(z.from + len / 2)), z.ground:Lerp(Color3.new(0, 0, 0), 0.2), world)
+			brick("Side", Vector3.new(64, 1, len), CFrame.new(s * (W / 2 + 32), -0.6, -(z.from + len / 2)), c2:Lerp(Color3.new(0, 0, 0), 0.08), world)
 		end
 		if z.from > 0 then
 			for _, s in ipairs({ -1, 1 }) do
-				block("Post", Vector3.new(1, 16, 1), CFrame.new(s * 22, 8, -z.from), Color3.new(1, 1, 1), world)
+				brick("Post", Vector3.new(1.5, 16, 1.5), CFrame.new(s * 22, 8, -z.from), Color3.new(1, 1, 1), world)
 			end
-			local board = block("Banner", Vector3.new(45, 5, 0.6), CFrame.new(0, 15, -z.from), Color3.fromRGB(255, 107, 26), world)
+			local board = brick("Banner", Vector3.new(45, 5, 0.8), CFrame.new(0, 15, -z.from), Color3.fromRGB(255, 107, 26), world)
 			signText(board, Enum.NormalId.Back, z.name .. "  " .. z.from .. " m", nil, Color3.new(1, 1, 1))
 			signText(board, Enum.NormalId.Front, z.name, nil, Color3.new(1, 1, 1))
 		end
+		-- wooden fences along the field
+		for _, s in ipairs({ -1, 1 }) do
+			fence(world, Vector3.new(s * (W / 2 + 1), 0, -z.from), Vector3.new(s * (W / 2 + 1), 0, -z.to), 8)
+		end
 	end
-	block("SideStart", Vector3.new(120, 1, 50), CFrame.new(-(W / 2 + 60), -0.6, 25), Color3.fromRGB(76, 166, 59), world)
-	block("SideStart", Vector3.new(120, 1, 50), CFrame.new(W / 2 + 60, -0.6, 25), Color3.fromRGB(76, 166, 59), world)
+	for _, s in ipairs({ -1, 1 }) do
+		brick("SideStart", Vector3.new(64, 1, 80), CFrame.new(s * (W / 2 + 32), -0.6, 40), LIME2, world)
+	end
+	brick("BackGround", Vector3.new(W, 1, 30), CFrame.new(0, -0.6, 65), LIME2, world)
+
+	-- dirt-and-grass cliffs all around
+	local cliffs = Instance.new("Folder")
+	cliffs.Name = "Cliffs"
+	cliffs.Parent = world
+	local EDGE = W / 2 + 64
+	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 80, EDGE, 1, "Z")
+	cliffRow(cliffs, rng, -Config.MAX_DISTANCE - 20, 80, -EDGE, -1, "Z")
+	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, 80, 1, "X")
+	cliffRow(cliffs, rng, -EDGE - 14, EDGE + 14, -Config.MAX_DISTANCE - 20, -1, "X")
 
 	-- distance markers every 50 m
 	for d = 50, 800, 50 do
 		block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.4
-		local sign = block("Marker", Vector3.new(5, 3, 0.4), CFrame.new(-W / 2 - 3, 2.5, -d), Color3.fromRGB(27, 42, 74), world)
+		local sign = brick("Marker", Vector3.new(5, 3, 0.6), CFrame.new(-W / 2 - 4, 2.5, -d), Color3.fromRGB(40, 40, 52), world)
 		signText(sign, Enum.NormalId.Back, d .. " m", nil, Color3.new(1, 1, 1))
 	end
 
 	-- Blender props along the sides
-	local rng = Random.new(7)
 	local props = Instance.new("Folder")
 	props.Name = "Props"
 	props.Parent = world
@@ -182,29 +380,53 @@ local function buildWorld()
 			for _, s in ipairs({ -1, 1 }) do
 				if rng:NextNumber() > 0.35 then
 					local name = z.props[rng:NextInteger(1, #z.props)]
-					local x = s * (W / 2 + 4 + rng:NextNumber() * 40)
-					BlockRig.buildStatic(ModelData.props[name], CFrame.new(x, 0, -d) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), props, name)
+					local x = s * (W / 2 + 6 + rng:NextNumber() * 50)
+					BlockRig.buildStatic(ModelData.props[name], CFrame.new(x, 0, -d) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), props, name, { studs = true })
 				end
 			end
 			d = d + 12 + rng:NextNumber() * 10
 		end
 	end
-	for i = 1, 10 do
-		local s = (i % 2 == 0) and 1 or -1
-		local z = 6 + i * 4
-		if not (s == 1 and math.abs(z - 26) < 13) then -- keep the house garden clear
-			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(s * (W / 2 + 6 + (i % 3) * 10), 0, z), props, "Tree")
-		end
+	for i = 1, 8 do
+		local x = -(W / 2 + 8 + (i % 3) * 14)
+		BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(x, 0, 2 + i * 8), props, "Tree", { studs = true })
 	end
 
+	-- the start area: treadmills, the shop stall, the house, giants and arrows
 	buildTreadmills(world)
 	buildHouse(world)
+	fence(world, Vector3.new(-40, 0, 40), Vector3.new(-8, 0, 40), 4)
+	stall(world, CFrame.new(-2, 0, 50) * CFrame.Angles(0, math.pi, 0), Color3.fromRGB(47, 140, 255), Color3.new(1, 1, 1), "SHOP", "ShopPrompt", "Open shop")
+	giant(world, "dragon", CFrame.new(-74, 0, 58) * CFrame.Angles(0, math.rad(-140), 0), 5, Color3.fromRGB(255, 120, 40))
+	giant(world, "unicorn", CFrame.new(84, 0, 60) * CFrame.Angles(0, math.rad(150), 0), 5, Color3.fromRGB(190, 120, 255))
+	local paths = Instance.new("Folder")
+	paths.Name = "Arrows"
+	paths.Parent = world
+	arrows(paths, Vector3.new(-6, 0, 24), Vector3.new(-22, 0, 24))
+	arrows(paths, Vector3.new(6, 0, 24), Vector3.new(16, 0, 24))
+	arrows(paths, Vector3.new(0, 0, 17), Vector3.new(0, 0, 3))
+	arrows(paths, Vector3.new(0, 0, 31), Vector3.new(0, 0, 44))
 
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 2.5
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
-	Lighting.FogEnd = 1400
+	-- bright, colourful light
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 3
+	Lighting.OutdoorAmbient = Color3.fromRGB(165, 165, 175)
+	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.FogEnd = 1500
 	Lighting.FogColor = Color3.fromRGB(170, 220, 255)
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Saturation = 0.25
+	cc.Contrast = 0.06
+	cc.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.35
+	bloom.Size = 18
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+	local clouds = Instance.new("Clouds")
+	clouds.Cover = 0.5
+	clouds.Density = 0.55
+	clouds.Parent = workspace.Terrain
 end
 buildWorld()
 
@@ -362,11 +584,11 @@ end
 
 task.spawn(function()
 	while true do
-		task.wait(0.5)
+		task.wait(1)
 		for player, p in pairs(profiles) do
 			local id = onTreadmill(player)
 			if id and p.treads[id] then
-				p.strength = p.strength + Config.TREADMILL_BY_ID[id].gain * 0.5
+				p.strength = p.strength + Config.TREADMILL_BY_ID[id].gain
 				player:SetAttribute("Strength", p.strength)
 			end
 		end

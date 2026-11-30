@@ -66,15 +66,24 @@ end
 local gui = new("ScreenGui", { Name = "KickZooUI", ResetOnSpawn = false, IgnoreGuiInset = false, Parent = player:WaitForChild("PlayerGui") })
 
 -- money chip
-local moneyChip = new("Frame", { Size = UDim2.fromOffset(190, 64), Position = UDim2.fromOffset(16, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
-local moneyLabel = label({ Text = "$0", Size = UDim2.new(1, -20, 0, 38), Position = UDim2.fromOffset(10, 2), TextColor3 = Color3.fromRGB(125, 255, 138), TextXAlignment = Enum.TextXAlignment.Left, Parent = moneyChip })
-local rateLabel = label({ Text = "+$0/s", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 40), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, Parent = moneyChip })
-local strChip = new("Frame", { Size = UDim2.fromOffset(190, 40), Position = UDim2.fromOffset(16, 82), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(14) })
-local strLabel = label({ Text = "Strength 0", Size = UDim2.new(1, -20, 0, 28), Position = UDim2.fromOffset(10, 6), TextColor3 = Color3.fromRGB(255, 170, 60), TextXAlignment = Enum.TextXAlignment.Left, Parent = strChip })
+-- stats, bottom left: big icon + big number
+local TITLE = Enum.Font.LuckiestGuy
+local function statRow(icon, color, y)
+	local row = new("Frame", { Size = UDim2.fromOffset(240, 52), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, y), BackgroundTransparency = 1, Parent = gui })
+	label({ Text = icon, Size = UDim2.fromOffset(48, 48), Position = UDim2.fromOffset(0, 2), StrokeT = 0, Parent = row })
+	return label({ Text = "0", Font = TITLE, Size = UDim2.new(1, -58, 0, 44), Position = UDim2.fromOffset(56, 4), TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 3, Parent = row })
+end
+local strLabel = statRow("💪", Color3.fromRGB(80, 200, 255), -86)
+local moneyLabel = statRow("💵", Color3.fromRGB(125, 255, 110), -30)
+local rateLabel = label({ Text = "+$0/s", Size = UDim2.fromOffset(200, 20), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 76, 1, -10), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 2, Parent = gui })
+
+
+
+
 local strGain = label({ Text = "", Size = UDim2.fromOffset(200, 36), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), TextColor3 = Color3.fromRGB(255, 170, 60), Visible = false, Parent = gui })
 
 -- what you carry (top right)
-local carryChip = new("Frame", { Size = UDim2.fromOffset(220, 92), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+local carryChip = new("Frame", { Size = UDim2.fromOffset(220, 92), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 150), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
 local carryLabel = label({ Text = "Carrying 0/3", Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, Parent = carryChip })
 local powerLabel = label({ Text = "Kick power x1", Size = UDim2.new(1, -110, 0, 20), Position = UDim2.fromOffset(10, 36), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(255, 225, 74), Parent = carryChip })
 local abilityLabel = label({ Text = "Pick up animals in your zoo!", Size = UDim2.new(1, -110, 0, 18), Position = UDim2.fromOffset(10, 60), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), Parent = carryChip })
@@ -87,7 +96,7 @@ local distLabel = label({ Text = "0 m", Size = UDim2.new(1, -16, 0, 40), Positio
 local zoneLabel = label({ Text = "Meadow", Size = UDim2.new(1, -16, 0, 18), Position = UDim2.fromOffset(8, 42), StrokeT = 1, Parent = distChip })
 
 -- power meter
-local meter = new("Frame", { Size = UDim2.new(0, 38, 0.42, 0), Position = UDim2.new(0, 24, 0.17, 0), BackgroundColor3 = WHITE, Parent = gui }, {
+local meter = new("Frame", { Size = UDim2.new(0, 38, 0.36, 0), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -36, 0.4, 0), BackgroundColor3 = WHITE, Parent = gui }, {
 	corner(19), stroke(3, WHITE),
 	new("UIGradient", { Rotation = -90, Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(232, 51, 59)),
@@ -103,10 +112,19 @@ label({ Text = "POWER", Size = UDim2.fromOffset(70, 20), AnchorPoint = Vector2.n
 
 -- buttons
 local bottom = new("Frame", { Size = UDim2.fromOffset(380, 84), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), BackgroundTransparency = 1, Parent = gui })
-local kickBtn = new("TextButton", { Text = "KICK!", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(220, 80), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 107, 26), AutoButtonColor = true, Parent = bottom }, { corner(22), stroke(4), new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }) })
-local zooBtn = new("TextButton", { Text = "ZOO", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(70, 70), Position = UDim2.fromOffset(0, 6), BackgroundColor3 = Color3.fromRGB(35, 179, 90), Parent = bottom }, { corner(18), stroke(3), new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }) })
-local upBtn = new("TextButton", { Text = "UPGRADE", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(70, 70), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Color3.fromRGB(47, 107, 255), Parent = bottom }, { corner(18), stroke(3), new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }) })
-local zooDot = new("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -10, 0, -8), BackgroundColor3 = Color3.fromRGB(255, 59, 59), Visible = false, Parent = zooBtn }, { corner(9), stroke(2, WHITE) })
+local kickBtn = new("TextButton", { Text = "KICK!", Font = TITLE, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(220, 80), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 107, 26), AutoButtonColor = true, Parent = bottom }, { corner(22), stroke(5, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10) }) })
+-- big square menu buttons on the left
+local function sideButton(icon, text, color, y)
+	local btn = new("TextButton", { Text = "", Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 18, 0.5, y), BackgroundColor3 = Color3.fromRGB(44, 44, 54), AutoButtonColor = true, Parent = gui }, { corner(20), stroke(4, Color3.new(0, 0, 0)) })
+	new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = color, Parent = btn }, { corner(16), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(170, 170, 170)) }) })
+	label({ Text = icon, Size = UDim2.new(1, -20, 1, -34), Position = UDim2.fromOffset(10, 6), StrokeT = 0, ZIndex = 2, Parent = btn })
+	label({ Text = text, Font = TITLE, Size = UDim2.new(1.3, 0, 0, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -30), StrokeT = 3, ZIndex = 3, Parent = btn })
+	return btn
+end
+local zooBtn = sideButton("🐾", "Zoo", Color3.fromRGB(120, 210, 255), -60)
+local upBtn = sideButton("🛒", "Shop", Color3.fromRGB(255, 120, 120), 60)
+
+local zooDot = new("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -12, 0, -6), BackgroundColor3 = Color3.fromRGB(255, 59, 59), Visible = false, Parent = zooBtn }, { corner(9), stroke(2, WHITE) })
 
 local hint = label({ Text = "Press KICK when the marker is at the top!", Size = UDim2.fromOffset(420, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Parent = gui })
 local message = label({ Text = "", Size = UDim2.fromOffset(460, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), TextColor3 = Color3.fromRGB(255, 225, 74), Visible = false, Parent = gui })
@@ -121,19 +139,23 @@ local popEarn = label({ Text = "", Size = UDim2.new(1, 0, 0, 26), Position = UDi
 
 -- panels
 local function panel(title)
-	local p = new("Frame", { Size = UDim2.fromScale(0.9, 0.78), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(31, 39, 71), Visible = false, ZIndex = 10, Parent = gui }, {
-		corner(22), stroke(3, Color3.fromRGB(59, 70, 119)), new("UISizeConstraint", { MaxSize = Vector2.new(560, 620) }),
+	local p = new("Frame", { Size = UDim2.fromScale(0.9, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(44, 46, 58), Visible = false, ZIndex = 10, Parent = gui }, {
+		corner(22), stroke(5, Color3.new(0, 0, 0)), new("UISizeConstraint", { MaxSize = Vector2.new(600, 640) }),
 	})
-	label({ Text = title, Size = UDim2.new(1, -90, 0, 40), Position = UDim2.fromOffset(18, 12), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 11, Parent = p })
-	local close = new("TextButton", { Text = "X", Font = FONT, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(44, 44), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), BackgroundColor3 = Color3.fromRGB(232, 51, 59), ZIndex = 11, Parent = p }, { corner(12), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
-	local list = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -76), Position = UDim2.fromOffset(12, 64), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 11, Parent = p })
+	local header = new("Frame", { Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = Color3.fromRGB(255, 160, 30), ZIndex = 11, Parent = p }, {
+		corner(22), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 215, 60), Color3.fromRGB(255, 140, 20)) }),
+	})
+	new("Frame", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 1, -22), BackgroundColor3 = Color3.fromRGB(255, 140, 20), BorderSizePixel = 0, ZIndex = 11, Parent = header })
+	label({ Text = title, Font = TITLE, Size = UDim2.new(1, -110, 0, 44), Position = UDim2.fromOffset(20, 12), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 3, ZIndex = 12, Parent = p })
+	local close = new("TextButton", { Text = "X", Font = TITLE, TextScaled = true, TextColor3 = WHITE, Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 7), BackgroundColor3 = Color3.fromRGB(232, 51, 59), ZIndex = 12, Parent = p }, { corner(12), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+	local list = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -84), Position = UDim2.fromOffset(12, 76), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 11, Parent = p })
 	close.Activated:Connect(function()
 		p.Visible = false
 	end)
 	return p, list
 end
 
-local upPanel, upList = panel("Upgrades")
+local upPanel, upList = panel("Shop")
 new("UIListLayout", { Padding = UDim.new(0, 10), Parent = upList })
 local zooPanel, zooList = panel("My Zoo")
 new("UIGridLayout", { CellSize = UDim2.fromOffset(150, 186), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = zooList })
@@ -333,16 +355,31 @@ end
 local pen = {}
 local penFolder = new("Folder", { Name = "MyZoo", Parent = fx })
 local function buildPenFence()
-	local c = Color3.new(1, 1, 1)
-	local function rail(size, pos)
-		new("Part", { Size = size, Position = pos, Color = c, Anchored = true, Material = Enum.Material.SmoothPlastic, Parent = penFolder })
+	local wood, wood2 = Color3.fromRGB(212, 156, 84), Color3.fromRGB(170, 116, 58)
+	local function brickPart(size, cf, color)
+		local p = new("Part", { Size = size, CFrame = cf, Color = color, Anchored = true, Material = Enum.Material.Plastic, TopSurface = Enum.SurfaceType.Studs, BottomSurface = Enum.SurfaceType.Inlet, Parent = penFolder })
+		return p
 	end
-	rail(Vector3.new(24, 1.2, 0.6), Vector3.new(29, 1.4, 8))
-	rail(Vector3.new(24, 1.2, 0.6), Vector3.new(29, 1.4, 44))
-	rail(Vector3.new(0.6, 1.2, 36), Vector3.new(41, 1.4, 26))
-	local sign = new("Part", { Size = Vector3.new(10, 3, 0.4), Position = Vector3.new(29, 4, 8), Color = Color3.fromRGB(35, 179, 90), Anchored = true, Parent = penFolder })
+	local function fenceLine(a, b)
+		local d = b - a
+		local n = math.floor(d.Magnitude / 4 + 0.5)
+		for i = 0, n do
+			local pos = a + d * (i / n)
+			brickPart(Vector3.new(1.2, 4.4, 1.2), CFrame.new(pos + Vector3.new(0, 2.2, 0)), wood2)
+		end
+		for _, y in ipairs({ 1.6, 3.3 }) do
+			local mid = a + d / 2 + Vector3.new(0, y, 0)
+			brickPart(Vector3.new(0.6, 0.8, d.Magnitude), CFrame.lookAt(mid, mid + d), wood)
+		end
+	end
+	fenceLine(Vector3.new(17, 0, 8), Vector3.new(41, 0, 8))
+	fenceLine(Vector3.new(17, 0, 44), Vector3.new(41, 0, 44))
+	fenceLine(Vector3.new(41, 0, 8), Vector3.new(41, 0, 44))
+	local sign = brickPart(Vector3.new(12, 3.4, 0.6), CFrame.new(29, 6, 8), Color3.fromRGB(40, 40, 52))
 	local sg = new("SurfaceGui", { Face = Enum.NormalId.Back, Parent = sign })
-	label({ Text = "MY ZOO", Size = UDim2.fromScale(1, 1), Parent = sg })
+	label({ Text = "MY ZOO", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromScale(1, 1), Parent = sg })
+	local sg2 = new("SurfaceGui", { Face = Enum.NormalId.Front, Parent = sign })
+	label({ Text = "MY ZOO", Font = Enum.Font.LuckiestGuy, Size = UDim2.fromScale(1, 1), Parent = sg2 })
 end
 buildPenFence()
 
@@ -697,7 +734,7 @@ player:GetAttributeChangedSignal("Up_slots"):Connect(refreshCarry)
 local lastStrength = player:GetAttribute("Strength") or 0
 local function refreshStrength()
 	local s = player:GetAttribute("Strength") or 0
-	strLabel.Text = "Strength " .. Config.format(s)
+	strLabel.Text = Config.format(s)
 	if s > lastStrength and onTread then
 		strGain.Text = "+" .. Config.format(s - lastStrength) .. " Strength"
 		strGain.Position = UDim2.fromScale(0.5, 0.42)
@@ -789,6 +826,42 @@ UserInputService.JumpRequest:Connect(function()
 	if onTread then
 		local hrp, hum = groundUnder(player.Character)
 		leaveTread(hrp, hum)
+	end
+end)
+
+-- the SHOP stall opens the shop
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
+	if prompt.Name == "ShopPrompt" then
+		zooPanel.Visible = false
+		upPanel.Visible = true
+		renderUpgrades()
+	end
+end)
+
+------------------------------------------------------------------ music
+local MUSIC = { 1839893369, 1844390070, 9043824232 } -- free tracks from the Roblox audio library
+local music = new("Sound", { Name = "KickZooMusic", Volume = 0.3, Parent = game:GetService("SoundService") })
+local musicOn = true
+local musicBtn = new("TextButton", { Text = "🔊", Font = FONT, TextScaled = true, Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 40, 0.5, 140), BackgroundColor3 = Color3.fromRGB(44, 44, 54), Parent = gui }, { corner(14), stroke(3, Color3.new(0, 0, 0)), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8) }) })
+musicBtn.Activated:Connect(function()
+	musicOn = not musicOn
+	musicBtn.Text = musicOn and "🔊" or "🔇"
+	if musicOn then
+		music:Resume()
+	else
+		music:Pause()
+	end
+end)
+task.spawn(function()
+	local i = 0
+	while true do
+		i = i % #MUSIC + 1
+		music.SoundId = "rbxassetid://" .. MUSIC[i]
+		music.TimePosition = 0
+		if musicOn then
+			music:Play()
+		end
+		music.Ended:Wait()
 	end
 end)
 
