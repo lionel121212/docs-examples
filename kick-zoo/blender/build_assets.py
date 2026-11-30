@@ -578,7 +578,7 @@ def animal_clips(arm, quad, has_tail, has_wings):
 
 
 ANIMALS = {}
-NO_BLUSH = {"Golem", "MechaRex", "Shark", "Kraken"}
+NO_BLUSH = {"Golem", "MechaRex", "Shark", "Kraken", "RoboDog", "LavaRhino", "SunBeetle"}
 NO_PAWS = {"Shark", "Kraken", "Turtle"}
 NO_BELLY = {"Penguin"}
 
@@ -864,6 +864,141 @@ def mecha_rex():
         ex.append(("body", (0, -0.2 + i * 0.25, 1.65), (0.08, 0.16, 0.2), cyan, {"taper": 0.2, "emit": 2.0}))
     return biped("MechaRex", (0.8, 0.9, 1.0), 0.45, (0.6, 0.62, 0.48), steel, head_color=steel,
                  leg_color=dark, wing_color=dark, extras=ex)
+
+
+# ---- more detailed animals (round 7) -------------------------------------
+@animal
+def puppy():
+    br, w, dk, pk = hexc("#c98a4b"), hexc("#fff1de"), hexc("#6b3f1d"), hexc("#ff7a9a")
+    ex = [("head", (0, -0.27, -0.08), (0.24, 0.14, 0.16), w, {}),
+          ("head", (0, -0.345, -0.03), (0.1, 0.02, 0.07), (0.08, 0.05, 0.04), {}),
+          ("head", (0, -0.33, -0.17), (0.07, 0.03, 0.08), pk, {}),                        # tongue
+          ("head", (0.1, -0.215, 0.09), (0.12, 0.02, 0.12), w, {})]                       # eye patch
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.26, 0.02, -0.02), (0.08, 0.18, 0.3), dk, {}))          # floppy ears
+        ex.append(("head", (sd * 0.26, 0.02, 0.15), (0.1, 0.2, 0.08), dk, {}))
+    ex.append(("body", (0, -0.05, 0.62), (0.52, 0.06, 0.1), (0.9, 0.15, 0.2), {}))          # red collar
+    ex.append(("body", (0, -0.1, 0.55), (0.08, 0.04, 0.08), (1, 0.85, 0.2), {"emit": 0.6}))  # gold tag
+    for i, (x, y) in enumerate(((0.12, -0.1), (-0.1, 0.2), (0.08, 0.3))):
+        ex.append(("body", (x, y, 0.689), (0.16, 0.18, 0.02), dk, {}))                    # spots
+    return quadruped("Puppy", (0.5, 0.8, 0.42), 0.26, (0.46, 0.42, 0.4), br,
+                     tail=(0.3, br), extras=ex + [("tail", (0, 0.68, 0.72), (0.12, 0.12, 0.12), w, {})])
+
+
+@animal
+def camel():
+    tan, dk, cream = hexc("#d9a35f"), hexc("#8a5a2b"), hexc("#f3d9a8")
+    ex = [("head", (0, -0.24, -0.06), (0.26, 0.2, 0.2), cream, {}),
+          ("head", (0, -0.345, -0.02), (0.14, 0.02, 0.04), dk, {})]
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.13, 0.12, 0.2), (0.07, 0.06, 0.1), tan, {"taper": 0.4}))
+        ex.append(("head", (sd * 0.07, -0.345, 0.03), (0.03, 0.02, 0.025), (0.1, 0.05, 0.02), {}))
+    for y0 in (-0.22, 0.28):                                                               # two humps
+        ex.append(("body", (0, y0, 1.32), (0.48, 0.38, 0.22), tan, {}))
+        ex.append(("body", (0, y0, 1.48), (0.32, 0.26, 0.14), tan, {}))
+        ex.append(("body", (0, y0, 1.57), (0.16, 0.14, 0.06), shade(tan, 1.2), {}))
+    ex.append(("body", (0, 0.03, 1.24), (0.62, 0.32, 0.06), hexc("#e0453a"), {}))            # saddle blanket
+    ex.append(("body", (0, 0.03, 1.27), (0.66, 0.08, 0.06), hexc("#ffd23f"), {}))
+    for sd in (1, -1):
+        for k in range(3):
+            ex.append(("body", (sd * 0.33, -0.08 + k * 0.11, 1.12), (0.02, 0.05, 0.12), hexc("#ffd23f"), {}))
+    return quadruped("Camel", (0.6, 1.2, 0.5), 0.78, (0.34, 0.48, 0.32), tan, leg_color=shade(tan, 0.9),
+                     tail=(0.35, tan), neck=0.45, extras=ex + [("tail", (0, 0.92, 1.0), (0.1, 0.1, 0.16), dk, {})])
+
+
+@animal
+def lava_rhino():
+    rock, dk, lava, ivory = hexc("#5b4a52"), hexc("#2f262b"), hexc("#ff6a1a"), hexc("#f2e6c8")
+    ex = [("head", (0, -0.36, -0.08), (0.42, 0.22, 0.3), rock, {}),
+          ("head", (0, -0.4, 0.2), (0.14, 0.14, 0.34), ivory, {"taper": 0.1}),            # big horn
+          ("head", (0, -0.2, 0.22), (0.1, 0.1, 0.18), ivory, {"taper": 0.15}),
+          ("head", (0, -0.475, -0.12), (0.2, 0.02, 0.05), dk, {})]
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.22, 0.12, 0.26), (0.09, 0.07, 0.12), rock, {"taper": 0.3}))
+    for i in range(5):                                                                     # armour plates
+        ex.append(("body", (0, -0.5 + i * 0.25, 1.21), (0.8, 0.12, 0.05), dk, {}))
+    cracks = ((0.48, -0.3, 0.95, (0.02, 0.4, 0.05)), (0.48, 0.25, 0.8, (0.02, 0.06, 0.3)),
+              (-0.48, 0.0, 0.9, (0.02, 0.5, 0.05)), (-0.48, -0.35, 0.75, (0.02, 0.06, 0.25)),
+              (0.48, 0.45, 1.05, (0.02, 0.3, 0.04)), (-0.48, 0.42, 1.02, (0.02, 0.06, 0.2)))
+    for x, y, z, sz in cracks:                                                             # glowing lava cracks
+        ex.append(("body", (x, y, z), sz, lava, {"emit": 3.0}))
+    for i in range(3):
+        ex.append(("body", (0, -0.35 + i * 0.35, 1.3), (0.1, 0.1, 0.16), lava, {"taper": 0.2, "emit": 2.5}))
+    return quadruped("LavaRhino", (0.95, 1.4, 0.75), 0.45, (0.55, 0.6, 0.46), rock, leg_color=dk,
+                     tail=(0.3, rock), extras=ex + [("tail", (0, 0.92, 0.95), (0.1, 0.1, 0.14), lava, {"emit": 2.5})])
+
+
+@animal
+def astro_owl():
+    navy, blue, star, gold = hexc("#3a3196"), hexc("#7d6bff"), hexc("#fff6a8"), hexc("#ffc93c")
+    ex = [("head", (0, -0.27, -0.1), (0.1, 0.08, 0.1), gold, {"taper": 0.3})]                 # beak
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.15, -0.255, 0.05), (0.22, 0.02, 0.22), shade(blue, 1.4), {}))  # eye discs
+        ex.append(("head", (sd * 0.2, 0.0, 0.31), (0.1, 0.1, 0.18), navy, {"taper": 0.2}))       # ear tufts
+    ex.append(("body", (0, -0.29, 0.56), (0.3, 0.02, 0.3), star, {"emit": 2.0}))                 # glowing star badge
+    ex.append(("body", (0, -0.3, 0.56), (0.42, 0.02, 0.1), star, {"emit": 2.0}))
+    ex.append(("body", (0, -0.3, 0.56), (0.1, 0.02, 0.42), star, {"emit": 2.0}))
+    for i, (x, y, z) in enumerate(((0.25, 0.1, 0.95), (-0.28, 0.05, 0.4), (0.3, -0.05, 0.3), (-0.22, 0.2, 0.85))):
+        ex.append(("body", (x, y, z), (0.05, 0.05, 0.05), star, {"emit": 3.0}))                 # little stars
+    ex.append(("head", (0, 0.0, 0.0), (0.66, 0.42, 0.06), shade(blue, 1.5), {}))                 # helmet ring
+    return biped("AstroOwl", (0.6, 0.55, 0.7), 0.14, (0.58, 0.48, 0.5), navy, head_color=blue,
+                 leg_color=gold, wing_color=blue, extras=ex)
+
+
+@animal
+def crystal_deer():
+    fur, dk, cr, pk = hexc("#cfe9ff"), hexc("#4b6b8a"), hexc("#5af2ff"), hexc("#ff9ff3")
+    ex = [("head", (0, -0.28, -0.08), (0.2, 0.16, 0.14), shade(fur, 1.2), {}),
+          ("head", (0, -0.365, -0.04), (0.08, 0.02, 0.05), dk, {})]
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.2, 0.05, 0.12), (0.16, 0.06, 0.08), fur, {"taper": 0.4}))   # ears
+        ex.append(("head", (sd * 0.1, 0.02, 0.38), (0.07, 0.07, 0.36), cr, {"taper": 0.4, "emit": 1.8}))  # antlers
+        ex.append(("head", (sd * 0.2, 0.0, 0.5), (0.18, 0.06, 0.06), cr, {"emit": 1.8}))
+        ex.append(("head", (sd * 0.28, -0.02, 0.6), (0.06, 0.06, 0.18), pk, {"taper": 0.2, "emit": 1.8}))
+        ex.append(("head", (sd * 0.1, -0.06, 0.62), (0.05, 0.05, 0.16), pk, {"taper": 0.2, "emit": 1.8}))
+    for i, (x, y) in enumerate(((0.14, -0.25), (-0.12, 0.0), (0.1, 0.25), (-0.15, -0.38))):
+        ex.append(("body", (x, y, 1.205), (0.1, 0.1, 0.02), (1, 1, 1), {}))                   # white spots
+    ex.append(("body", (0, 0.1, 1.24), (0.08, 0.08, 0.12), cr, {"taper": 0.2, "emit": 2.0}))
+    return quadruped("CrystalDeer", (0.5, 1.1, 0.45), 0.75, (0.36, 0.48, 0.36), fur, leg_color=shade(fur, 0.85),
+                     tail=(0.18, (1, 1, 1)), neck=0.3, extras=ex)
+
+
+@animal
+def sun_beetle():
+    gold, dk, glow, teal = hexc("#ffb21c"), hexc("#3a2408"), hexc("#fff07a"), hexc("#18c7b5")
+    ex = [("head", (0, -0.3, 0.1), (0.1, 0.12, 0.42), gold, {"taper": 0.15, "emit": 0.8}),     # horn
+          ("head", (0, -0.28, 0.32), (0.18, 0.08, 0.06), glow, {"emit": 2.5})]
+    ex.append(("body", (0, 0.0, 0.85), (0.92, 1.12, 0.12), gold, {}))                          # shell top
+    ex.append(("body", (0, 0.0, 0.92), (0.72, 0.9, 0.06), shade(gold, 1.2), {}))
+    ex.append(("body", (0, 0.05, 0.955), (0.03, 1.0, 0.02), dk, {}))                            # shell split line
+    for sd in (1, -1):
+        ex.append(("body", (sd * 0.22, -0.15, 0.96), (0.2, 0.2, 0.02), teal, {"emit": 1.5}))   # gem spots
+        ex.append(("body", (sd * 0.22, 0.3, 0.96), (0.14, 0.14, 0.02), teal, {"emit": 1.5}))
+        ex.append(("body", (sd * 0.5, 0.0, 0.3), (0.3, 0.08, 0.08), dk, {"rot": (0, sd * 0.6, 0)}))  # middle legs
+        ex.append(("head", (sd * 0.13, -0.2, 0.22), (0.04, 0.04, 0.2), dk, {"rot": (0.3, -sd * 0.3, 0)}))  # feelers
+    for i in range(5):
+        ex.append(("body", (0, -0.4 + i * 0.2, 0.86), (0.96, 0.03, 0.03), shade(gold, 0.7), {}))
+    return quadruped("SunBeetle", (0.85, 1.1, 0.4), 0.22, (0.45, 0.35, 0.3), dk, head_color=dk, leg_color=dk,
+                     extras=ex)
+
+
+@animal
+def robo_dog():
+    steel, dk, cyan, orange = hexc("#b8c3d6"), hexc("#4a5366"), hexc("#28e8ff"), hexc("#ff9a1a")
+    ex = [("head", (0, -0.3, -0.1), (0.3, 0.16, 0.18), dk, {}),
+          ("head", (0, -0.235, 0.06), (0.4, 0.02, 0.12), cyan, {"emit": 3.0}),                  # visor
+          ("head", (0.14, 0.0, 0.34), (0.03, 0.03, 0.26), dk, {}),                                # antenna
+          ("head", (0.14, 0.0, 0.48), (0.07, 0.07, 0.07), hexc("#ff3a3a"), {"emit": 3.0})]
+    for sd in (1, -1):
+        ex.append(("head", (sd * 0.27, 0.04, 0.12), (0.06, 0.16, 0.24), dk, {"taper": 0.3}))     # metal ears
+        ex.append(("body", (sd * 0.31, -0.1, 0.72), (0.02, 0.3, 0.14), cyan, {"emit": 2.0}))      # side lights
+        ex.append(("body", (sd * 0.16, 0.42, 1.0), (0.14, 0.2, 0.26), dk, {}))                    # jetpack
+        ex.append(("body", (sd * 0.16, 0.42, 0.83), (0.1, 0.1, 0.08), orange, {"emit": 3.0}))
+    for i in range(4):
+        ex.append(("body", (0, -0.35 + i * 0.22, 0.915), (0.42, 0.04, 0.03), dk, {}))             # panel lines
+    ex.append(("body", (0, -0.51, 0.66), (0.22, 0.02, 0.18), cyan, {"emit": 2.5}))                # chest core
+    return quadruped("RoboDog", (0.6, 1.0, 0.5), 0.4, (0.5, 0.46, 0.42), steel, leg_color=dk,
+                     tail=(0.4, dk), extras=ex + [("tail", (0, 0.82, 0.85), (0.08, 0.08, 0.08), cyan, {"emit": 3.0})])
 
 
 # ------------------------------------------------------------------- props ---

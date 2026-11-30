@@ -1437,6 +1437,12 @@ local EPIC = {
 	sun_tiger    = { tier = "LEGENDARY!", color = Color3.fromRGB(255, 170, 40),  words = { "ROAR!", "SUN POWER!" }, effect = "sunburst" },
 	phoenix      = { tier = "MYTHIC!!",   color = Color3.fromRGB(255, 110, 30),  words = { "REBORN IN FIRE!", "PHOENIX!" }, effect = "phoenix" },
 	void_cat     = { tier = "SECRET!!",   color = Color3.fromRGB(160, 70, 255),  words = { "MEOW...?", "FROM THE VOID!" }, effect = "void" },
+	camel        = { tier = "RARE!",      color = Color3.fromRGB(240, 190, 100), words = { "TWO HUMPS!", "DESERT KING!" }, effect = "coins" },
+	lava_rhino   = { tier = "LEGENDARY!", color = Color3.fromRGB(255, 100, 30),  words = { "STAMPEDE!", "LAVA HORN!" }, effect = "boom" },
+	astro_owl    = { tier = "EPIC!",      color = Color3.fromRGB(150, 130, 255), words = { "HOOT HOOT!", "TO THE STARS!" }, effect = "swirl" },
+	crystal_deer = { tier = "EPIC!",      color = Color3.fromRGB(90, 240, 255),  words = { "SPARKLE!", "CRYSTAL ANTLERS!" }, effect = "shards" },
+	sun_beetle   = { tier = "LEGENDARY!", color = Color3.fromRGB(255, 200, 40),  words = { "GOLDEN SHELL!", "SUN POWER!" }, effect = "sunburst" },
+	robo_dog     = { tier = "MYTHIC!",    color = Color3.fromRGB(40, 230, 255),  words = { "BEEP BOOP!", "WOOF.EXE!" }, effect = "rockets" },
 	mecha_rex    = { tier = "ULTRA SECRET!!!", color = Color3.fromRGB(0, 230, 255), words = { "SYSTEM ONLINE!", "ROCKET STOMP!" }, effect = "rockets" },
 }
 local RAINBOW = { Color3.fromRGB(255, 70, 70), Color3.fromRGB(255, 160, 40), Color3.fromRGB(255, 230, 50), Color3.fromRGB(80, 230, 90), Color3.fromRGB(60, 170, 255), Color3.fromRGB(130, 90, 255), Color3.fromRGB(230, 90, 255) }
