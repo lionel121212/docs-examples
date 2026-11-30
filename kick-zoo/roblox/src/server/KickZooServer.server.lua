@@ -546,7 +546,7 @@ end)
 local profiles = {}
 
 local function newProfile()
-	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic" }
+	return { money = 0, strength = 0, tlevel = 0, up = { slots = 0, luck = 0, meter = 0 }, zoo = {}, best = 0, treads = { basic = true }, pets = {}, balls = { classic = true }, ball = "classic", giants = {} }
 end
 
 local function incomeOf(p)
@@ -555,6 +555,12 @@ local function incomeOf(p)
 		local a = Config.ANIMAL_BY_ID[id]
 		if a then
 			total = total + a.income * n
+		end
+	end
+	for id, n in pairs(p.giants or {}) do
+		local a = Config.ANIMAL_BY_ID[id]
+		if a then
+			total = total + a.income * Config.GIANT_INCOME * n
 		end
 	end
 	return total * Config.incomeMult(p.pets)
@@ -587,6 +593,16 @@ local function publish(player)
 	player:SetAttribute("Treads", HttpService:JSONEncode(p.treads))
 	player:SetAttribute("Best", p.best)
 	player:SetAttribute("Balls", HttpService:JSONEncode(p.balls))
+	player:SetAttribute("Giants", HttpService:JSONEncode(p.giants))
+	-- your best giant walks next to you
+	local bestId, bestIncome = nil, -1
+	for id, n in pairs(p.giants) do
+		local a = Config.ANIMAL_BY_ID[id]
+		if a and n > 0 and a.income > bestIncome then
+			bestId, bestIncome = id, a.income
+		end
+	end
+	player:SetAttribute("Giant", bestId)
 	player:SetAttribute("Ball", p.ball)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	local ls = player:FindFirstChild("leaderstats")
@@ -638,6 +654,13 @@ Players.PlayerAdded:Connect(function(player)
 				for id, v in pairs(data.treads) do
 					if Config.TREADMILL_BY_ID[id] and v then
 						p.treads[id] = true
+					end
+				end
+			end
+			if type(data.giants) == "table" then
+				for id, n in pairs(data.giants) do
+					if Config.ANIMAL_BY_ID[id] then
+						p.giants[id] = tonumber(n) or 0
 					end
 				end
 			end
@@ -843,9 +866,17 @@ KickFn.OnServerInvoke = function(player, power)
 	else
 		animal = rollAnimal(zone, luck)
 	end
+	local isGiant = p.forceGiant or math.random() < Config.giantChance(luck)
+	p.forceGiant = nil
+	player:SetAttribute("ForceGiant", nil)
 	local isNew = (p.zoo[animal.id] or 0) == 0
 	local gained = Config.petEffects(p.pets).abilities.rainbow and 2 or 1
-	p.zoo[animal.id] = (p.zoo[animal.id] or 0) + gained
+	if isGiant then
+		isNew = (p.giants[animal.id] or 0) == 0
+		p.giants[animal.id] = (p.giants[animal.id] or 0) + 1
+	else
+		p.zoo[animal.id] = (p.zoo[animal.id] or 0) + gained
+	end
 	p.best = math.max(p.best, dist)
 
 	local result = {
@@ -853,8 +884,9 @@ KickFn.OnServerInvoke = function(player, power)
 		perfect = perfect,
 		animal = animal.id,
 		isNew = isNew,
-		count = p.zoo[animal.id],
+		count = isGiant and p.giants[animal.id] or p.zoo[animal.id],
 		gained = gained,
+		giant = isGiant,
 		fromX = pos.X,
 		fromZ = pos.Z,
 		landX = math.clamp(pos.X + (math.random() - 0.5) * 10, -Config.FIELD_WIDTH / 2 + 4, Config.FIELD_WIDTH / 2 - 4),
@@ -871,8 +903,8 @@ KickFn.OnServerInvoke = function(player, power)
 		end
 	end
 	-- rare catch: tell the whole server (after the ball lands)
-	if animal.odds >= 25 then
-		AnnounceFx:FireAllClients(player.DisplayName, animal.id, result.odds, Config.flightTime(dist) + 0.5)
+	if animal.odds >= 25 or isGiant then
+		AnnounceFx:FireAllClients(player.DisplayName, animal.id, isGiant and math.floor(animal.odds / Config.GIANT_CHANCE) or result.odds, Config.flightTime(dist) + 0.5, isGiant)
 	end
 	return result
 end
@@ -929,6 +961,11 @@ AdminFn.OnServerInvoke = function(player, action, arg)
 	elseif action == "next" and (arg == nil or Config.ANIMAL_BY_ID[arg]) then
 		p.forceNext = arg
 		player:SetAttribute("ForceNext", arg)
+	elseif action == "giantnext" then
+		p.forceGiant = true
+		player:SetAttribute("ForceGiant", true)
+	elseif action == "givegiant" and Config.ANIMAL_BY_ID[arg] then
+		p.giants[arg] = (p.giants[arg] or 0) + 1
 	elseif action == "money" then
 		p.money = p.money + 1000000
 	elseif action == "strength" then

@@ -22,6 +22,7 @@ check(Config.padAt(Vector3.new(0, 3, 5)) == 3, "standing on the middle pad")
 check(Config.padAt(Vector3.new(7, 3, 5)) == nil, "between pads is not a pad")
 check(Config.padAt(Vector3.new(0, 3, 20)) == nil, "far from pads")
 check(AnimData.avatar.PowerKick ~= nil and AnimData.powerKickContact < AnimData.avatar.PowerKick.len, "PowerKick clip + contact")
+check(Config.giantChance(1) < 0.01 and Config.giantChance(100000) <= 0.5, "giant chance stays rare and capped")
 local lastCost = -1
 for _, b in ipairs(Config.BALLS) do
 	check(b.cost > lastCost and b.dist >= 1 and b.luck >= 1, "ball " .. b.id .. " cost/bonus order")

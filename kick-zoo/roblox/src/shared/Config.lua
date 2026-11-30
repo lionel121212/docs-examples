@@ -42,6 +42,15 @@ for _, b in ipairs(Config.BALLS) do
 	Config.BALL_BY_ID[b.id] = b
 end
 
+-- GIANT animals: the rarest catch. Any kick can turn into a giant one.
+Config.GIANT_CHANCE = 1 / 1000   -- base chance per kick (luck makes it higher)
+Config.GIANT_SCALE = 2.6         -- size of the giant that walks next to you
+Config.GIANT_INCOME = 25         -- a giant earns this many times more money
+
+function Config.giantChance(luck)
+	return math.min(0.5, Config.GIANT_CHANCE * luck)
+end
+
 -- Roblox user ids that may open the admin panel (Studio play tests always can)
 Config.ADMINS = { [3168878213] = true }
 

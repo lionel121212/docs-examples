@@ -295,6 +295,10 @@ local function renderZoo()
 		local cell = new("Frame", { BackgroundColor3 = n > 0 and Color3.fromRGB(48, 58, 99) or Color3.fromRGB(38, 44, 78), LayoutOrder = i, ZIndex = 12, Parent = zooList }, { corner(16) })
 		new("Frame", { Size = UDim2.fromOffset(40, 40), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), BackgroundColor3 = n > 0 and animalColor(a.id) or Color3.fromRGB(25, 30, 55), ZIndex = 13, Parent = cell }, { corner(10), stroke(2, WHITE) })
 		label({ Text = n > 0 and (a.name .. " x" .. n) or "???", Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 52), ZIndex = 13, Parent = cell })
+		local gn = decode(player:GetAttribute("Giants"), {})[a.id]
+		if gn and gn > 0 then
+			new("TextLabel", { Text = "GIANT x" .. gn, Font = Enum.Font.LuckiestGuy, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = Color3.fromRGB(255, 160, 20), Size = UDim2.fromOffset(86, 24), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -6), Rotation = 8, ZIndex = 14, Parent = cell }, { corner(8), stroke(2, Color3.new(0, 0, 0)) })
+		end
 		local zoneName = Config.zoneAt(0).name
 		for _, zz in ipairs(Config.ZONES) do
 			if zz.id == a.zone then
@@ -437,6 +441,18 @@ local function buildAdmin()
 			showMessage("Added a " .. a.name .. " to your zoo")
 		end)
 	end
+	local giantBox = adminSection("GIANT animals", 9, math.ceil((#Config.ANIMALS + 1) / 4) * 52)
+	adminButton(giantBox, "Next = GIANT", Color3.fromRGB(255, 160, 20), function()
+		AdminFn:InvokeServer("giantnext")
+		showMessage("Your next kick catches a GIANT!")
+		adminPanel.Visible = false
+	end)
+	for _, a in ipairs(Config.ANIMALS) do
+		adminButton(giantBox, "Giant " .. a.name, Color3.fromRGB(200, 110, 20), function()
+			AdminFn:InvokeServer("givegiant", a.id)
+			showMessage("You got a GIANT " .. a.name .. "!")
+		end)
+	end
 	local misc = adminSection("Other", 7, 52)
 	adminButton(misc, "+$1M", Color3.fromRGB(68, 209, 107), function()
 		AdminFn:InvokeServer("money")
@@ -468,6 +484,11 @@ end)
 player:GetAttributeChangedSignal("IsAdmin"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("AdminLuck"):Connect(refreshAdmin)
 player:GetAttributeChangedSignal("ForceNext"):Connect(refreshAdmin)
+player:GetAttributeChangedSignal("Giants"):Connect(function()
+	if zooPanel.Visible then
+		renderZoo()
+	end
+end)
 refreshAdmin()
 
 ------------------------------------------------------------------- the ball
@@ -652,6 +673,54 @@ local function updateCarried(plr)
 	carried[plr] = e
 end
 
+-- each player's best GIANT walks next to them like a bodyguard
+local guards = {}
+local function stepGuards(dt)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local id = plr:GetAttribute("Giant")
+		local g = guards[plr]
+		if g and g.id ~= id then
+			g.rig:destroy()
+			guards[plr] = nil
+			g = nil
+		end
+		local char = plr.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if id and ModelData.animals[id] and hrp and hum then
+			if not g then
+				g = { id = id, rig = BlockRig.new(ModelData.animals[id], fx, "Giant_" .. id, { scale = Config.GIANT_SCALE }), pos = hrp.Position, yaw = 0, t = 0 }
+				g.rig:play("Idle")
+				guards[plr] = g
+			end
+			local groundY = hrp.Position.Y - hum.HipHeight - hrp.Size.Y / 2
+			local goal = (hrp.CFrame * CFrame.new(7, 0, 5)).Position
+			goal = Vector3.new(goal.X, groundY, goal.Z)
+			local d = goal - g.pos
+			local moving = d.Magnitude > 1.5
+			g.pos = g.pos:Lerp(goal, 1 - 0.08 ^ dt)
+			g.pos = Vector3.new(g.pos.X, groundY, g.pos.Z)
+			if moving then
+				g.t = g.t + dt * 8
+				g.yaw = math.atan2(-d.X, -d.Z)
+			else
+				local look = hrp.CFrame.LookVector
+				g.yaw = math.atan2(-look.X, -look.Z)
+			end
+			local hop = moving and math.abs(math.sin(g.t)) * 1.2 or 0
+			g.rig:setCFrame(CFrame.new(g.pos + Vector3.new(0, hop, 0)) * CFrame.Angles(0, g.yaw, 0))
+		elseif g then
+			g.rig:setCFrame(CFrame.new(0, -500, 0))
+		end
+	end
+	for plr, g in pairs(guards) do
+		if not plr.Parent then
+			g.rig:destroy()
+			guards[plr] = nil
+		end
+	end
+end
+
 local function placeCarried()
 	for plr, e in pairs(carried) do
 		local char = plr.Character
@@ -716,8 +785,8 @@ local camMode = "player"    -- player | follow | return
 local camTarget = nil
 local camReturnT = 0
 
-local function spawnAnimal(id, pos, lifetime)
-	local rig = BlockRig.new(ModelData.animals[id], fx, id)
+local function spawnAnimal(id, pos, lifetime, scale)
+	local rig = BlockRig.new(ModelData.animals[id], fx, id, { scale = scale })
 	local base = CFrame.new(pos) * CFrame.Angles(0, math.pi, 0)  -- face back towards the kick line
 	rig:play("Happy", { loop = false, fade = 0 })
 	local t0 = os.clock()
@@ -952,6 +1021,27 @@ end
 local function epicReveal(result, pos)
 	local a = Config.ANIMAL_BY_ID[result.animal]
 	local e = EPIC[result.animal]
+	if result.giant then
+		-- GIANT: the biggest show of all, with the animal's own effect on top
+		local gold = Color3.fromRGB(255, 205, 40)
+		screenFlash(gold, 0)
+		shakeT = 1.2
+		epicSpin = 0
+		for i = 0, 3 do
+			beam(pos + Vector3.new(math.cos(i * 1.57) * 10, 0, math.sin(i * 1.57) * 10), gold, i * 0.15, 5.4)
+		end
+		beam(pos, WHITE, 0, 5.6)
+		playEffect(e and e.effect or "boom", pos, e and e.color or gold)
+		task.delay(1.2, function()
+			playEffect("boom", pos, gold)
+		end)
+		popCard("GIANT!!", gold, UDim2.fromScale(0.5, 0.2), -5, 0.1, 5.4, UDim2.fromOffset(520, 120))
+		popCard("GIANT " .. string.upper(a.name), Color3.fromRGB(255, 120, 30), UDim2.fromScale(0.5, 0.36), 3, 0.7, 4.6, UDim2.fromOffset(460, 96))
+		popCard("x" .. Config.GIANT_INCOME .. " MONEY!", Color3.fromRGB(68, 209, 107), UDim2.fromScale(0.2, 0.55), -12, 1.1, 4.0)
+		popCard("BODYGUARD!", Color3.fromRGB(150, 60, 230), UDim2.fromScale(0.8, 0.58), 10, 1.4, 3.8)
+		popCard("1 in " .. Config.format(math.floor(a.odds / Config.GIANT_CHANCE)), Color3.fromRGB(255, 200, 40), UDim2.fromScale(0.5, 0.86), 4, 1.8, 3.4, UDim2.fromOffset(300, 64))
+		return 6.2
+	end
 	if not e then
 		return nil
 	end
@@ -974,7 +1064,10 @@ local function onLanded(f)
 	f.ball.flying = false
 	f.ball.trail.Enabled = false
 	if f.mine then
-		spawnAnimal(result.animal, animalPos, 12)
+		if result.giant then
+			animalPos = animalPos + Vector3.new(0, 0, -6)
+		end
+		spawnAnimal(result.animal, animalPos, 12, result.giant and Config.GIANT_SCALE or nil)
 		revealPos = animalPos
 		camMode = "reveal"
 		zoneBanner.Visible = false
@@ -1000,7 +1093,7 @@ local function onLanded(f)
 			camReturnT = 0
 		end)
 	else
-		spawnAnimal(result.animal, animalPos, 7)
+		spawnAnimal(result.animal, animalPos, 7, result.giant and Config.GIANT_SCALE or nil)
 		task.delay(0.7, function()
 			f.ball.model:Destroy()
 		end)
@@ -1302,14 +1395,14 @@ LevelUpFx.OnClientEvent:Connect(function(bonus)
 	end)
 end)
 
-AnnounceFx.OnClientEvent:Connect(function(who, animalId, odds, delaySec)
+AnnounceFx.OnClientEvent:Connect(function(who, animalId, odds, delaySec, giant)
 	task.delay(delaySec or 0, function()
 		local a = Config.ANIMAL_BY_ID[animalId]
 		if not a then
 			return
 		end
 		annWho.Text = string.upper(who) .. " CAUGHT"
-		annWhat.Text = string.upper(a.name)
+		annWhat.Text = (giant and "GIANT " or "") .. string.upper(a.name)
 		annOdds.Text = "1 in " .. odds
 		announce.Visible = true
 		task.delay(4, function()
@@ -1632,6 +1725,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	stepTread()
 	placeCarried()
+	stepGuards(dt)
 	stepPen(dt)
 	stepGuide(dt)
 	BlockRig.stepAll(dt)
