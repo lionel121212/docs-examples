@@ -10,7 +10,8 @@
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "KickZooClient": { "$path": "src/client/KickZooClient.client.lua" }
+        "KickZooClient": { "$path": "src/client/KickZooClient.client.lua" },
+        "KickZooExtras": { "$path": "src/client/KickZooExtras.client.lua" }
       }
     }
   }

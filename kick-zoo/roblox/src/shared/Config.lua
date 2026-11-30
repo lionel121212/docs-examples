@@ -521,4 +521,102 @@ function Config.format(n)
 	return string.format("%d%s", math.floor(n), units[i])
 end
 
+--------------------------------------------------------------- come-back rewards
+-- rewards: cash = seconds of income (at least minCash), strength = fraction of your
+-- strength (at least minStrength), boost = a potion for secs seconds
+Config.DAILY = {
+	{ icon = "💵", text = "1 min of cash",   cash = 60,   minCash = 500 },
+	{ icon = "💪", text = "+10% strength",   strength = 0.1, minStrength = 20 },
+	{ icon = "💰", text = "5 min of cash",   cash = 300,  minCash = 2500 },
+	{ icon = "🍀", text = "Luck x2, 10 min", boost = "luck", mult = 2, secs = 600 },
+	{ icon = "🏦", text = "15 min of cash",  cash = 900,  minCash = 8000 },
+	{ icon = "⚡", text = "Power x1.5, 15 min", boost = "power", mult = 1.5, secs = 900 },
+	{ icon = "🎁", text = "1 hour of cash + Money x2", cash = 3600, minCash = 30000, boost = "money", mult = 2, secs = 1200, big = true },
+}
+
+-- free gifts for playing: unlock after this many minutes in one visit
+Config.GIFTS = {
+	{ mins = 1,  icon = "💵", text = "Cash",   cash = 30,  minCash = 200 },
+	{ mins = 3,  icon = "💪", text = "Power",  strength = 0.05, minStrength = 10 },
+	{ mins = 6,  icon = "💰", text = "Cash",   cash = 120, minCash = 800 },
+	{ mins = 10, icon = "🍀", text = "Luck x2", boost = "luck", mult = 2, secs = 300 },
+	{ mins = 15, icon = "🏦", text = "Cash",   cash = 300, minCash = 2500 },
+	{ mins = 22, icon = "⚡", text = "Power x1.5", boost = "power", mult = 1.5, secs = 600 },
+	{ mins = 30, icon = "💎", text = "Big cash", cash = 900, minCash = 8000 },
+	{ mins = 45, icon = "🥚", text = "Rare pull", boost = "luck", mult = 5, secs = 300, big = true },
+}
+
+-- quests: done one after another, they get harder
+Config.QUESTS = {
+	{ kind = "kicks",   goal = 3,  text = "Kick 3 balls",                 cash = 60,   minCash = 300 },
+	{ kind = "perfect", goal = 1,  text = "Get a PERFECT kick",           strength = 0.1, minStrength = 15 },
+	{ kind = "new",     goal = 2,  text = "Find 2 new animals",           cash = 180,  minCash = 1500 },
+	{ kind = "dist",    goal = 200, text = "Kick 200 m (Desert)",         boost = "luck", mult = 2, secs = 300 },
+	{ kind = "kicks",   goal = 15, text = "Kick 15 balls",                cash = 300,  minCash = 4000 },
+	{ kind = "rare",    goal = 1,  text = "Catch a rare animal (1 in 25+)", cash = 600, minCash = 10000 },
+	{ kind = "perfect", goal = 5,  text = "Get 5 PERFECT kicks",          strength = 0.2, minStrength = 100 },
+	{ kind = "dist",    goal = 650, text = "Kick 650 m (Lava)",           boost = "money", mult = 2, secs = 600 },
+	{ kind = "new",     goal = 6,  text = "Find 6 new animals",           cash = 1200, minCash = 50000 },
+	{ kind = "kicks",   goal = 50, text = "Kick 50 balls",                cash = 1800, minCash = 100000 },
+}
+-- after the last quest, these repeat with bigger goals
+function Config.quest(i)
+	local n = #Config.QUESTS
+	local base = Config.QUESTS[((i - 1) % n) + 1]
+	local loop = math.floor((i - 1) / n)
+	if loop == 0 then
+		return base
+	end
+	local q = {}
+	for k, v in pairs(base) do
+		q[k] = v
+	end
+	if q.kind ~= "dist" and q.kind ~= "new" then
+		q.goal = q.goal * (loop + 1)
+	end
+	if q.kind == "new" then
+		q.kind, q.goal = "kicks", 20 * (loop + 1)
+	end
+	if q.kind == "dist" then
+		q.goal = math.min(q.goal * (loop + 1), 4000)
+	end
+	q.text = (q.kind == "kicks" and "Kick %d balls" or q.kind == "perfect" and "Get %d PERFECT kicks" or q.kind == "rare" and "Catch %d rare animals" or "Kick %d m"):format(q.goal)
+	return q
+end
+
+-- codes players can type for a free reward (once each)
+Config.CODES = {
+	KICKZOO  = { cash = 300, minCash = 2000, text = "5 min of cash" },
+	GIANTS   = { boost = "luck", mult = 2, secs = 900, text = "Luck x2 for 15 min" },
+	RELEASE  = { strength = 0.25, minStrength = 50, text = "+25% strength" },
+	DRAGON   = { boost = "money", mult = 2, secs = 900, text = "Money x2 for 15 min" },
+}
+
+-- rebirth: start over (money and strength) for a bonus that lasts forever
+Config.REBIRTH_INCOME = 0.5   -- +50% money per rebirth
+Config.REBIRTH_POWER = 0.2    -- +20% kick distance per rebirth
+function Config.rebirthCost(n)
+	return 100000 * 25 ^ (n or 0)
+end
+function Config.rebirthIncome(n)
+	return 1 + Config.REBIRTH_INCOME * (n or 0)
+end
+function Config.rebirthPower(n)
+	return 1 + Config.REBIRTH_POWER * (n or 0)
+end
+
+-- friends in the same server: +10% money each, up to +50%
+Config.FRIEND_BONUS, Config.FRIEND_MAX = 0.1, 5
+function Config.friendMult(n)
+	return 1 + Config.FRIEND_BONUS * math.min(n or 0, Config.FRIEND_MAX)
+end
+
+-- the reward's value for this player, used by the server and to show "+$123" on the client
+function Config.rewardCash(r, income)
+	return r.cash and math.max(r.minCash or 0, (income or 0) * r.cash) or 0
+end
+function Config.rewardStrength(r, strength)
+	return r.strength and math.max(r.minStrength or 0, (strength or 0) * r.strength) or 0
+end
+
 return Config

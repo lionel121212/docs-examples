@@ -160,5 +160,20 @@ check(Config.rollEgg(0).id == "shadow_wolf" and Config.rollEgg(0.999).id == "cel
 local worn = Config.wornPets({ "golden_lion" }, nil, { dragon = 1 }, {})
 check(Config.petEffects(worn).mult > 1 + 12, "egg animal power grows with your zoo")
 
+-- come-back rewards, quests, rebirth
+check(#Config.DAILY == 7, "7 daily rewards")
+for i = 1, 40 do
+	local q = Config.quest(i)
+	check(q and q.goal and q.goal > 0 and type(q.text) == "string", "quest " .. i .. " is valid")
+	check(q.cash or q.strength or q.boost, "quest " .. i .. " has a reward")
+end
+check(Config.rebirthCost(1) > Config.rebirthCost(0), "rebirths get more expensive")
+check(Config.rebirthIncome(2) == 2, "2 rebirths = money x2")
+check(Config.friendMult(10) == 1.5, "friend bonus is capped at +50%")
+check(Config.rewardCash({ cash = 60, minCash = 500 }, 1) == 500, "reward cash has a minimum")
+for code, r in pairs(Config.CODES) do
+	check(code == string.upper(code) and r.text, "code " .. code .. " is upper case with a text")
+end
+
 print(fails == 0 and "ALL CHECKS PASSED" or (fails .. " CHECK(S) FAILED"))
 os.exit(fails == 0 and 0 or 1)

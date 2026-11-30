@@ -891,6 +891,7 @@ local function incomeOf(p)
 		end
 	end
 	return total * Config.incomeMult(worn(p)) * storeMult(p, "money") * Config.indexMult(p.zoo, p.giants)
+		* Config.rebirthIncome(p.rebirths) * Config.friendMult(p.friends)
 end
 
 local function countIn(list, id)
@@ -931,6 +932,12 @@ local function publish(player)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
 	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
+	player:SetAttribute("Rebirths", p.rebirths or 0)
+	player:SetAttribute("Friends", p.friends or 0)
+	player:SetAttribute("QuestI", p.quest and p.quest.i or 1)
+	player:SetAttribute("QuestN", p.quest and p.quest.n or 0)
+	player:SetAttribute("DailyLast", p.daily and p.daily.last or 0)
+	player:SetAttribute("DailyStreak", p.daily and p.daily.streak or 0)
 	local nowS, nowT = workspace:GetServerTimeNow(), os.time()
 	for _, kind in ipairs({ "luck", "money", "power" }) do
 		local b = p.boosts[kind]
@@ -1161,6 +1168,21 @@ Players.PlayerAdded:Connect(function(player)
 				end
 			end
 			p.freeClaimed = data.freeClaimed == true
+			p.rebirths = math.max(0, math.floor(tonumber(data.rebirths) or 0))
+			if type(data.daily) == "table" then
+				p.daily = { last = tonumber(data.daily.last) or 0, streak = tonumber(data.daily.streak) or 0 }
+			end
+			if type(data.quest) == "table" then
+				p.quest = { i = math.max(1, tonumber(data.quest.i) or 1), n = tonumber(data.quest.n) or 0 }
+			end
+			if type(data.codes) == "table" then
+				p.codes = {}
+				for k, v in pairs(data.codes) do
+					if type(k) == "string" and v then
+						p.codes[k] = true
+					end
+				end
+			end
 			if type(data.passes) == "table" then
 				for id, v in pairs(data.passes) do
 					if Config.STORE_BY_ID[id] and v then
@@ -1354,7 +1376,7 @@ KickFn.OnServerInvoke = function(player, power)
 	power = math.clamp(power, 0, 1)
 	local ball = Config.BALL_BY_ID[p.ball] or Config.BALLS[1]
 	local dist, perfect = Config.kickDistance(power, p.strength, worn(p))
-	dist = math.clamp(dist * ball.dist * storeMult(p, "power"), 6, Config.MAX_DISTANCE)
+	dist = math.clamp(dist * ball.dist * storeMult(p, "power") * Config.rebirthPower(p.rebirths), 6, Config.MAX_DISTANCE)
 	local zone = Config.zoneAt(dist)
 	if dist > zone.to - 2 then
 		dist = zone.to - 2 -- never land in the river between two worlds
@@ -1720,5 +1742,273 @@ do
 			task.wait(0.2)
 		end
 		checkPasses(player)
+	end)
+end
+
+------------------------------------------------- come-back rewards, quests, rebirth
+do
+	local ExtrasFn = Instance.new("RemoteFunction")
+	ExtrasFn.Name = "ExtrasFn"
+	ExtrasFn.Parent = remotes
+
+	local function today()
+		return math.floor(os.time() / 86400)
+	end
+
+	-- gives one reward table from Config (cash / strength / boost); returns what was given
+	local function give(p, r)
+		local got = {}
+		if r.cash then
+			got.cash = Config.rewardCash(r, incomeOf(p))
+			p.money = p.money + got.cash
+		end
+		if r.strength then
+			got.strength = Config.rewardStrength(r, p.strength)
+			p.strength = p.strength + got.strength
+		end
+		if r.boost then
+			local now = os.time()
+			local b = p.boosts[r.boost]
+			local running = type(b) == "table" and (b.t or 0) > now
+			p.boosts[r.boost] = { m = math.max(r.mult, running and b.m or 1), t = (running and b.t or now) + r.secs }
+			got.boost = r.boost
+		end
+		return got
+	end
+
+	local joined = {}   -- [player] = os.clock() when they joined (for play-time gifts)
+	local gifts = {}    -- [player] = { [i] = true } gifts taken this visit
+
+	local function finish(player)
+		publish(player)
+		task.spawn(save, player)
+	end
+
+	ExtrasFn.OnServerInvoke = function(player, action, arg)
+		local p = profiles[player]
+		if not p then
+			return false
+		end
+		if action == "daily" then
+			p.daily = p.daily or { last = 0, streak = 0 }
+			local d = today()
+			if p.daily.last >= d then
+				return false, "come back tomorrow"
+			end
+			local streak = (p.daily.last == d - 1) and p.daily.streak + 1 or 1
+			if streak > #Config.DAILY then
+				streak = 1
+			end
+			p.daily = { last = d, streak = streak }
+			local got = give(p, Config.DAILY[streak])
+			finish(player)
+			return true, got
+		elseif action == "gift" then
+			local i = tonumber(arg)
+			local g = i and Config.GIFTS[i]
+			gifts[player] = gifts[player] or {}
+			if not g or gifts[player][i] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
+				return false
+			end
+			gifts[player][i] = true
+			player:SetAttribute("Gift" .. i, true)
+			local got = give(p, g)
+			finish(player)
+			return true, got
+		elseif action == "quest" then
+			p.quest = p.quest or { i = 1, n = 0 }
+			local q = Config.quest(p.quest.i)
+			if p.quest.n < q.goal then
+				return false
+			end
+			local got = give(p, q)
+			p.quest = { i = p.quest.i + 1, n = 0 }
+			finish(player)
+			return true, got
+		elseif action == "code" then
+			local code = type(arg) == "string" and string.upper((arg:gsub("%s", ""))) or ""
+			local r = Config.CODES[code]
+			p.codes = p.codes or {}
+			if not r then
+				return false, "Wrong code"
+			elseif p.codes[code] then
+				return false, "Already used"
+			end
+			p.codes[code] = true
+			local got = give(p, r)
+			finish(player)
+			return true, got, r.text
+		elseif action == "rebirth" then
+			local n = p.rebirths or 0
+			if p.money < Config.rebirthCost(n) then
+				return false
+			end
+			p.rebirths = n + 1
+			p.money = 0
+			p.strength = 0
+			finish(player)
+			AnnounceFx:FireAllClients(player.DisplayName, "__rebirth", p.rebirths, 0, false)
+			return true, { rebirths = p.rebirths }
+		end
+		return false
+	end
+
+	-- quests count what you do with every kick
+	local kickHandler = KickFn.OnServerInvoke
+	KickFn.OnServerInvoke = function(player, power)
+		local result = kickHandler(player, power)
+		local p = profiles[player]
+		if result and p then
+			p.quest = p.quest or { i = 1, n = 0 }
+			local q = Config.quest(p.quest.i)
+			local n = p.quest.n
+			if q.kind == "kicks" then
+				n = n + 1
+			elseif q.kind == "perfect" and result.perfect then
+				n = n + 1
+			elseif q.kind == "new" and result.isNew then
+				n = n + 1
+			elseif q.kind == "rare" and (result.odds or 0) >= 25 then
+				n = n + 1
+			elseif q.kind == "dist" then
+				n = math.max(n, math.floor(result.dist))
+			end
+			p.quest.n = math.min(n, q.goal)
+			player:SetAttribute("QuestN", p.quest.n)
+		end
+		return result
+	end
+
+	-- friends playing together earn more
+	local function countFriends()
+		local list = Players:GetPlayers()
+		for _, a in ipairs(list) do
+			local pa = profiles[a]
+			if pa then
+				local n = 0
+				for _, b in ipairs(list) do
+					if a ~= b then
+						local ok, yes = pcall(function()
+							return a:IsFriendsWith(b.UserId)
+						end)
+						if ok and yes then
+							n = n + 1
+						end
+					end
+				end
+				pa.friends = n
+				a:SetAttribute("Friends", n)
+			end
+		end
+	end
+
+	Players.PlayerAdded:Connect(function(player)
+		joined[player] = os.clock()
+		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
+		task.delay(3, countFriends)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		joined[player] = os.clock()
+		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		joined[player], gifts[player] = nil, nil
+		task.delay(1, countFriends)
+	end)
+
+	-- the lobby leaderboard: longest kicks ever (falls back to this server's players)
+	local board = Instance.new("Model")
+	board.Name = "Leaderboard"
+	local PZ = Config.PLAZA_Z
+	local boardCF = CFrame.new(0, 9, PZ + 26)
+	local panel = block("Board", Vector3.new(30, 16, 1.2), boardCF, Color3.fromRGB(40, 36, 60), board)
+	block("BoardFrame", Vector3.new(32, 18, 0.8), boardCF * CFrame.new(0, 0, 0.6), Color3.fromRGB(255, 200, 40), board)
+	for _, x in ipairs({ -13, 13 }) do
+		block("BoardLeg", Vector3.new(1.6, 9, 1.6), CFrame.new(x, 4.5, PZ + 26.8), Color3.fromRGB(150, 62, 24), board)
+	end
+	board.Parent = workspace:FindFirstChild("KickZooWorld") or workspace
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 30
+	sg.LightInfluence = 0
+	sg.Parent = panel
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.17, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.LuckiestGuy
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 220, 60)
+	title.Text = "🏆 LONGEST KICKS 🏆"
+	title.Parent = sg
+	local rows = {}
+	for i = 1, 10 do
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(0.92, 0, 0.075, 0)
+		t.Position = UDim2.new(0.04, 0, 0.18 + (i - 1) * 0.08, 0)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextColor3 = i == 1 and Color3.fromRGB(255, 215, 0) or i == 2 and Color3.fromRGB(220, 225, 235) or i == 3 and Color3.fromRGB(230, 150, 80) or Color3.new(1, 1, 1)
+		t.Text = ""
+		t.Parent = sg
+		rows[i] = t
+	end
+
+	local ods = nil
+	pcall(function()
+		ods = DataStoreService:GetOrderedDataStore("KickZooBest_v1")
+	end)
+	local names = {}
+	local function nameOf(userId)
+		if names[userId] then
+			return names[userId]
+		end
+		local ok, n = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		names[userId] = ok and n or "Player"
+		return names[userId]
+	end
+
+	local function refresh()
+		local list = {}
+		local ok = false
+		if ods then
+			ok = pcall(function()
+				local page = ods:GetSortedAsync(false, 10):GetCurrentPage()
+				for _, e in ipairs(page) do
+					table.insert(list, { name = nameOf(tonumber(e.key:match("%d+")) or 0), v = e.value })
+				end
+			end)
+		end
+		if not ok or #list == 0 then
+			list = {}
+			for player, p in pairs(profiles) do
+				table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+			end
+			table.sort(list, function(a, b)
+				return a.v > b.v
+			end)
+		end
+		for i = 1, 10 do
+			local e = list[i]
+			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v)) or ""
+		end
+	end
+
+	task.spawn(function()
+		while true do
+			for player, p in pairs(profiles) do
+				if ods and p.loaded and p.best > 0 then
+					pcall(function()
+						ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
+					end)
+				end
+			end
+			refresh()
+			task.wait(60)
+		end
 	end)
 end

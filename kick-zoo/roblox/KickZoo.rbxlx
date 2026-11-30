@@ -35200,6 +35200,104 @@ function Config.format(n)
 	return string.format("%d%s", math.floor(n), units[i])
 end
 
+--------------------------------------------------------------- come-back rewards
+-- rewards: cash = seconds of income (at least minCash), strength = fraction of your
+-- strength (at least minStrength), boost = a potion for secs seconds
+Config.DAILY = {
+	{ icon = "💵", text = "1 min of cash",   cash = 60,   minCash = 500 },
+	{ icon = "💪", text = "+10% strength",   strength = 0.1, minStrength = 20 },
+	{ icon = "💰", text = "5 min of cash",   cash = 300,  minCash = 2500 },
+	{ icon = "🍀", text = "Luck x2, 10 min", boost = "luck", mult = 2, secs = 600 },
+	{ icon = "🏦", text = "15 min of cash",  cash = 900,  minCash = 8000 },
+	{ icon = "⚡", text = "Power x1.5, 15 min", boost = "power", mult = 1.5, secs = 900 },
+	{ icon = "🎁", text = "1 hour of cash + Money x2", cash = 3600, minCash = 30000, boost = "money", mult = 2, secs = 1200, big = true },
+}
+
+-- free gifts for playing: unlock after this many minutes in one visit
+Config.GIFTS = {
+	{ mins = 1,  icon = "💵", text = "Cash",   cash = 30,  minCash = 200 },
+	{ mins = 3,  icon = "💪", text = "Power",  strength = 0.05, minStrength = 10 },
+	{ mins = 6,  icon = "💰", text = "Cash",   cash = 120, minCash = 800 },
+	{ mins = 10, icon = "🍀", text = "Luck x2", boost = "luck", mult = 2, secs = 300 },
+	{ mins = 15, icon = "🏦", text = "Cash",   cash = 300, minCash = 2500 },
+	{ mins = 22, icon = "⚡", text = "Power x1.5", boost = "power", mult = 1.5, secs = 600 },
+	{ mins = 30, icon = "💎", text = "Big cash", cash = 900, minCash = 8000 },
+	{ mins = 45, icon = "🥚", text = "Rare pull", boost = "luck", mult = 5, secs = 300, big = true },
+}
+
+-- quests: done one after another, they get harder
+Config.QUESTS = {
+	{ kind = "kicks",   goal = 3,  text = "Kick 3 balls",                 cash = 60,   minCash = 300 },
+	{ kind = "perfect", goal = 1,  text = "Get a PERFECT kick",           strength = 0.1, minStrength = 15 },
+	{ kind = "new",     goal = 2,  text = "Find 2 new animals",           cash = 180,  minCash = 1500 },
+	{ kind = "dist",    goal = 200, text = "Kick 200 m (Desert)",         boost = "luck", mult = 2, secs = 300 },
+	{ kind = "kicks",   goal = 15, text = "Kick 15 balls",                cash = 300,  minCash = 4000 },
+	{ kind = "rare",    goal = 1,  text = "Catch a rare animal (1 in 25+)", cash = 600, minCash = 10000 },
+	{ kind = "perfect", goal = 5,  text = "Get 5 PERFECT kicks",          strength = 0.2, minStrength = 100 },
+	{ kind = "dist",    goal = 650, text = "Kick 650 m (Lava)",           boost = "money", mult = 2, secs = 600 },
+	{ kind = "new",     goal = 6,  text = "Find 6 new animals",           cash = 1200, minCash = 50000 },
+	{ kind = "kicks",   goal = 50, text = "Kick 50 balls",                cash = 1800, minCash = 100000 },
+}
+-- after the last quest, these repeat with bigger goals
+function Config.quest(i)
+	local n = #Config.QUESTS
+	local base = Config.QUESTS[((i - 1) % n) + 1]
+	local loop = math.floor((i - 1) / n)
+	if loop == 0 then
+		return base
+	end
+	local q = {}
+	for k, v in pairs(base) do
+		q[k] = v
+	end
+	if q.kind ~= "dist" and q.kind ~= "new" then
+		q.goal = q.goal * (loop + 1)
+	end
+	if q.kind == "new" then
+		q.kind, q.goal = "kicks", 20 * (loop + 1)
+	end
+	if q.kind == "dist" then
+		q.goal = math.min(q.goal * (loop + 1), 4000)
+	end
+	q.text = (q.kind == "kicks" and "Kick %d balls" or q.kind == "perfect" and "Get %d PERFECT kicks" or q.kind == "rare" and "Catch %d rare animals" or "Kick %d m"):format(q.goal)
+	return q
+end
+
+-- codes players can type for a free reward (once each)
+Config.CODES = {
+	KICKZOO  = { cash = 300, minCash = 2000, text = "5 min of cash" },
+	GIANTS   = { boost = "luck", mult = 2, secs = 900, text = "Luck x2 for 15 min" },
+	RELEASE  = { strength = 0.25, minStrength = 50, text = "+25% strength" },
+	DRAGON   = { boost = "money", mult = 2, secs = 900, text = "Money x2 for 15 min" },
+}
+
+-- rebirth: start over (money and strength) for a bonus that lasts forever
+Config.REBIRTH_INCOME = 0.5   -- +50% money per rebirth
+Config.REBIRTH_POWER = 0.2    -- +20% kick distance per rebirth
+function Config.rebirthCost(n)
+	return 100000 * 25 ^ (n or 0)
+end
+function Config.rebirthIncome(n)
+	return 1 + Config.REBIRTH_INCOME * (n or 0)
+end
+function Config.rebirthPower(n)
+	return 1 + Config.REBIRTH_POWER * (n or 0)
+end
+
+-- friends in the same server: +10% money each, up to +50%
+Config.FRIEND_BONUS, Config.FRIEND_MAX = 0.1, 5
+function Config.friendMult(n)
+	return 1 + Config.FRIEND_BONUS * math.min(n or 0, Config.FRIEND_MAX)
+end
+
+-- the reward's value for this player, used by the server and to show "+$123" on the client
+function Config.rewardCash(r, income)
+	return r.cash and math.max(r.minCash or 0, (income or 0) * r.cash) or 0
+end
+function Config.rewardStrength(r, strength)
+	return r.strength and math.max(r.minStrength or 0, (strength or 0) * r.strength) or 0
+end
+
 return Config
 ]]></ProtectedString></Properties></Item>
 <Item class="ModuleScript" referent="RBX00000007"><Properties><string name="Name">EggPets</string><ProtectedString name="Source"><![CDATA[-- Mystery Egg animals reuse another animal's model in new colors (shadow, gold, galaxy, celestial).
@@ -59939,6 +60037,7 @@ local function incomeOf(p)
 		end
 	end
 	return total * Config.incomeMult(worn(p)) * storeMult(p, "money") * Config.indexMult(p.zoo, p.giants)
+		* Config.rebirthIncome(p.rebirths) * Config.friendMult(p.friends)
 end
 
 local function countIn(list, id)
@@ -59979,6 +60078,12 @@ local function publish(player)
 	player:SetAttribute("AdminLuck", p.adminLuck or 1)
 	player:SetAttribute("Passes", HttpService:JSONEncode(p.passes))
 	player:SetAttribute("FreeClaimed", p.freeClaimed == true)
+	player:SetAttribute("Rebirths", p.rebirths or 0)
+	player:SetAttribute("Friends", p.friends or 0)
+	player:SetAttribute("QuestI", p.quest and p.quest.i or 1)
+	player:SetAttribute("QuestN", p.quest and p.quest.n or 0)
+	player:SetAttribute("DailyLast", p.daily and p.daily.last or 0)
+	player:SetAttribute("DailyStreak", p.daily and p.daily.streak or 0)
 	local nowS, nowT = workspace:GetServerTimeNow(), os.time()
 	for _, kind in ipairs({ "luck", "money", "power" }) do
 		local b = p.boosts[kind]
@@ -60209,6 +60314,21 @@ Players.PlayerAdded:Connect(function(player)
 				end
 			end
 			p.freeClaimed = data.freeClaimed == true
+			p.rebirths = math.max(0, math.floor(tonumber(data.rebirths) or 0))
+			if type(data.daily) == "table" then
+				p.daily = { last = tonumber(data.daily.last) or 0, streak = tonumber(data.daily.streak) or 0 }
+			end
+			if type(data.quest) == "table" then
+				p.quest = { i = math.max(1, tonumber(data.quest.i) or 1), n = tonumber(data.quest.n) or 0 }
+			end
+			if type(data.codes) == "table" then
+				p.codes = {}
+				for k, v in pairs(data.codes) do
+					if type(k) == "string" and v then
+						p.codes[k] = true
+					end
+				end
+			end
 			if type(data.passes) == "table" then
 				for id, v in pairs(data.passes) do
 					if Config.STORE_BY_ID[id] and v then
@@ -60402,7 +60522,7 @@ KickFn.OnServerInvoke = function(player, power)
 	power = math.clamp(power, 0, 1)
 	local ball = Config.BALL_BY_ID[p.ball] or Config.BALLS[1]
 	local dist, perfect = Config.kickDistance(power, p.strength, worn(p))
-	dist = math.clamp(dist * ball.dist * storeMult(p, "power"), 6, Config.MAX_DISTANCE)
+	dist = math.clamp(dist * ball.dist * storeMult(p, "power") * Config.rebirthPower(p.rebirths), 6, Config.MAX_DISTANCE)
 	local zone = Config.zoneAt(dist)
 	if dist > zone.to - 2 then
 		dist = zone.to - 2 -- never land in the river between two worlds
@@ -60770,9 +60890,277 @@ do
 		checkPasses(player)
 	end)
 end
+
+------------------------------------------------- come-back rewards, quests, rebirth
+do
+	local ExtrasFn = Instance.new("RemoteFunction")
+	ExtrasFn.Name = "ExtrasFn"
+	ExtrasFn.Parent = remotes
+
+	local function today()
+		return math.floor(os.time() / 86400)
+	end
+
+	-- gives one reward table from Config (cash / strength / boost); returns what was given
+	local function give(p, r)
+		local got = {}
+		if r.cash then
+			got.cash = Config.rewardCash(r, incomeOf(p))
+			p.money = p.money + got.cash
+		end
+		if r.strength then
+			got.strength = Config.rewardStrength(r, p.strength)
+			p.strength = p.strength + got.strength
+		end
+		if r.boost then
+			local now = os.time()
+			local b = p.boosts[r.boost]
+			local running = type(b) == "table" and (b.t or 0) > now
+			p.boosts[r.boost] = { m = math.max(r.mult, running and b.m or 1), t = (running and b.t or now) + r.secs }
+			got.boost = r.boost
+		end
+		return got
+	end
+
+	local joined = {}   -- [player] = os.clock() when they joined (for play-time gifts)
+	local gifts = {}    -- [player] = { [i] = true } gifts taken this visit
+
+	local function finish(player)
+		publish(player)
+		task.spawn(save, player)
+	end
+
+	ExtrasFn.OnServerInvoke = function(player, action, arg)
+		local p = profiles[player]
+		if not p then
+			return false
+		end
+		if action == "daily" then
+			p.daily = p.daily or { last = 0, streak = 0 }
+			local d = today()
+			if p.daily.last >= d then
+				return false, "come back tomorrow"
+			end
+			local streak = (p.daily.last == d - 1) and p.daily.streak + 1 or 1
+			if streak > #Config.DAILY then
+				streak = 1
+			end
+			p.daily = { last = d, streak = streak }
+			local got = give(p, Config.DAILY[streak])
+			finish(player)
+			return true, got
+		elseif action == "gift" then
+			local i = tonumber(arg)
+			local g = i and Config.GIFTS[i]
+			gifts[player] = gifts[player] or {}
+			if not g or gifts[player][i] or os.clock() - (joined[player] or os.clock()) < g.mins * 60 - 2 then
+				return false
+			end
+			gifts[player][i] = true
+			player:SetAttribute("Gift" .. i, true)
+			local got = give(p, g)
+			finish(player)
+			return true, got
+		elseif action == "quest" then
+			p.quest = p.quest or { i = 1, n = 0 }
+			local q = Config.quest(p.quest.i)
+			if p.quest.n < q.goal then
+				return false
+			end
+			local got = give(p, q)
+			p.quest = { i = p.quest.i + 1, n = 0 }
+			finish(player)
+			return true, got
+		elseif action == "code" then
+			local code = type(arg) == "string" and string.upper((arg:gsub("%s", ""))) or ""
+			local r = Config.CODES[code]
+			p.codes = p.codes or {}
+			if not r then
+				return false, "Wrong code"
+			elseif p.codes[code] then
+				return false, "Already used"
+			end
+			p.codes[code] = true
+			local got = give(p, r)
+			finish(player)
+			return true, got, r.text
+		elseif action == "rebirth" then
+			local n = p.rebirths or 0
+			if p.money < Config.rebirthCost(n) then
+				return false
+			end
+			p.rebirths = n + 1
+			p.money = 0
+			p.strength = 0
+			finish(player)
+			AnnounceFx:FireAllClients(player.DisplayName, "__rebirth", p.rebirths, 0, false)
+			return true, { rebirths = p.rebirths }
+		end
+		return false
+	end
+
+	-- quests count what you do with every kick
+	local kickHandler = KickFn.OnServerInvoke
+	KickFn.OnServerInvoke = function(player, power)
+		local result = kickHandler(player, power)
+		local p = profiles[player]
+		if result and p then
+			p.quest = p.quest or { i = 1, n = 0 }
+			local q = Config.quest(p.quest.i)
+			local n = p.quest.n
+			if q.kind == "kicks" then
+				n = n + 1
+			elseif q.kind == "perfect" and result.perfect then
+				n = n + 1
+			elseif q.kind == "new" and result.isNew then
+				n = n + 1
+			elseif q.kind == "rare" and (result.odds or 0) >= 25 then
+				n = n + 1
+			elseif q.kind == "dist" then
+				n = math.max(n, math.floor(result.dist))
+			end
+			p.quest.n = math.min(n, q.goal)
+			player:SetAttribute("QuestN", p.quest.n)
+		end
+		return result
+	end
+
+	-- friends playing together earn more
+	local function countFriends()
+		local list = Players:GetPlayers()
+		for _, a in ipairs(list) do
+			local pa = profiles[a]
+			if pa then
+				local n = 0
+				for _, b in ipairs(list) do
+					if a ~= b then
+						local ok, yes = pcall(function()
+							return a:IsFriendsWith(b.UserId)
+						end)
+						if ok and yes then
+							n = n + 1
+						end
+					end
+				end
+				pa.friends = n
+				a:SetAttribute("Friends", n)
+			end
+		end
+	end
+
+	Players.PlayerAdded:Connect(function(player)
+		joined[player] = os.clock()
+		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
+		task.delay(3, countFriends)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		joined[player] = os.clock()
+		player:SetAttribute("JoinedAt", workspace:GetServerTimeNow())
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		joined[player], gifts[player] = nil, nil
+		task.delay(1, countFriends)
+	end)
+
+	-- the lobby leaderboard: longest kicks ever (falls back to this server's players)
+	local board = Instance.new("Model")
+	board.Name = "Leaderboard"
+	local PZ = Config.PLAZA_Z
+	local boardCF = CFrame.new(0, 9, PZ + 26)
+	local panel = block("Board", Vector3.new(30, 16, 1.2), boardCF, Color3.fromRGB(40, 36, 60), board)
+	block("BoardFrame", Vector3.new(32, 18, 0.8), boardCF * CFrame.new(0, 0, 0.6), Color3.fromRGB(255, 200, 40), board)
+	for _, x in ipairs({ -13, 13 }) do
+		block("BoardLeg", Vector3.new(1.6, 9, 1.6), CFrame.new(x, 4.5, PZ + 26.8), Color3.fromRGB(150, 62, 24), board)
+	end
+	board.Parent = workspace:FindFirstChild("KickZooWorld") or workspace
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 30
+	sg.LightInfluence = 0
+	sg.Parent = panel
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, 0, 0.17, 0)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.LuckiestGuy
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255, 220, 60)
+	title.Text = "🏆 LONGEST KICKS 🏆"
+	title.Parent = sg
+	local rows = {}
+	for i = 1, 10 do
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.new(0.92, 0, 0.075, 0)
+		t.Position = UDim2.new(0.04, 0, 0.18 + (i - 1) * 0.08, 0)
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextColor3 = i == 1 and Color3.fromRGB(255, 215, 0) or i == 2 and Color3.fromRGB(220, 225, 235) or i == 3 and Color3.fromRGB(230, 150, 80) or Color3.new(1, 1, 1)
+		t.Text = ""
+		t.Parent = sg
+		rows[i] = t
+	end
+
+	local ods = nil
+	pcall(function()
+		ods = DataStoreService:GetOrderedDataStore("KickZooBest_v1")
+	end)
+	local names = {}
+	local function nameOf(userId)
+		if names[userId] then
+			return names[userId]
+		end
+		local ok, n = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		names[userId] = ok and n or "Player"
+		return names[userId]
+	end
+
+	local function refresh()
+		local list = {}
+		local ok = false
+		if ods then
+			ok = pcall(function()
+				local page = ods:GetSortedAsync(false, 10):GetCurrentPage()
+				for _, e in ipairs(page) do
+					table.insert(list, { name = nameOf(tonumber(e.key:match("%d+")) or 0), v = e.value })
+				end
+			end)
+		end
+		if not ok or #list == 0 then
+			list = {}
+			for player, p in pairs(profiles) do
+				table.insert(list, { name = player.DisplayName, v = math.floor(p.best) })
+			end
+			table.sort(list, function(a, b)
+				return a.v > b.v
+			end)
+		end
+		for i = 1, 10 do
+			local e = list[i]
+			rows[i].Text = e and string.format("%d. %s  -  %s m", i, e.name, Config.format(e.v)) or ""
+		end
+	end
+
+	task.spawn(function()
+		while true do
+			for player, p in pairs(profiles) do
+				if ods and p.loaded and p.best > 0 then
+					pcall(function()
+						ods:SetAsync("u_" .. player.UserId, math.floor(p.best))
+					end)
+				end
+			end
+			refresh()
+			task.wait(60)
+		end
+	end)
+end
 ]]></ProtectedString></Properties></Item>
 </Item>
-<Item class="StarterPlayer" referent="RBX00000011"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000010"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000F"><Properties><string name="Name">KickZooClient</string><ProtectedString name="Source"><![CDATA[-- Kick Zoo client: power meter, KICK button, ball flight, camera, animals, menus.
+<Item class="StarterPlayer" referent="RBX00000012"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX00000011"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX0000000F"><Properties><string name="Name">KickZooClient</string><ProtectedString name="Source"><![CDATA[-- Kick Zoo client: power meter, KICK button, ball flight, camera, animals, menus.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -63401,6 +63789,432 @@ player.CharacterAdded:Connect(function(char)
 		finishKick()
 	end
 end)
+]]></ProtectedString></Properties></Item>
+<Item class="LocalScript" referent="RBX00000010"><Properties><string name="Name">KickZooExtras</string><ProtectedString name="Source"><![CDATA[-- Kick Zoo: come-back rewards (daily streak, play-time gifts), quests, codes,
+-- rebirth and the little "+$123" pops. The server side is in KickZooServer
+-- (ExtrasFn). Kept in its own script so the main client stays small.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("KickZoo")
+local Config = require(Shared:WaitForChild("Config"))
+local Remotes = Shared:WaitForChild("Remotes")
+local ExtrasFn = Remotes:WaitForChild("ExtrasFn")
+local AnnounceFx = Remotes:WaitForChild("Announce")
+
+local FONT = Enum.Font.FredokaOne
+local TITLE = Enum.Font.LuckiestGuy
+local WHITE = Color3.new(1, 1, 1)
+local BLACK = Color3.new(0, 0, 0)
+local GREEN = Color3.fromRGB(80, 220, 90)
+
+local function new(class, props, children)
+	local o = Instance.new(class)
+	for k, v in pairs(props or {}) do
+		if k ~= "Parent" then
+			o[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = o
+	end
+	if props and props.Parent then
+		o.Parent = props.Parent
+	end
+	return o
+end
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r or 14) })
+end
+local function stroke(t, color)
+	return new("UIStroke", { Thickness = t or 3, Color = color or BLACK, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual })
+end
+local function label(props)
+	local st = props.StrokeT or 2
+	props.StrokeT = nil
+	props.BackgroundTransparency = 1
+	props.Font = props.Font or FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = props.TextScaled ~= false
+	return new("TextLabel", props, st > 0 and { stroke(st) } or {})
+end
+local function button(props, color)
+	props.Font = props.Font or TITLE
+	props.TextScaled = true
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.BackgroundColor3 = color
+	props.AutoButtonColor = true
+	return new("TextButton", props, { corner(12), stroke(3), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(200, 200, 200)) }) })
+end
+
+local gui = new("ScreenGui", { Name = "KickZooExtras", ResetOnSpawn = false, DisplayOrder = 5, Parent = player:WaitForChild("PlayerGui") })
+
+-- short UI sounds (free Roblox library sounds)
+local SOUNDS = { claim = "", click = "", rebirth = "" }
+local function play(name)
+	local id = SOUNDS[name]
+	if not id or id == "" then
+		return
+	end
+	local s = new("Sound", { SoundId = id, Volume = 0.5, Parent = SoundService })
+	s:Play()
+	s.Ended:Once(function()
+		s:Destroy()
+	end)
+	task.delay(6, function()
+		if s.Parent then
+			s:Destroy()
+		end
+	end)
+end
+
+-- a big number that pops up and floats away: "+$12.5K"
+local function pop(text, color, offset)
+	local l = label({ Text = text, Font = TITLE, Size = UDim2.fromOffset(420, 64), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.45, offset or 0), TextColor3 = color, StrokeT = 4, Rotation = math.random(-6, 6), Parent = gui })
+	local sc = new("UIScale", { Scale = 0.2, Parent = l })
+	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(0.9, function()
+		TweenService:Create(l, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = l.Position - UDim2.fromOffset(0, 120), TextTransparency = 1 }):Play()
+		local st = l:FindFirstChildOfClass("UIStroke")
+		if st then
+			TweenService:Create(st, TweenInfo.new(0.7), { Transparency = 1 }):Play()
+		end
+		task.delay(0.8, function()
+			l:Destroy()
+		end)
+	end)
+end
+
+local BOOST_NAME = { luck = "LUCK", money = "MONEY", power = "POWER" }
+local function showGot(got)
+	if type(got) ~= "table" then
+		return
+	end
+	play("claim")
+	local y = 0
+	if got.cash and got.cash > 0 then
+		pop("+$" .. Config.format(got.cash), GREEN, y)
+		y = y + 66
+	end
+	if got.strength and got.strength > 0 then
+		pop("+" .. Config.format(got.strength) .. " 💪", Color3.fromRGB(80, 200, 255), y)
+		y = y + 66
+	end
+	if got.boost then
+		pop(BOOST_NAME[got.boost] .. " BOOST!", Color3.fromRGB(255, 210, 60), y)
+	end
+end
+
+local function rewardText(r)
+	if r.text then
+		return r.text
+	end
+	if r.cash then
+		return "$" .. Config.format(Config.rewardCash(r, player:GetAttribute("Income") or 0))
+	end
+	if r.strength then
+		return "+" .. Config.format(Config.rewardStrength(r, player:GetAttribute("Strength") or 0)) .. " power"
+	end
+	return ""
+end
+
+------------------------------------------------------------------ buttons
+local function sideButton(icon, text, color, x, y, right)
+	local btn = new("TextButton", { Text = "", Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = right and UDim2.new(1, -x, 0.5, y) or UDim2.new(0, x, 0.5, y), BackgroundColor3 = Color3.fromRGB(44, 44, 54), AutoButtonColor = true, Parent = gui }, { corner(20), stroke(4) })
+	new("Frame", { Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = color, Parent = btn }, { corner(16), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(170, 170, 170)) }) })
+	label({ Text = icon, Size = UDim2.new(1, -20, 1, -34), Position = UDim2.fromOffset(10, 6), StrokeT = 0, ZIndex = 2, Parent = btn })
+	local name = label({ Text = text, Font = TITLE, Size = UDim2.new(1.3, 0, 0, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -30), StrokeT = 3, ZIndex = 3, Parent = btn })
+	local dot = new("Frame", { Size = UDim2.fromOffset(30, 30), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), BackgroundColor3 = Color3.fromRGB(240, 40, 50), Visible = false, ZIndex = 4, Parent = btn }, { corner(15), stroke(3) })
+	label({ Text = "!", Font = TITLE, Size = UDim2.fromScale(1, 1), StrokeT = 0, ZIndex = 5, Parent = dot })
+	return btn, dot, name
+end
+
+local giftBtn, giftDot, giftName = sideButton("🎁", "Gifts", Color3.fromRGB(255, 120, 200), 18, -180)
+giftBtn.Name = "GiftsBtn"
+local dailyBtn, dailyDot = sideButton("📅", "Daily", Color3.fromRGB(90, 210, 255), 18, 180)
+dailyBtn.Name = "DailyBtn"
+local codeBtn, codeDot = sideButton("🎟️", "Codes", Color3.fromRGB(170, 120, 255), 128, -180)
+codeBtn.Name = "CodesBtn"
+local rebirthBtn, rebirthDot = sideButton("🔄", "Rebirth", Color3.fromRGB(255, 220, 70), 18, -60, true)
+rebirthBtn.Name = "RebirthBtn"
+
+------------------------------------------------------------------ panels
+local panels = {}
+local function panel(name, title, color, h)
+	local f = new("Frame", { Name = name, Size = UDim2.fromOffset(560, h or 420), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(36, 34, 56), Visible = false, ZIndex = 10, Parent = gui }, { corner(22), stroke(5) })
+	local head = new("Frame", { Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = color, ZIndex = 10, Parent = f }, { corner(22), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, Color3.fromRGB(190, 190, 190)) }) })
+	label({ Text = title, Font = TITLE, Size = UDim2.new(1, -120, 0, 48), Position = UDim2.fromOffset(20, 8), StrokeT = 4, ZIndex = 11, Parent = head })
+	local x = button({ Text = "X", Size = UDim2.fromOffset(52, 52), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 14, 0, -14), ZIndex = 12, Parent = f }, Color3.fromRGB(235, 50, 60))
+	x.MouseButton1Click:Connect(function()
+		f.Visible = false
+	end)
+	panels[name] = f
+	return f
+end
+local function open(f)
+	for _, p in pairs(panels) do
+		p.Visible = p == f and not f.Visible
+	end
+	-- the main shop / index panels share the screen: close them
+	local main = player.PlayerGui:FindFirstChild("KickZooUI")
+	if main and f.Visible then
+		for _, n in ipairs({ "StorePanel", "IndexPanel" }) do
+			local p = main:FindFirstChild(n, true)
+			if p and p:IsA("GuiObject") then
+				p.Visible = false
+			end
+		end
+	end
+	if f.Visible then
+		play("click")
+		local sc = f:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = f })
+		sc.Scale = 0.6
+		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
+end
+
+-------------------------------------------------- daily reward (7 day streak)
+local dailyPanel = panel("DailyPanel", "DAILY REWARDS", Color3.fromRGB(60, 170, 255), 400)
+label({ Text = "Come back every day! Miss a day and you start over.", Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 74), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 11, Parent = dailyPanel })
+local dayTiles = {}
+for i, r in ipairs(Config.DAILY) do
+	local big = r.big
+	local w = big and 150 or 112
+	local x = big and 390 or 20 + ((i - 1) % 3) * 122
+	local y = big and 110 or 110 + math.floor((i - 1) / 3) * 106
+	local tile = new("Frame", { Size = UDim2.fromOffset(w, big and 206 or 96), Position = UDim2.fromOffset(x, y), BackgroundColor3 = Color3.fromRGB(70, 66, 100), ZIndex = 11, Parent = dailyPanel }, { corner(14), stroke(3) })
+	label({ Text = "DAY " .. i, Font = TITLE, Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 4), StrokeT = 2, ZIndex = 12, Parent = tile })
+	label({ Text = r.icon, Size = UDim2.new(1, 0, 0, big and 90 or 36), Position = UDim2.fromOffset(0, 28), StrokeT = 0, ZIndex = 12, Parent = tile })
+	label({ Text = r.text, Size = UDim2.new(1, -8, 0, big and 60 or 26), Position = UDim2.new(0, 4, 1, big and -66 or -30), StrokeT = 1, ZIndex = 12, TextWrapped = true, Parent = tile })
+	dayTiles[i] = tile
+end
+local dailyClaim = button({ Name = "ClaimDaily", Text = "CLAIM!", Size = UDim2.fromOffset(240, 60), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), ZIndex = 12, Parent = dailyPanel }, GREEN)
+
+local function today()
+	return math.floor(os.time() / 86400)
+end
+local function dailyState()
+	local last, streak = player:GetAttribute("DailyLast") or 0, player:GetAttribute("DailyStreak") or 0
+	local d = today()
+	local ready = last < d
+	local nextDay = ready and ((last == d - 1 and streak < #Config.DAILY) and streak + 1 or 1) or streak
+	return ready, nextDay
+end
+local function refreshDaily()
+	local ready, nextDay = dailyState()
+	for i, tile in ipairs(dayTiles) do
+		local done = (not ready and i <= nextDay) or (ready and i < nextDay)
+		tile.BackgroundColor3 = done and Color3.fromRGB(60, 150, 80) or (i == nextDay and Color3.fromRGB(255, 170, 40) or Color3.fromRGB(70, 66, 100))
+	end
+	dailyDot.Visible = ready
+	dailyClaim.Text = ready and "CLAIM DAY " .. nextDay .. "!" or "COME BACK TOMORROW"
+	dailyClaim.BackgroundColor3 = ready and GREEN or Color3.fromRGB(120, 120, 130)
+end
+dailyBtn.MouseButton1Click:Connect(function()
+	refreshDaily()
+	open(dailyPanel)
+end)
+dailyClaim.MouseButton1Click:Connect(function()
+	local ok, got = ExtrasFn:InvokeServer("daily")
+	if ok then
+		showGot(got)
+		task.wait(0.2)
+		refreshDaily()
+		task.delay(1.2, function()
+			dailyPanel.Visible = false
+		end)
+	end
+end)
+
+-------------------------------------------------------- play-time gifts
+local giftPanel = panel("GiftsPanel", "FREE GIFTS", Color3.fromRGB(255, 110, 190), 380)
+label({ Text = "Keep playing to open more gifts!", Size = UDim2.new(1, -40, 0, 26), Position = UDim2.fromOffset(20, 74), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 11, Parent = giftPanel })
+local giftTiles = {}
+for i, g in ipairs(Config.GIFTS) do
+	local tile = new("TextButton", { Name = "Gift" .. i, Text = "", Size = UDim2.fromOffset(120, 124), Position = UDim2.fromOffset(20 + ((i - 1) % 4) * 132, 110 + math.floor((i - 1) / 4) * 134), BackgroundColor3 = Color3.fromRGB(70, 66, 100), AutoButtonColor = true, ZIndex = 11, Parent = giftPanel }, { corner(14), stroke(3) })
+	label({ Text = g.icon, Size = UDim2.new(1, 0, 0, 46), Position = UDim2.fromOffset(0, 8), StrokeT = 0, ZIndex = 12, Parent = tile })
+	local name = label({ Text = g.text, Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 56), StrokeT = 1, ZIndex = 12, Parent = tile })
+	local timer = label({ Text = "", Font = TITLE, Size = UDim2.new(1, -8, 0, 30), Position = UDim2.fromOffset(4, 86), StrokeT = 2, ZIndex = 12, Parent = tile })
+	giftTiles[i] = { tile = tile, timer = timer, name = name }
+	tile.MouseButton1Click:Connect(function()
+		local ok, got = ExtrasFn:InvokeServer("gift", i)
+		if ok then
+			showGot(got)
+		end
+	end)
+end
+giftBtn.MouseButton1Click:Connect(function()
+	open(giftPanel)
+end)
+local function mmss(s)
+	s = math.max(0, math.floor(s))
+	return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+-------------------------------------------------------------------- codes
+local codePanel = panel("CodesPanel", "CODES", Color3.fromRGB(160, 110, 255), 260)
+local box = new("TextBox", { Name = "CodeBox", Text = "", PlaceholderText = "Type a code...", Font = TITLE, TextScaled = true, TextColor3 = Color3.fromRGB(40, 40, 50), PlaceholderColor3 = Color3.fromRGB(150, 150, 160), ClearTextOnFocus = false, Size = UDim2.new(1, -60, 0, 60), Position = UDim2.fromOffset(30, 84), BackgroundColor3 = WHITE, ZIndex = 11, Parent = codePanel }, { corner(14), stroke(3), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 12) }) })
+local codeMsg = label({ Text = "Find codes in the game's description!", Size = UDim2.new(1, -60, 0, 24), Position = UDim2.fromOffset(30, 150), StrokeT = 1, TextColor3 = Color3.fromRGB(200, 210, 240), ZIndex = 11, Parent = codePanel })
+local redeem = button({ Name = "Redeem", Text = "REDEEM", Size = UDim2.fromOffset(200, 54), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 12, Parent = codePanel }, GREEN)
+codeBtn.MouseButton1Click:Connect(function()
+	open(codePanel)
+end)
+redeem.MouseButton1Click:Connect(function()
+	local ok, got, text = ExtrasFn:InvokeServer("code", box.Text)
+	if ok then
+		codeMsg.Text = "✅ " .. tostring(text)
+		codeMsg.TextColor3 = GREEN
+		showGot(got)
+		box.Text = ""
+	else
+		codeMsg.Text = "❌ " .. tostring(got or "Wrong code")
+		codeMsg.TextColor3 = Color3.fromRGB(255, 90, 90)
+	end
+end)
+
+------------------------------------------------------------------ rebirth
+local rbPanel = panel("RebirthPanel", "REBIRTH", Color3.fromRGB(255, 200, 50), 380)
+local rbNow = label({ Text = "", Font = TITLE, Size = UDim2.new(1, -40, 0, 40), Position = UDim2.fromOffset(20, 76), StrokeT = 3, TextColor3 = Color3.fromRGB(255, 220, 70), ZIndex = 11, Parent = rbPanel })
+local rbGain = label({ Text = "", Size = UDim2.new(1, -40, 0, 64), Position = UDim2.fromOffset(20, 124), StrokeT = 2, TextColor3 = GREEN, TextWrapped = true, ZIndex = 11, Parent = rbPanel })
+label({ Text = "You lose: your money and strength.\nYou keep: all your animals, giants, balls and upgrades.", Size = UDim2.new(1, -40, 0, 56), Position = UDim2.fromOffset(20, 194), StrokeT = 1, TextColor3 = Color3.fromRGB(255, 170, 170), TextWrapped = true, ZIndex = 11, Parent = rbPanel })
+local rbBar = new("Frame", { Size = UDim2.new(1, -60, 0, 26), Position = UDim2.fromOffset(30, 258), BackgroundColor3 = Color3.fromRGB(20, 20, 30), ZIndex = 11, Parent = rbPanel }, { corner(13), stroke(2) })
+local rbFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 200, 50), ZIndex = 12, Parent = rbBar }, { corner(13) })
+local rbBarText = label({ Text = "", Size = UDim2.new(1, -10, 1, -4), Position = UDim2.fromOffset(5, 2), StrokeT = 2, ZIndex = 13, Parent = rbBar })
+local rbGo = button({ Name = "DoRebirth", Text = "REBIRTH!", Size = UDim2.fromOffset(240, 56), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 12, Parent = rbPanel }, Color3.fromRGB(255, 170, 30))
+local function refreshRebirth()
+	local n = player:GetAttribute("Rebirths") or 0
+	local cost = Config.rebirthCost(n)
+	local money = player:GetAttribute("Money") or 0
+	rbNow.Text = "Rebirths: " .. n .. "   (money x" .. string.format("%.1f", Config.rebirthIncome(n)) .. ")"
+	rbGain.Text = string.format("Next rebirth: money x%.1f and kicks x%.1f forever!", Config.rebirthIncome(n + 1), Config.rebirthPower(n + 1))
+	rbFill.Size = UDim2.fromScale(math.clamp(money / cost, 0, 1), 1)
+	rbBarText.Text = "$" .. Config.format(money) .. " / $" .. Config.format(cost)
+	local can = money >= cost
+	rbGo.BackgroundColor3 = can and Color3.fromRGB(255, 170, 30) or Color3.fromRGB(120, 120, 130)
+	rebirthDot.Visible = can
+end
+rebirthBtn.MouseButton1Click:Connect(function()
+	refreshRebirth()
+	open(rbPanel)
+end)
+rbGo.MouseButton1Click:Connect(function()
+	local ok = ExtrasFn:InvokeServer("rebirth")
+	if ok then
+		play("rebirth")
+		rbPanel.Visible = false
+		pop("REBIRTH " .. (player:GetAttribute("Rebirths") or 0) .. "!", Color3.fromRGB(255, 210, 50), -60)
+		pop("MONEY x" .. string.format("%.1f", Config.rebirthIncome(player:GetAttribute("Rebirths") or 0)), GREEN, 10)
+	end
+end)
+
+-------------------------------------------------- quest tracker (top right)
+local quest = new("Frame", { Name = "QuestChip", Size = UDim2.fromOffset(220, 96), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 204), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, Parent = gui }, { corner(16) })
+label({ Text = "📜 QUEST", Font = TITLE, Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 6), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 70), Parent = quest })
+local qText = label({ Text = "", Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 30), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 1, Parent = quest })
+local qBar = new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 62), BackgroundColor3 = Color3.fromRGB(20, 20, 30), Parent = quest }, { corner(11), stroke(2) })
+local qFill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(80, 200, 255), Parent = qBar }, { corner(11) })
+local qNum = label({ Text = "", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), StrokeT = 2, ZIndex = 2, Parent = qBar })
+local qClaim = button({ Name = "ClaimQuest", Text = "CLAIM!", Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 58), Visible = false, ZIndex = 3, Parent = quest }, GREEN)
+local function refreshQuest()
+	local i, n = player:GetAttribute("QuestI") or 1, player:GetAttribute("QuestN") or 0
+	local q = Config.quest(i)
+	qText.Text = q.text .. "  →  " .. rewardText(q)
+	qFill.Size = UDim2.fromScale(math.clamp(n / q.goal, 0, 1), 1)
+	qNum.Text = (q.kind == "dist" and (Config.format(n) .. " / " .. Config.format(q.goal) .. " m")) or (n .. " / " .. q.goal)
+	qClaim.Visible = n >= q.goal
+end
+qClaim.MouseButton1Click:Connect(function()
+	local ok, got = ExtrasFn:InvokeServer("quest")
+	if ok then
+		showGot(got)
+	end
+end)
+player:GetAttributeChangedSignal("QuestI"):Connect(refreshQuest)
+player:GetAttributeChangedSignal("QuestN"):Connect(refreshQuest)
+
+---------------------------------------------------- friends bonus chip
+local friendChip = label({ Text = "", Size = UDim2.fromOffset(240, 22), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 76, 1, -136), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 170, 230), StrokeT = 2, Parent = gui })
+local function refreshFriends()
+	local n = player:GetAttribute("Friends") or 0
+	local rb = player:GetAttribute("Rebirths") or 0
+	local parts = {}
+	if n > 0 then
+		table.insert(parts, "👫 Friends +" .. math.floor((Config.friendMult(n) - 1) * 100 + 0.5) .. "%")
+	end
+	if rb > 0 then
+		table.insert(parts, "🔄 x" .. string.format("%.1f", Config.rebirthIncome(rb)))
+	end
+	friendChip.Text = table.concat(parts, "   ")
+end
+player:GetAttributeChangedSignal("Friends"):Connect(refreshFriends)
+player:GetAttributeChangedSignal("Rebirths"):Connect(refreshFriends)
+
+-- rebirth shout-out for the whole server
+AnnounceFx.OnClientEvent:Connect(function(who, what, n)
+	if what ~= "__rebirth" then
+		return
+	end
+	local l = label({ Text = string.upper(who) .. " REBIRTHED! (" .. tostring(n) .. ")", Font = TITLE, Size = UDim2.fromOffset(600, 50), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), TextColor3 = Color3.fromRGB(255, 210, 50), StrokeT = 4, Parent = gui })
+	task.delay(4, function()
+		l:Destroy()
+	end)
+end)
+
+--------------------------------------------------------------- ticking
+task.spawn(function()
+	task.wait(2)
+	refreshQuest()
+	refreshFriends()
+	refreshDaily()
+	-- first visit of the day: show the daily reward right away
+	if dailyState() then
+		task.wait(4)
+		if not dailyPanel.Visible then
+			open(dailyPanel)
+		end
+	end
+end)
+
+task.spawn(function()
+	while true do
+		local joined = player:GetAttribute("JoinedAt")
+		local played = joined and (workspace:GetServerTimeNow() - joined) or 0
+		local ready, nextWait = 0, nil
+		for i, g in ipairs(Config.GIFTS) do
+			local t = giftTiles[i]
+			local taken = player:GetAttribute("Gift" .. i)
+			local left = g.mins * 60 - played
+			if taken then
+				t.timer.Text = "✅"
+				t.tile.BackgroundColor3 = Color3.fromRGB(60, 120, 70)
+			elseif left <= 0 then
+				t.timer.Text = "OPEN!"
+				t.timer.TextColor3 = GREEN
+				t.tile.BackgroundColor3 = Color3.fromRGB(255, 160, 40)
+				ready = ready + 1
+			else
+				t.timer.Text = mmss(left)
+				t.timer.TextColor3 = WHITE
+				t.tile.BackgroundColor3 = Color3.fromRGB(70, 66, 100)
+				nextWait = nextWait or left
+			end
+		end
+		giftDot.Visible = ready > 0
+		giftName.Text = ready > 0 and "Gifts" or (nextWait and mmss(nextWait) or "Gifts")
+		refreshRebirth()
+		if os.time() % 30 == 0 then
+			refreshDaily()
+		end
+		task.wait(1)
+	end
+end)
+
+codeDot.Visible = false
 ]]></ProtectedString></Properties></Item>
 </Item>
 </Item>

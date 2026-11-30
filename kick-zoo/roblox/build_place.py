@@ -42,7 +42,8 @@ def main():
                item("Script", "KickZooServer", src="server/KickZooServer.server.lua"))
         + item("StarterPlayer", "StarterPlayer",
                item("StarterPlayerScripts", "StarterPlayerScripts",
-                    item("LocalScript", "KickZooClient", src="client/KickZooClient.client.lua")))
+                    item("LocalScript", "KickZooClient", src="client/KickZooClient.client.lua")
+                    + item("LocalScript", "KickZooExtras", src="client/KickZooExtras.client.lua")))
     )
     xml = ('<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" '
            'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
