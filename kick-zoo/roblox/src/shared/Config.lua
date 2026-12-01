@@ -13,27 +13,41 @@ Config.FIELD_Y = -14             -- the field lies this far below the kick platf
 -- player bases along the edge of the platform. Each one has a kick pad, a treadmill
 -- and a zoo pen; every player who joins gets their own base.
 Config.BASES = {
-	{ x = -165, color = Color3.fromRGB(255, 80, 80) },
-	{ x = -99, color = Color3.fromRGB(255, 170, 40) },
-	{ x = -33, color = Color3.fromRGB(80, 200, 90) },
-	{ x = 33, color = Color3.fromRGB(60, 160, 255) },
-	{ x = 99, color = Color3.fromRGB(170, 90, 255) },
-	{ x = 165, color = Color3.fromRGB(255, 110, 200) },
+	{ x = -250, color = Color3.fromRGB(255, 80, 80) },
+	{ x = -150, color = Color3.fromRGB(255, 170, 40) },
+	{ x = -50, color = Color3.fromRGB(80, 200, 90) },
+	{ x = 50, color = Color3.fromRGB(60, 160, 255) },
+	{ x = 150, color = Color3.fromRGB(170, 90, 255) },
+	{ x = 250, color = Color3.fromRGB(255, 110, 200) },
 }
-Config.BASE_WIDTH = 54            -- bases are 66 studs apart, with a garden path between them
--- positions inside a base (x across, z back from the cliff edge)
+Config.BASE_WIDTH = 72            -- bases are 100 studs apart: a wide garden between them
+Config.BASE_DEPTH = 70
+-- positions inside a base (x across, z back from the base's front edge)
 Config.BASE_PAD = Vector3.new(0, 0, 6)
-Config.BASE_TREAD = Vector3.new(-14, 0, 28)
-Config.BASE_PEN_MIN = Vector3.new(4, 0, 15)   -- big pen: room for giants too
-Config.BASE_PEN_MAX = Vector3.new(21, 0, 48)
+Config.BASE_TREAD = Vector3.new(-20, 0, 36)
+Config.BASE_PEN_MIN = Vector3.new(5, 0, 14)   -- big pen: room for giants too
+Config.BASE_PEN_MAX = Vector3.new(30, 0, 60)
 Config.PEN_GIANT_SCALE = 1.7      -- giants in the pen are a bit smaller than the one that follows you
-Config.BASE_SPAWN = Vector3.new(-4, 3, 46)
-Config.BASE_Z = 10               -- bases start this far back from the cliff edge
-Config.PLAZA_Z = 92              -- shops and the spawn are right behind the bases
+Config.BASE_SPAWN = Vector3.new(-12, 3, 58)
+Config.BASE_Z = 34               -- bases start this far back from the cliff edge (room to walk to the kick zone)
+Config.ROAD_Z = Config.BASE_Z + Config.BASE_DEPTH + 10   -- the road behind the bases
+Config.PLAZA_Z = 154             -- shops and the spawn are behind the road
 
 function Config.basePos(i, offset)
 	local b = Config.BASES[i] or Config.BASES[1]
 	return Vector3.new(b.x, 0, Config.BASE_Z) + (offset or Vector3.new())
+end
+
+-- index of the base whose ground is at a world position, or nil.
+-- Players claim a free base by walking into it.
+function Config.baseAt(pos)
+	local hw = Config.BASE_WIDTH / 2
+	for i, b in ipairs(Config.BASES) do
+		if math.abs(pos.X - b.x) <= hw and pos.Z >= Config.BASE_Z and pos.Z <= Config.BASE_Z + Config.BASE_DEPTH then
+			return i
+		end
+	end
+	return nil
 end
 
 -- kick pads: everybody kicks from one shared KICK ZONE in the middle of the cliff edge

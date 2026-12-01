@@ -577,12 +577,17 @@ local function buildWorld()
 	local FY = Config.FIELD_Y
 	local SIDE = 100
 
-	-- start area: lime checkerboard of studded bricks (bases in front, plaza behind)
+	-- start area: lime checkerboard of studded bricks (bases in front, plaza behind).
+	-- It reaches all the way to the side cliffs and the back cliff, so there is no gap anywhere.
 	local DEPTH = Config.PLAZA_Z + 30
-	for ix = 0, W / TILE - 1 do
-		for iz = 0, DEPTH / TILE - 1 do
+	local SW = W + 2 * SIDE
+	for ix = 0, SW / TILE - 1 do
+		for iz = 0, (DEPTH + 10) / TILE do
 			local c = ((ix + iz) % 2 == 0) and LIME or LIME2
-			brick("StartArea", Vector3.new(TILE, 1, TILE), CFrame.new(-W / 2 + TILE / 2 + ix * TILE, -0.5, TILE / 2 + iz * TILE), c, world)
+			brick("StartArea", Vector3.new(TILE, 1, TILE), CFrame.new(-SW / 2 + TILE / 2 + ix * TILE, -0.5, TILE / 2 + iz * TILE), c, world)
+		end
+		if ix % 20 == 19 then
+			task.wait()
 		end
 	end
 	block("KickLine", Vector3.new(W, 0.05, 1), CFrame.new(0, 0.03, 0), Color3.new(1, 1, 1), world, Enum.Material.Neon)
@@ -654,9 +659,6 @@ local function buildWorld()
 			fence(world, Vector3.new(s * (W / 2 + 1), FY, -z.from), Vector3.new(s * (W / 2 + 1), FY, -z.to), 8)
 		end
 	end
-	for _, s in ipairs({ -1, 1 }) do
-		brick("SideStart", Vector3.new(SIDE, 1, DEPTH + 10), CFrame.new(s * (W / 2 + SIDE / 2), -0.6, (DEPTH + 10) / 2), LIME2, world)
-	end
 
 	-- dirt-and-grass cliffs all around
 	local cliffs = Instance.new("Folder")
@@ -695,37 +697,41 @@ local function buildWorld()
 		local o = Config.basePos(i)
 		local hw = Config.BASE_WIDTH / 2
 		-- coloured border so you can see where each base is
+		local BD = Config.BASE_DEPTH
 		for _, x in ipairs({ -hw + 0.75, hw - 0.75 }) do
-			brick("BaseEdge", Vector3.new(1.5, 0.4, 54), CFrame.new(o + Vector3.new(x, 0.2, 27)), b.color, basesFolder)
+			brick("BaseEdge", Vector3.new(1.5, 0.4, BD), CFrame.new(o + Vector3.new(x, 0.2, BD / 2)), b.color, basesFolder)
 		end
-		brick("BaseEdge", Vector3.new(Config.BASE_WIDTH, 0.4, 1.5), CFrame.new(o + Vector3.new(0, 0.2, 54)), b.color, basesFolder)
+		for _, z in ipairs({ 0.75, BD }) do
+			brick("BaseEdge", Vector3.new(Config.BASE_WIDTH, 0.4, 1.5), CFrame.new(o + Vector3.new(0, 0.2, z)), b.color, basesFolder)
+		end
 		-- the owner's name on a sign at the back
 		local deep = b.color:Lerp(Color3.new(0, 0, 0), 0.55)
 		for _, post in ipairs({ -11, 11 }) do
 			for k = 0, 3 do
-				brick("BasePost", Vector3.new(2, 3, 2), CFrame.new(o + Vector3.new(post, 1.5 + k * 3, 55)), (k % 2 == 0) and b.color or Color3.new(1, 1, 1), basesFolder)
+				brick("BasePost", Vector3.new(2, 3, 2), CFrame.new(o + Vector3.new(post, 1.5 + k * 3, BD + 1)), (k % 2 == 0) and b.color or Color3.new(1, 1, 1), basesFolder)
 			end
-			local orb = block("BaseOrb", Vector3.new(2.4, 2.4, 2.4), CFrame.new(o + Vector3.new(post, 13.4, 55)), b.color, basesFolder, Enum.Material.Neon)
+			local orb = block("BaseOrb", Vector3.new(2.4, 2.4, 2.4), CFrame.new(o + Vector3.new(post, 13.4, BD + 1)), b.color, basesFolder, Enum.Material.Neon)
 			orb.Shape = Enum.PartType.Ball
 		end
-		brick("BaseSignFrame", Vector3.new(21, 6.4, 0.8), CFrame.new(o + Vector3.new(0, 9, 55.4)), Color3.new(1, 1, 1), basesFolder)
-		local sign = brick("BaseSign", Vector3.new(20, 5.6, 1), CFrame.new(o + Vector3.new(0, 9, 55)), deep, basesFolder)
+		brick("BaseSignFrame", Vector3.new(21, 6.4, 0.8), CFrame.new(o + Vector3.new(0, 9, BD + 1.4)), Color3.new(1, 1, 1), basesFolder)
+		local sign = brick("BaseSign", Vector3.new(20, 5.6, 1), CFrame.new(o + Vector3.new(0, 9, BD + 1)), deep, basesFolder)
 		sign.Name = "BaseSign" .. i
 		signText(sign, Enum.NormalId.Back, "FREE BASE", deep, b.color:Lerp(Color3.new(1, 1, 1), 0.2)).Name = "Owner"
 		signText(sign, Enum.NormalId.Front, "FREE BASE", deep, b.color:Lerp(Color3.new(1, 1, 1), 0.2)).Name = "Owner"
 		-- a garden path with flowers and bushes between this base and the next one
 		if i < #Config.BASES then
 			local gx = (b.x + Config.BASES[i + 1].x) / 2
-			for k = 0, 9 do
+			for k = 0, math.floor(BD / 5.6) - 1 do
 				brick("Path", Vector3.new(6, 0.3, 5.4), CFrame.new(gx, 0.15, Config.BASE_Z + 3 + k * 5.6), k % 2 == 0 and Color3.fromRGB(255, 160, 135) or Color3.fromRGB(255, 205, 185), basesFolder)
 			end
-			for k = 0, 5 do
+			for k = 0, math.floor(BD / 9) - 1 do
 				local fz = Config.BASE_Z + 6 + k * 9
-				for _, sx in ipairs({ -4.5, 4.5 }) do
+				for _, sx in ipairs({ -4.5, 4.5, -9, 9 }) do
 					brick("Flower", Vector3.new(1.2, 1.2, 1.2), CFrame.new(gx + sx, 0.6, fz), ({ Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 110, 255) })[(k + i) % 4 + 1], basesFolder)
 				end
 			end
-			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + 58), basesFolder, "Tree", { studs = true, scale = 1.4 })
+			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + BD - 6), basesFolder, "Tree", { studs = true, scale = 1.4 })
+			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + 8), basesFolder, "Tree", { studs = true, scale = 1.2 })
 		end
 		buildBaseTreadmill(i, 1)
 	end
@@ -759,12 +765,6 @@ local function buildWorld()
 	props.Parent = world
 	for _, z in ipairs(Config.ZONES) do
 		buildBiome(props, rng, z, W, SIDE)
-	end
-	for i = 1, 10 do
-		for _, sx in ipairs({ -1, 1 }) do
-			local x = sx * (W / 2 + 8 + (i % 3) * 14)
-			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(x, 0, 4 + i * 10), props, "Tree", { studs = true, scale = 1.5 })
-		end
 	end
 
 	-- the plaza behind the bases: shops, the house and the giant statues
@@ -847,8 +847,9 @@ do
 			end
 		end
 	end
-	local ROAD_Z = 72
-	path(Vector3.new(-190, 0, ROAD_Z), Vector3.new(190, 0, ROAD_Z), 2)            -- main road behind the bases
+	local ROAD_Z = Config.ROAD_Z
+	local BACK = Config.BASE_Z + Config.BASE_DEPTH
+	path(Vector3.new(-290, 0, ROAD_Z), Vector3.new(290, 0, ROAD_Z), 2)            -- main road behind the bases
 	path(Vector3.new(0, 0, ROAD_Z + 4), Vector3.new(0, 0, PZ - 7), 2)              -- spawn -> road
 	for _, x in ipairs({ -30, 30 }) do
 		path(Vector3.new(x * 0.25, 0, PZ + 2), Vector3.new(x, 0, PZ + 4), 1)      -- spawn -> shops
@@ -856,7 +857,7 @@ do
 	path(Vector3.new(0, 0, PZ + 7), Vector3.new(0, 0, PZ + 22), 1)                  -- spawn -> leaderboard
 	for i = 1, #Config.BASES do
 		local o = Config.basePos(i)
-		path(Vector3.new(o.X, 0, 67), Vector3.new(o.X, 0, ROAD_Z - 3), 1)           -- road -> each base
+		path(Vector3.new(o.X, 0, BACK + 4), Vector3.new(o.X, 0, ROAD_Z - 3), 1)           -- road -> each base
 	end
 	for _, x in ipairs({ -120, 120 }) do
 		path(Vector3.new(x * 0.6, 0, ROAD_Z + 3), Vector3.new(x, 0, PZ + 4), 1)     -- road -> giant statues
@@ -892,15 +893,19 @@ do
 	end
 	-- start-area edges (outside the bases) and around the plaza
 	local function free(x, z)
-		if math.abs(x) < W / 2 - 2 and z > 0 and z < 66 then return false end    -- bases
-		if math.abs(z - ROAD_Z) < 6 and math.abs(x) < 194 then return false end    -- road
+		for _, b in ipairs(Config.BASES) do                                         -- bases
+			if math.abs(x - b.x) < Config.BASE_WIDTH / 2 + 3 and z > Config.BASE_Z - 3 and z < BACK + 6 then return false end
+		end
+		if math.abs(x) < Config.KICK_ZONE.halfX + 8 and z < Config.BASE_Z then return false end  -- kick zone
+		if z < 10 then return false end                                              -- walkway along the walls
+		if math.abs(z - ROAD_Z) < 6 and math.abs(x) < 294 then return false end    -- road
 		if math.abs(x) < 46 and z > PZ - 10 and z < PZ + 30 then return false end   -- plaza, shops, board
 		if math.abs(math.abs(x) - 120) < 16 and z > PZ - 4 then return false end     -- giant statues
 		return true
 	end
-	for _ = 1, 260 do
+	for _ = 1, 340 do
 		local x = (rng:NextNumber() * 2 - 1) * (W / 2 + 88)
-		local z = 4 + rng:NextNumber() * (PZ + 30)
+		local z = 4 + rng:NextNumber() * (PZ + 36)
 		if free(x, z) then
 			local r = rng:NextNumber()
 			local pos = Vector3.new(x, 0, z)
@@ -1352,7 +1357,7 @@ local function baseBadge(i, player)
 	anchor.Anchored, anchor.CanCollide, anchor.CanQuery, anchor.CanTouch = true, false, false, false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(1, 1, 1)
-	anchor.Position = Config.basePos(i, Vector3.new(0, 24, 30))
+	anchor.Position = Config.basePos(i, Vector3.new(0, 26, Config.BASE_DEPTH / 2))
 	anchor.Parent = holder
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(220, 190)
@@ -1423,34 +1428,26 @@ local function setBaseSign(i, text)
 	end
 end
 
-local function assignBase(player)
-	local free
-	for i in ipairs(Config.BASES) do
-		if not baseOwner[i] then
-			free = i
-			break
-		end
+-- tells the clients which bases are still free (for the "walk in to claim" arrows)
+local function markTaken(i, taken)
+	local folder = workspace:FindFirstChild("KickZooWorld") and workspace.KickZooWorld:FindFirstChild("Bases")
+	if folder then
+		folder:SetAttribute("Taken" .. i, taken)
 	end
-	free = free or ((#Players:GetPlayers() - 1) % #Config.BASES + 1) -- server full: share one
-	if not baseOwner[free] then
-		baseOwner[free] = player
-		setBaseSign(free, string.upper(player.DisplayName) .. "'S BASE")
-		baseBadge(free, player)
-	end
-	player:SetAttribute("Base", free)
-	return free
 end
 
-local function sendHome(player, char)
-	local i = player:GetAttribute("Base")
-	if not i then
+-- players spawn on the plaza and claim a FREE base by walking into it
+local function claimBase(player, i)
+	if baseOwner[i] or player:GetAttribute("Base") then
 		return
 	end
-	local root = char:WaitForChild("HumanoidRootPart", 5)
-	if root then
-		task.wait()
-		char:PivotTo(CFrame.new(Config.basePos(i, Config.BASE_SPAWN)))
-	end
+	baseOwner[i] = player
+	setBaseSign(i, string.upper(player.DisplayName) .. "'S BASE")
+	baseBadge(i, player)
+	markTaken(i, true)
+	player:SetAttribute("Base", i)
+	local p = profiles[player]
+	buildBaseTreadmill(i, p and p.tread or 1)
 end
 
 Players.PlayerRemoving:Connect(function(player)
@@ -1459,6 +1456,7 @@ Players.PlayerRemoving:Connect(function(player)
 		baseOwner[i] = nil
 		setBaseSign(i, "FREE BASE")
 		baseBadge(i, nil)
+		markTaken(i, false)
 		buildBaseTreadmill(i, 1)
 	end
 end)
@@ -1588,16 +1586,24 @@ Players.PlayerAdded:Connect(function(player)
 	if Config.ADMINS[player.UserId] or RunService:IsStudio() then
 		player:SetAttribute("IsAdmin", true)
 	end
-	local base = assignBase(player)
-	if baseOwner[base] == player then
-		buildBaseTreadmill(base, p.tread)
-	end
+	-- no base yet: the player spawns on the plaza and walks into a free base to claim it
 	publish(player)
-	player.CharacterAdded:Connect(function(char)
-		sendHome(player, char)
-	end)
-	if player.Character then
-		task.spawn(sendHome, player, player.Character)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		for _, player in ipairs(Players:GetPlayers()) do
+			if profiles[player] and not player:GetAttribute("Base") then
+				local char = player.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				local i = root and Config.baseAt(root.Position)
+				if i and not baseOwner[i] then
+					claimBase(player, i)
+					publish(player)
+				end
+			end
+		end
 	end
 end)
 

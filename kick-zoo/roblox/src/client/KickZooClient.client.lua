@@ -27,9 +27,70 @@ Remotes:WaitForChild("Guard")
 local Lighting = game:GetService("Lighting")
 
 local camera = workspace.CurrentCamera
--- the server gives every player their own base
-while not player:GetAttribute("Base") do
-	player:GetAttributeChangedSignal("Base"):Wait()
+-- players spawn on the plaza and claim a FREE base by walking into it.
+-- Until then: a banner at the top and big bouncing arrows over every free base.
+if not player:GetAttribute("Base") then
+	local hint = Instance.new("ScreenGui")
+	hint.Name = "ClaimHint"
+	hint.ResetOnSpawn = false
+	hint.IgnoreGuiInset = true
+	hint.Parent = player:WaitForChild("PlayerGui")
+	local banner = Instance.new("TextLabel")
+	banner.Text = "WALK INTO A FREE BASE TO CLAIM IT!"
+	banner.Font = Enum.Font.LuckiestGuy
+	banner.TextScaled = true
+	banner.TextColor3 = Color3.fromRGB(255, 214, 10)
+	banner.BackgroundTransparency = 1
+	banner.AnchorPoint = Vector2.new(0.5, 0)
+	banner.Position = UDim2.fromScale(0.5, 0.1)
+	banner.Size = UDim2.fromScale(0.6, 0.07)
+	banner.Parent = hint
+	local st = Instance.new("UIStroke")
+	st.Thickness = 4
+	st.Parent = banner
+	local folder = workspace:WaitForChild("KickZooWorld"):WaitForChild("Bases")
+	local marks = {}
+	for i, b in ipairs(Config.BASES) do
+		local a = Instance.new("Part")
+		a.Anchored, a.CanCollide, a.CanQuery, a.CanTouch = true, false, false, false
+		a.Transparency = 1
+		a.Size = Vector3.new(1, 1, 1)
+		a.Position = Config.basePos(i, Vector3.new(0, 10, Config.BASE_DEPTH / 2))
+		a.Parent = workspace
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromOffset(200, 130)
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.Adornee = a
+		bb.Parent = hint
+		local t = Instance.new("TextLabel")
+		t.Text = "FREE BASE\n▼"
+		t.Font = Enum.Font.LuckiestGuy
+		t.TextScaled = true
+		t.TextColor3 = b.color:Lerp(Color3.new(1, 1, 1), 0.35)
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.fromScale(1, 1)
+		t.Parent = bb
+		local s2 = Instance.new("UIStroke")
+		s2.Thickness = 4
+		s2.Parent = t
+		marks[i] = { part = a, gui = bb, y = a.Position.Y }
+	end
+	local con = game:GetService("RunService").RenderStepped:Connect(function()
+		local k = math.abs(math.sin(os.clock() * 4)) * 3
+		for i, m in pairs(marks) do
+			m.gui.Enabled = not folder:GetAttribute("Taken" .. i)
+			m.part.Position = Vector3.new(m.part.Position.X, m.y + k, m.part.Position.Z)
+		end
+	end)
+	while not player:GetAttribute("Base") do
+		player:GetAttributeChangedSignal("Base"):Wait()
+	end
+	con:Disconnect()
+	for _, m in pairs(marks) do
+		m.part:Destroy()
+	end
+	hint:Destroy()
 end
 local myBase = player:GetAttribute("Base")
 local function atBase(offset)

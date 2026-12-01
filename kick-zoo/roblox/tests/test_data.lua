@@ -36,8 +36,17 @@ for i, p in ipairs(Config.PADS) do
 end
 check(Config.padAt(Vector3.new(25, 3, 30)) == nil, "far from pads")
 for i, b in ipairs(Config.BASES) do
-	check(math.abs(b.x) + Config.BASE_WIDTH / 2 <= Config.FIELD_WIDTH / 2, "base " .. i .. " kicks into the field")
+	check(math.abs(b.x) + Config.BASE_WIDTH / 2 <= Config.FIELD_WIDTH / 2 + 100 - 8, "base " .. i .. " fits inside the side cliffs")
+	local nb = Config.BASES[i + 1]
+	check(not nb or nb.x - b.x - Config.BASE_WIDTH >= 20, "a wide garden between base " .. i .. " and the next one")
+	check(Config.baseAt(Vector3.new(b.x, 3, Config.BASE_Z + Config.BASE_DEPTH / 2)) == i, "walking into base " .. i .. " finds it")
+	local sp = b.x + Config.BASE_SPAWN.X
+	check(Config.baseAt(Vector3.new(sp, 3, Config.BASE_Z + Config.BASE_SPAWN.Z)) == i, "base " .. i .. " spawn is inside it")
 end
+check(Config.BASE_Z >= 25, "room between the cliff walls and the bases")
+check(Config.baseAt(Vector3.new(0, 3, Config.PLAZA_Z)) == nil, "the plaza spawn is not inside a base")
+check(Config.baseAt(Vector3.new(0, 3, 5)) == nil, "the kick zone is not inside a base")
+check(Config.ROAD_Z > Config.BASE_Z + Config.BASE_DEPTH and Config.ROAD_Z < Config.PLAZA_Z - 10, "road between bases and plaza")
 check(AnimData.avatar.PowerKick ~= nil and AnimData.powerKickContact < AnimData.avatar.PowerKick.len, "PowerKick clip + contact")
 check(Config.giantChance(1) < 0.01 and Config.giantChance(100000) <= 0.5, "giant chance stays rare and capped")
 local lastCost = -1
