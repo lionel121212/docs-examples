@@ -788,36 +788,317 @@ local function buildWorld()
 	Lighting.OutdoorAmbient = Color3.fromRGB(235, 200, 205)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.4
-	Lighting.FogEnd = 2500
-	Lighting.FogColor = Color3.fromRGB(230, 120, 110)
+	Lighting.FogStart = 250
+	Lighting.FogEnd = 1600
+	Lighting.FogColor = Color3.fromRGB(245, 165, 150)
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
 	sky.StarCount = 3000
 	sky.CelestialBodiesShown = true
 	sky.Parent = Lighting
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmo.Density = 0.42
-	atmo.Offset = 0.25
-	atmo.Color = Color3.fromRGB(255, 105, 75)
-	atmo.Decay = Color3.fromRGB(150, 50, 140)
-	atmo.Glare = 1.2
-	atmo.Haze = 2.6
+	atmo.Density = 0.34
+	atmo.Offset = 0.2
+	atmo.Color = Color3.fromRGB(255, 150, 110)
+	atmo.Decay = Color3.fromRGB(170, 90, 160)
+	atmo.Glare = 0.8
+	atmo.Haze = 1.9
 	atmo.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.35
-	cc.Contrast = 0.08
+	cc.Saturation = 0.28
+	cc.Contrast = 0.06
 	cc.TintColor = Color3.fromRGB(255, 245, 240)
 	cc.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.35
-	bloom.Size = 18
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.6
+	bloom.Size = 26
+	bloom.Threshold = 1.15
 	bloom.Parent = Lighting
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.06
+	rays.Spread = 0.6
+	rays.Parent = Lighting
 	local clouds = Instance.new("Clouds")
 	clouds.Cover = 0.5
 	clouds.Density = 0.55
 	clouds.Parent = workspace.Terrain
 end
 buildWorld()
+
+------------------------------------------------------------------ map polish
+-- paths, flowers, rocks, a big kick gate, lit lanes, waterfalls and a look for every world
+do
+	local world = workspace:FindFirstChild("KickZooWorld")
+	local deco = Instance.new("Folder")
+	deco.Name = "MapPolish"
+	local W, FY, PZ = Config.FIELD_WIDTH, Config.FIELD_Y, Config.PLAZA_Z
+	local rng = Random.new(42)
+	local STONES = { Color3.fromRGB(255, 196, 150), Color3.fromRGB(235, 225, 210), Color3.fromRGB(255, 225, 140), Color3.fromRGB(200, 215, 235) }
+
+	-- stepping-stone path from a to b (on the start platform)
+	local function path(a, b, wide)
+		local d = (b - a)
+		local len = d.Magnitude
+		local dir = d.Unit
+		local side = Vector3.new(-dir.Z, 0, dir.X)
+		local n = math.floor(len / 4.4)
+		for k = 0, n do
+			local p = a + dir * (k * len / math.max(n, 1))
+			for w = 1, wide or 1 do
+				local off = (w - (wide + 1) / 2) * 4.2
+				local j = Vector3.new(rng:NextNumber() - 0.5, 0, rng:NextNumber() - 0.5) * 0.5
+				local st = brick("PathStone", Vector3.new(3.8, 0.3, 3.8), CFrame.new(p + side * off + j + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, rng:NextNumber() * 0.3 - 0.15, 0), STONES[(k + w) % #STONES + 1], deco)
+				st.CanQuery = false
+			end
+		end
+	end
+	local ROAD_Z = 72
+	path(Vector3.new(-190, 0, ROAD_Z), Vector3.new(190, 0, ROAD_Z), 2)            -- main road behind the bases
+	path(Vector3.new(0, 0, ROAD_Z + 4), Vector3.new(0, 0, PZ - 7), 2)              -- spawn -> road
+	for _, x in ipairs({ -30, 30 }) do
+		path(Vector3.new(x * 0.25, 0, PZ + 2), Vector3.new(x, 0, PZ + 4), 1)      -- spawn -> shops
+	end
+	path(Vector3.new(0, 0, PZ + 7), Vector3.new(0, 0, PZ + 22), 1)                  -- spawn -> leaderboard
+	for i = 1, #Config.BASES do
+		local o = Config.basePos(i)
+		path(Vector3.new(o.X, 0, 67), Vector3.new(o.X, 0, ROAD_Z - 3), 1)           -- road -> each base
+	end
+	for _, x in ipairs({ -120, 120 }) do
+		path(Vector3.new(x * 0.6, 0, ROAD_Z + 3), Vector3.new(x, 0, PZ + 4), 1)     -- road -> giant statues
+	end
+
+	-- little decorations: flowers, rocks, bushes, mushrooms
+	local FLOWERS = { Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 110, 255), Color3.fromRGB(255, 140, 40), Color3.fromRGB(90, 190, 255) }
+	local function flower(pos)
+		local c = FLOWERS[rng:NextInteger(1, #FLOWERS)]
+		local h = 1 + rng:NextNumber() * 1.2
+		block("Stem", Vector3.new(0.3, h, 0.3), CFrame.new(pos + Vector3.new(0, h / 2, 0)), Color3.fromRGB(60, 170, 50), deco).CanCollide = false
+		local head = brick("Bloom", Vector3.new(1.1, 0.6, 1.1), CFrame.new(pos + Vector3.new(0, h + 0.2, 0)) * CFrame.Angles(0, rng:NextNumber(), 0), c, deco)
+		head.CanCollide = false
+		block("BloomMid", Vector3.new(0.5, 0.2, 0.5), CFrame.new(pos + Vector3.new(0, h + 0.55, 0)), Color3.fromRGB(255, 220, 80), deco).CanCollide = false
+	end
+	local function rock(pos, s, color)
+		color = color or Color3.fromRGB(150, 150, 160)
+		brick("Rock", Vector3.new(3, 2, 2.6) * s, CFrame.new(pos + Vector3.new(0, s, 0)) * CFrame.Angles(0, rng:NextNumber() * 3, 0), color, deco)
+		brick("Rock", Vector3.new(1.8, 1.4, 1.8) * s, CFrame.new(pos + Vector3.new(0.6 * s, 2.4 * s, 0.2 * s)) * CFrame.Angles(0, rng:NextNumber() * 3, 0), color:Lerp(Color3.new(1, 1, 1), 0.15), deco)
+	end
+	local function bush(pos, s)
+		local g = Color3.fromRGB(70, 180, 60):Lerp(Color3.fromRGB(40, 130, 50), rng:NextNumber())
+		brick("Bush", Vector3.new(3.6, 2.4, 3.2) * s, CFrame.new(pos + Vector3.new(0, 1.2 * s, 0)), g, deco)
+		brick("Bush", Vector3.new(2.4, 1.6, 2.4) * s, CFrame.new(pos + Vector3.new(-0.4 * s, 2.9 * s, 0.2 * s)), g:Lerp(Color3.new(1, 1, 1), 0.12), deco)
+		if rng:NextNumber() < 0.5 then
+			brick("Berry", Vector3.new(0.6, 0.6, 0.6) * s, CFrame.new(pos + Vector3.new(1.2 * s, 2.2 * s, -1.3 * s)), Color3.fromRGB(255, 70, 90), deco)
+		end
+	end
+	local function mushroom(pos)
+		block("MushStem", Vector3.new(0.8, 1.4, 0.8), CFrame.new(pos + Vector3.new(0, 0.7, 0)), Color3.fromRGB(250, 240, 220), deco)
+		brick("MushCap", Vector3.new(2.2, 0.8, 2.2), CFrame.new(pos + Vector3.new(0, 1.7, 0)), Color3.fromRGB(235, 60, 60), deco)
+		block("MushDot", Vector3.new(0.4, 0.1, 0.4), CFrame.new(pos + Vector3.new(0.4, 2.12, 0.3)), Color3.new(1, 1, 1), deco)
+	end
+	-- start-area edges (outside the bases) and around the plaza
+	local function free(x, z)
+		if math.abs(x) < W / 2 - 2 and z > 0 and z < 66 then return false end    -- bases
+		if math.abs(z - ROAD_Z) < 6 and math.abs(x) < 194 then return false end    -- road
+		if math.abs(x) < 46 and z > PZ - 10 and z < PZ + 30 then return false end   -- plaza, shops, board
+		if math.abs(math.abs(x) - 120) < 16 and z > PZ - 4 then return false end     -- giant statues
+		return true
+	end
+	for _ = 1, 260 do
+		local x = (rng:NextNumber() * 2 - 1) * (W / 2 + 88)
+		local z = 4 + rng:NextNumber() * (PZ + 30)
+		if free(x, z) then
+			local r = rng:NextNumber()
+			local pos = Vector3.new(x, 0, z)
+			if r < 0.5 then
+				for k = 1, rng:NextInteger(2, 5) do
+					flower(pos + Vector3.new(rng:NextNumber() * 4 - 2, 0, rng:NextNumber() * 4 - 2))
+				end
+			elseif r < 0.7 then
+				bush(pos, 0.8 + rng:NextNumber() * 0.8)
+			elseif r < 0.82 then
+				rock(pos, 0.7 + rng:NextNumber() * 0.9)
+			elseif r < 0.9 then
+				mushroom(pos)
+			else
+				local names = { "Tree", "Pine", "Bush" }
+				BlockRig.buildStatic(ModelData.props[names[rng:NextInteger(1, 3)]], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6, 0), deco, "Tree", { studs = true, scale = 1.1 + rng:NextNumber() * 0.9 })
+			end
+		end
+	end
+
+	-- the field's first world: flowers and bushes along the sides
+	for _ = 1, 80 do
+		local s = rng:NextNumber() < 0.5 and -1 or 1
+		local pos = Vector3.new(s * (W / 2 + 4 + rng:NextNumber() * 60), FY, -(8 + rng:NextNumber() * 104))
+		if rng:NextNumber() < 0.6 then
+			flower(pos)
+			flower(pos + Vector3.new(1.5, 0, 1))
+		else
+			bush(pos, 1 + rng:NextNumber())
+		end
+	end
+
+	-- the kick gate: two big towers over the start of the field with a sign between them
+	local gateZ = -10
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 10 do
+			local c = (k % 2 == 0) and Color3.fromRGB(255, 107, 26) or Color3.new(1, 1, 1)
+			brick("KickGateTower", Vector3.new(10, 5, 10), CFrame.new(sx * (W / 2 + 10), FY + 2.5 + k * 5, gateZ), c, deco)
+		end
+		brick("KickGateCap", Vector3.new(14, 3, 14), CFrame.new(sx * (W / 2 + 10), FY + 57.5, gateZ), Color3.fromRGB(255, 220, 60), deco)
+		local orb = block("KickGateOrb", Vector3.new(7, 7, 7), CFrame.new(sx * (W / 2 + 10), FY + 63, gateZ), Color3.fromRGB(255, 240, 150), deco, Enum.Material.Neon)
+		orb.Shape = Enum.PartType.Ball
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 210, 140)
+		light.Range = 40
+		light.Brightness = 2
+		light.Parent = orb
+	end
+	local beam = brick("KickGateBeam", Vector3.new(W + 30, 3, 4), CFrame.new(0, FY + 52, gateZ), Color3.fromRGB(255, 220, 60), deco)
+	beam.CanCollide = false
+	local sign = brick("KickGateSign", Vector3.new(120, 14, 2), CFrame.new(0, FY + 60, gateZ), Color3.fromRGB(232, 51, 59), deco)
+	sign.CanCollide = false
+	brick("KickGateSignFrame", Vector3.new(124, 18, 1.4), CFrame.new(0, FY + 60, gateZ + 0.9), Color3.new(1, 1, 1), deco).CanCollide = false
+	signText2(sign, Enum.NormalId.Front, "KICK ZOO", "HOW FAR CAN YOU KICK?", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
+	signText2(sign, Enum.NormalId.Back, "KICK ZOO", "GOOD LUCK!", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
+	for _, p in ipairs({ beam, sign }) do
+		p.CanQuery = false
+	end
+
+	-- a coloured lane for every base, with glowing lights every 10 m and big distance numbers
+	for i, b in ipairs(Config.BASES) do
+		local lane = block("Lane", Vector3.new(8, 0.08, 116), CFrame.new(b.x, FY + 0.05, -60), b.color, deco)
+		lane.Transparency = 0.35
+		lane.CanCollide = false
+		for d = 10, 110, 10 do
+			for _, sx in ipairs({ -1, 1 }) do
+				local l = block("LaneLight", Vector3.new(0.8, 0.5, 0.8), CFrame.new(b.x + sx * 4.8, FY + 0.25, -d), b.color:Lerp(Color3.new(1, 1, 1), 0.45), deco, Enum.Material.Neon)
+				l.CanCollide = false
+			end
+			if d % 25 == 0 or d == 10 then
+				local num = block("LaneNumber", Vector3.new(7, 0.1, 4), CFrame.new(b.x, FY + 0.1, -d), Color3.new(1, 1, 1), deco)
+				num.Transparency = 1
+				num.CanCollide = false
+				local sg = Instance.new("SurfaceGui")
+				sg.Face = Enum.NormalId.Top
+				sg.LightInfluence = 0
+				sg.PixelsPerStud = 20
+				sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+				sg.Parent = num
+				local t = Instance.new("TextLabel")
+				t.Size = UDim2.fromScale(1, 1)
+				t.BackgroundTransparency = 1
+				t.Font = Enum.Font.LuckiestGuy
+				t.TextScaled = true
+				t.TextColor3 = Color3.new(1, 1, 1)
+				t.Text = d .. "m"
+				t.Rotation = 180
+				t.Parent = sg
+			end
+		end
+	end
+
+	-- rivers: a stone bridge look (pillars + lanterns) and a waterfall on both sides
+	for zi = 2, #Config.ZONES do
+		local g0, g1 = Config.ZONES[zi - 1].to, Config.ZONES[zi].from
+		local mid = -(g0 + g1) / 2
+		for _, bx in ipairs({ -W / 4, W / 4 }) do
+			for _, ez in ipairs({ -g0 - 0.5, -g1 + 0.5 }) do
+				for _, sx in ipairs({ -7, 7 }) do
+					brick("BridgePillar", Vector3.new(2, 7, 2), CFrame.new(bx + sx, FY + 1.5, ez), Color3.fromRGB(170, 170, 180), deco)
+					local lamp = block("BridgeLamp", Vector3.new(1.6, 1.6, 1.6), CFrame.new(bx + sx, FY + 5.8, ez), Color3.fromRGB(255, 220, 140), deco, Enum.Material.Neon)
+					local l = Instance.new("PointLight")
+					l.Color = Color3.fromRGB(255, 200, 120)
+					l.Range = 16
+					l.Parent = lamp
+				end
+			end
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			local x = sx * (W / 2 + 70)
+			for k = 0, 5 do
+				local fall = block("Waterfall", Vector3.new(10, 4, 3), CFrame.new(x, FY + 1 + k * 4, mid + (g1 - g0) / 2 - 2), Color3.fromRGB(120, 200, 255), deco, Enum.Material.Glass)
+				fall.Transparency = 0.25
+				fall.CanCollide = false
+			end
+			brick("WaterfallRock", Vector3.new(16, 25, 6), CFrame.new(x, FY + 10, mid + (g1 - g0) / 2 + 2.5), Color3.fromRGB(130, 130, 145), deco)
+			local foam = block("Foam", Vector3.new(14, 1, 6), CFrame.new(x, FY - 1, mid + (g1 - g0) / 2 - 5), Color3.new(1, 1, 1), deco)
+			foam.CanCollide = false
+			local pe = Instance.new("ParticleEmitter")
+			pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			pe.Color = ColorSequence.new(Color3.new(1, 1, 1))
+			pe.Size = NumberSequence.new(3, 6)
+			pe.Transparency = NumberSequence.new(0.4, 1)
+			pe.Lifetime = NumberRange.new(1, 1.6)
+			pe.Rate = 12
+			pe.Speed = NumberRange.new(3, 6)
+			pe.SpreadAngle = Vector2.new(60, 60)
+			pe.Parent = foam
+		end
+	end
+
+	-- every world gets its own touches on the sides
+	local THEMES = {
+		meadow = function(pos) -- jungle: giant leaves and vines
+			brick("JungleLeaf", Vector3.new(7, 0.6, 3), CFrame.new(pos + Vector3.new(0, 4, 0)) * CFrame.Angles(0.4, rng:NextNumber() * 6, 0), Color3.fromRGB(40, 150, 60), deco)
+			brick("JungleStalk", Vector3.new(0.8, 4, 0.8), CFrame.new(pos + Vector3.new(0, 2, 0)), Color3.fromRGB(70, 120, 40), deco)
+		end,
+		desert = function(pos)
+			brick("Dune", Vector3.new(14, 3, 9), CFrame.new(pos + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, rng:NextNumber() * 6, 0), Color3.fromRGB(245, 215, 140), deco)
+		end,
+		snow = function(pos)
+			brick("SnowMound", Vector3.new(9, 3, 8), CFrame.new(pos + Vector3.new(0, 1.2, 0)), Color3.fromRGB(250, 252, 255), deco)
+			brick("Snowball", Vector3.new(3, 3, 3), CFrame.new(pos + Vector3.new(2, 3.6, 1)), Color3.new(1, 1, 1), deco)
+		end,
+		lava = function(pos)
+			local pool = block("LavaPool", Vector3.new(10, 0.4, 8), CFrame.new(pos + Vector3.new(0, 0.2, 0)), Color3.fromRGB(255, 120, 20), deco, Enum.Material.Neon)
+			pool.CanCollide = false
+			brick("LavaRim", Vector3.new(12, 0.6, 10), CFrame.new(pos + Vector3.new(0, 0.1, 0)), Color3.fromRGB(70, 30, 25), deco)
+		end,
+		cosmic = function(pos)
+			local orb = block("StarOrb", Vector3.new(3, 3, 3), CFrame.new(pos + Vector3.new(0, 8 + rng:NextNumber() * 10, 0)), Color3.fromRGB(200, 160, 255), deco, Enum.Material.Neon)
+			orb.Shape = Enum.PartType.Ball
+			orb.CanCollide = false
+		end,
+		crystal = function(pos)
+			local c = block("CrystalSpike", Vector3.new(2, 7, 2), CFrame.new(pos + Vector3.new(0, 3, 0)) * CFrame.Angles(0.2, rng:NextNumber() * 6, 0.2), Color3.fromRGB(90, 240, 255), deco, Enum.Material.Neon)
+			c.Transparency = 0.2
+		end,
+		thunder = function(pos)
+			brick("StormRock", Vector3.new(6, 9, 6), CFrame.new(pos + Vector3.new(0, 4.5, 0)) * CFrame.Angles(0, rng:NextNumber() * 6, 0.15), Color3.fromRGB(80, 85, 110), deco)
+			block("Spark", Vector3.new(0.6, 3, 0.6), CFrame.new(pos + Vector3.new(0, 10.5, 0)) * CFrame.Angles(0, 0, 0.4), Color3.fromRGB(255, 250, 120), deco, Enum.Material.Neon)
+		end,
+		ocean = function(pos)
+			brick("Coral", Vector3.new(1.2, 4, 1.2), CFrame.new(pos + Vector3.new(0, 2, 0)), Color3.fromRGB(255, 110, 130), deco)
+			brick("Coral", Vector3.new(1, 3, 1), CFrame.new(pos + Vector3.new(1.4, 1.5, 0.6)) * CFrame.Angles(0, 0, -0.4), Color3.fromRGB(255, 160, 80), deco)
+			brick("Shell", Vector3.new(1.6, 0.6, 1.4), CFrame.new(pos + Vector3.new(-1.5, 0.3, 1)), Color3.fromRGB(255, 240, 220), deco)
+		end,
+		sun = function(pos)
+			brick("SunPillar", Vector3.new(3, 10, 3), CFrame.new(pos + Vector3.new(0, 5, 0)), Color3.fromRGB(255, 210, 120), deco)
+			block("SunGem", Vector3.new(2, 2, 2), CFrame.new(pos + Vector3.new(0, 11, 0)), Color3.fromRGB(255, 200, 40), deco, Enum.Material.Neon)
+		end,
+		void = function(pos)
+			local o = block("VoidCube", Vector3.new(3, 3, 3), CFrame.new(pos + Vector3.new(0, 6 + rng:NextNumber() * 12, 0)) * CFrame.Angles(rng:NextNumber(), rng:NextNumber(), 0), Color3.fromRGB(180, 60, 255), deco, Enum.Material.Neon)
+			o.CanCollide = false
+		end,
+	}
+	for _, z in ipairs(Config.ZONES) do
+		local fn = THEMES[z.id]
+		if fn then
+			local n = math.floor((z.to - z.from) / 16)
+			for _ = 1, n do
+				local s = rng:NextNumber() < 0.5 and -1 or 1
+				fn(Vector3.new(s * (W / 2 + 6 + rng:NextNumber() * 70), FY, -(z.from + 6 + rng:NextNumber() * (z.to - z.from - 12))))
+			end
+		end
+	end
+
+	for _, p in ipairs(deco:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+		end
+	end
+	deco.Parent = world or workspace
+end
 
 ----------------------------------------------------------------------- data
 local store = nil
