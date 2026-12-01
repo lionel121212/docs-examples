@@ -111,3 +111,20 @@ Each entry: build, what changed, compare numbers, the lesson.
 - The hero scene (`merge_final.py`) now uses the wire wheels.
 - Final hero frames with wire wheels: clay and studio, 256 samples. Clay vs reel: mean abs diff 0.172 (unchanged: the wheels are small in the frame).
 - Remaining reflection unevenness on the F1 sits where the sidepods intersect the monocoque and around the cockpit cut, not on the open body (the isolated monocoque test is clean). Next fix: blend the sidepods into the body (one loft or a boolean union with a bevel), not two overlapping solids.
+
+## 16. Final details: F1 cockpit (done)
+- Cockpit cut with `material_mode = 'TRANSFER'` on the EXACT boolean: the cut walls take the cutter's dark interior material, not the body paint. (Checked: `material_mode` exists in bpy 5.3 with values INDEX and TRANSFER.)
+- A close-up from above still showed part of the pocket floor in body paint. Fix: a dark seat-tub insert, slightly smaller than the opening, lining the floor and lower walls.
+- Added: a padded rim (oval torus on the edge), a headrest, a helmet set low so only the top shows (it sat on top like a ball before), a visor (front band of a slightly larger sphere, cut with an INTERSECT boolean), and halo rear mounts (three-point mount like the real halo).
+- Lesson: judge small parts from a close-up camera. The hero view hid both the white floor and the floating helmet.
+
+## 17. Roadster v6: leather cockpit and running boards (done)
+- File: `practice/roadster_v6.py`, with `build_roadster_v6()` returning parts by material role.
+- Oval cockpit cut behind the windscreen (TRANSFER to tan leather), a leather tub liner, a bench seat, and a pleated seat back (one pleat plus an Array with a constant offset).
+- The first seat back stuck out above the body line. Lowered and shortened it to sit in the tub, as in the reel.
+- Running boards join the front and rear fenders at sill height.
+
+## 18. Hero composition against the reel (done)
+- `merge_final.py` uses roadster v6. The leather keeps its colour in the clay look, as the reel does.
+- A higher camera showed the interior but made the cars overlap in frame again. Fix: set the classic car back in +Y (`--setback 1.4`), not only up. From the camera this separates the cars vertically, the way the reel does.
+- Reel comparison, mean abs diff: 0.172 (before) -> 0.170 (setback) -> 0.163 (camera aimed between the cars, 58 mm). Silhouette IoU rose to 0.215, the highest so far.

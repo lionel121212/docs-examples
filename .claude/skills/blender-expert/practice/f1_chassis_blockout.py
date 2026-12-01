@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 import bpy
 from blendlib import (subsurf, new_scene, set_render, loft_sections, bevel, smooth, material,
                       assign, box, cylinder, three_point, world_color, camera, render,
-                      active, apply_transforms, mirror)
+                      active, apply_transforms, mirror, apply_all_modifiers)
 from qa_mesh import report
 
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else HERE
@@ -161,45 +161,127 @@ HALO_Z = 0.86           # height of the halo ring
 
 
 def cockpit(body):
-    """Cut the cockpit opening into the monocoque and seat a helmet in it.
+    """Cockpit: opening with a dark interior, padded rim, headrest, helmet and visor.
 
-    The cutter is a vertical cylinder stretched along X (an elongated oval),
-    cut with an EXACT boolean on top of the monocoque's modifier stack.
+    - The cutter is an oval (cylinder stretched along X). The boolean uses
+      material_mode TRANSFER, so the cut walls and floor take the cutter's
+      dark interior material instead of the body paint.
+    - A thin oval torus sits on the edge as the padded rim (the coaming).
+    - A bevelled block behind the helmet is the headrest.
+    - The helmet is a sphere; the visor is the front band of a slightly larger
+      sphere, kept by an INTERSECT boolean with a box.
+    Returns (cutter, parts) where parts maps a material role to objects.
     """
     from blendlib import boolean
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.24, depth=0.5,
+    sx = 1.9
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.24, depth=0.5,
                                         location=(COCKPIT_X, 0, 0.70))
     cutter = bpy.context.object
     cutter.name = "CockpitCutter"
-    cutter.scale = (1.9, 1.0, 1.0)
+    cutter.scale = (sx, 1.0, 1.0)
     apply_transforms(cutter)
+    cutter.data.materials.append(material("CockpitInterior", (0.015, 0.015, 0.018, 1),
+                                          roughness=0.7))
     cutter.hide_render = True
     cutter.hide_viewport = True
-    boolean(body, cutter, op='DIFFERENCE', solver='EXACT')
+    mod = boolean(body, cutter, op='DIFFERENCE', solver='EXACT')
+    mod.material_mode = 'TRANSFER'
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.14,
-                                         location=(COCKPIT_X - 0.2, 0, 0.66))
+    # Padded rim around the opening, at the body's top surface.
+    _, _, rim_z = mono_profile(COCKPIT_X)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.028,
+                                     major_segments=64, minor_segments=12,
+                                     location=(COCKPIT_X, 0, rim_z - 0.005))
+    rim = bpy.context.object
+    rim.name = "CockpitRim"
+    rim.scale = (sx * 0.985, 1.0, 1.0)
+    apply_transforms(rim)
+    smooth(rim)
+
+    # Seat tub: a dark oval insert lining the floor and lower walls of the pocket.
+    # Part of the pocket floor kept the body paint after the boolean; the tub
+    # covers it, and a real cockpit has a separate seat anyway.
+    bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=0.235, depth=0.16,
+                                        location=(COCKPIT_X, 0, 0.53))
+    tub = bpy.context.object
+    tub.name = "SeatTub"
+    tub.scale = (sx * 0.98, 0.98, 1.0)
+    apply_transforms(tub)
+    bevel(tub, width=0.02, segments=2)
+
+    # Headrest pad behind the driver.
+    head = box("Headrest", (0.12, 0.34, 0.12), location=(COCKPIT_X - 0.44, 0, rim_z + 0.02))
+    bevel(head, width=0.03, segments=3)
+
+    # Helmet and visor.
+    hx, hz = COCKPIT_X - 0.22, 0.61    # mostly inside the tub; only the top shows
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.14,
+                                         location=(hx, 0, hz))
     helmet = bpy.context.object
     helmet.name = "Helmet"
     smooth(helmet)
-    return cutter, helmet
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.145,
+                                         location=(hx, 0, hz))
+    visor = bpy.context.object
+    visor.name = "Visor"
+    band = box("VisorBand", (0.2, 0.3, 0.06), location=(hx + 0.11, 0, hz + 0.01))
+    band.hide_render = True
+    band.hide_viewport = True
+    boolean(visor, band, op='INTERSECT', solver='EXACT')
+    apply_all_modifiers(visor)
+    bpy.data.objects.remove(band, do_unlink=True)
+    smooth(visor)
+    return cutter, {"helmet": [helmet], "visor": [visor], "pad": [rim, head, tub]}
 
 
 def halo():
-    """F1 halo: an oval ring over the cockpit plus a single front pillar."""
+    """F1 halo: an oval ring with a front pillar and two rear mounts.
+
+    The real halo is fixed at three points: one central pillar in front of the
+    driver and two mounts on either side behind the cockpit. The ring tilts
+    slightly so it sits lower at the front.
+    """
+    import math as _m
     bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.022,
-                                     major_segments=48, minor_segments=12,
+                                     major_segments=64, minor_segments=12,
                                      location=(COCKPIT_X, 0, HALO_Z))
     ring = bpy.context.object
     ring.name = "Halo"
     ring.scale = (1.35, 1.0, 1.0)
+    ring.rotation_euler[1] = _m.radians(4)   # front lower than rear
     apply_transforms(ring)
     smooth(ring)
 
+    _, _, top_front = mono_profile(COCKPIT_X + 0.32 * 1.35)
     pillar_x = COCKPIT_X + 0.32 * 1.35
-    pillar = cylinder("HaloPillar", 0.028, HALO_Z - 0.62, location=(pillar_x, 0, (HALO_Z + 0.62) / 2))
+    pillar_top = HALO_Z - 0.03
+    pillar = cylinder("HaloPillar", 0.028, pillar_top - top_front + 0.02,
+                      location=(pillar_x, 0, (pillar_top + top_front) / 2))
     smooth(pillar)
-    return [ring, pillar]
+
+    mounts = []
+    _, _, top_rear = mono_profile(COCKPIT_X - 0.25)
+    for side in (-1, 1):
+        y = side * 0.27
+        mount_top = HALO_Z + 0.01
+        m = cylinder(f"HaloMount_{side}", 0.022, mount_top - top_rear + 0.02,
+                     location=(COCKPIT_X - 0.25, y, (mount_top + top_rear) / 2))
+        smooth(m)
+        mounts.append(m)
+    return [ring, pillar] + mounts
+
+
+def assign_cockpit(parts, clay=None):
+    """Materials for the cockpit parts. With clay given, use it for all but the visor."""
+    mats = {
+        "helmet": material("Helmet", (0.75, 0.05, 0.05, 1), roughness=0.25, coat=1.0),
+        "visor": material("Visor", (0.01, 0.01, 0.012, 1), metallic=0.3, roughness=0.05,
+                          coat=1.0),
+        "pad": material("Pad", (0.02, 0.02, 0.022, 1), roughness=0.8),
+    }
+    for role, objs in parts.items():
+        for o in objs:
+            assign(o, clay if (clay is not None and role != "visor") else mats[role])
 
 
 def main():
@@ -207,7 +289,7 @@ def main():
     set_render(960, 540, samples=32 if not FINAL else 256, preview=not FINAL)
 
     body = monocoque()
-    cutter, helmet = cockpit(body)
+    cutter, cockpit_parts = cockpit(body)
     halo_parts = halo()
     pods = sidepods()
     fw = front_wing()
@@ -231,12 +313,12 @@ def main():
         assign(r, alu)
     for h in halo_parts:
         assign(h, carbon)
-    assign(helmet, material("Helmet", (0.75, 0.05, 0.05, 1), roughness=0.25, coat=1.0))
+    assign_cockpit(cockpit_parts)
 
     ground = box("Floor", (14, 14, 0.02), location=(0, 0, -0.01))
     assign(ground, floor)
 
-    for obj in [body] + pods + fw + rw + tires + rims + halo_parts + [helmet]:
+    for obj in [body] + pods + fw + rw + tires + rims + halo_parts + sum(cockpit_parts.values(), []):
         active(obj)
 
     three_point(key=900, fill=250, rim=700, target=(0, 0, 0.4), size=3.0)
