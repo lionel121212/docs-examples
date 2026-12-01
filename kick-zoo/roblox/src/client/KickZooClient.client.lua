@@ -514,40 +514,72 @@ do
 		pill(h, text, { Size = UDim2.fromOffset(280, 44), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(40, 44, 66), BackgroundTransparency = 0 })
 	end
 
+	-- a slowly turning 3D toy egg in a little viewport
+	local spin = {}
+	local function eggView(parent, props)
+		local vp = new("ViewportFrame", props)
+		vp.BackgroundTransparency = 1
+		vp.Ambient = Color3.fromRGB(200, 190, 220)
+		vp.LightColor = Color3.fromRGB(255, 245, 230)
+		vp.LightDirection = Vector3.new(-1, -1, -1.2)
+		vp.Parent = parent
+		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(165, 85, 255), Color3.fromRGB(255, 220, 70))
+		local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -9.5), Vector3.new(0, -0.1, 0)), Parent = vp })
+		vp.CurrentCamera = cam
+		table.insert(spin, { m = m, t = math.random() * 6 })
+		return vp, m
+	end
+	RunService.RenderStepped:Connect(function(dt)
+		for i = #spin, 1, -1 do
+			local e = spin[i]
+			if not e.m.Parent then
+				table.remove(spin, i)
+			else
+				e.t = e.t + dt
+				e.m:PivotTo(CFrame.new(0, math.sin(e.t * 2) * 0.12, 0) * CFrame.Angles(0, e.t * 0.9, math.sin(e.t * 1.3) * 0.06))
+			end
+		end
+	end)
+
 	local function renderEgg(order)
-		local box = new("Frame", { Size = UDim2.new(1, -8, 0, 300), BackgroundColor3 = WHITE, LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
+		local box = new("Frame", { Size = UDim2.new(1, -8, 0, 340), BackgroundColor3 = WHITE, LayoutOrder = order, ZIndex = 12, Parent = storeList }, {
 			corner(18), stroke(5, Color3.fromRGB(255, 210, 80)), grad(Color3.fromRGB(170, 70, 255), Color3.fromRGB(40, 80, 220), 35),
 		})
-		-- the egg with a glow behind it
-		local glow = new("Frame", { Size = UDim2.fromOffset(190, 190), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 110, 0.5, 6), BackgroundColor3 = Color3.fromRGB(255, 230, 140), BackgroundTransparency = 0.55, ZIndex = 13, Parent = box }, { corner(999) })
-		new("Frame", { Size = UDim2.fromScale(0.7, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = WHITE, BackgroundTransparency = 0.5, ZIndex = 13, Parent = glow }, { corner(999) })
-		label({ Text = "🥚", Size = UDim2.fromOffset(150, 150), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), StrokeT = 0, ZIndex = 14, Parent = glow })
 		label({ Text = "MYSTERY EGG", Font = TITLE, Size = UDim2.fromOffset(300, 46), Position = UDim2.fromOffset(16, 8), TextXAlignment = Enum.TextXAlignment.Left, StrokeT = 4, ZIndex = 15, Parent = box })
-		local newTag = pill(box, "ROBUX ONLY!", { Size = UDim2.fromOffset(150, 34), Position = UDim2.fromOffset(310, 14), BackgroundColor3 = Color3.fromRGB(80, 220, 60), BackgroundTransparency = 0 })
+		local newTag = pill(box, "ROBUX ONLY!", { Size = UDim2.fromOffset(150, 34), Position = UDim2.fromOffset(300, 14), BackgroundColor3 = Color3.fromRGB(80, 220, 60), BackgroundTransparency = 0 })
 		newTag.Rotation = -4
-		local right = new("Frame", { Size = UDim2.new(1, -230, 0, 160), Position = UDim2.fromOffset(222, 58), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+		pill(box, "ODDS", { Size = UDim2.fromOffset(90, 34), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), BackgroundColor3 = Color3.fromRGB(25, 20, 55), BackgroundTransparency = 0 })
+		-- the egg: a glow, a little stand and the turning 3D egg
+		local glow = new("Frame", { Size = UDim2.fromOffset(180, 180), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(112, 150), BackgroundColor3 = Color3.fromRGB(255, 230, 140), BackgroundTransparency = 0.6, ZIndex = 13, Parent = box }, { corner(999) })
+		new("Frame", { Size = UDim2.fromScale(0.7, 0.7), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, ZIndex = 13, Parent = glow }, { corner(999) })
+		new("Frame", { Size = UDim2.fromOffset(150, 26), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(112, 250), BackgroundColor3 = Color3.fromRGB(25, 15, 60), BackgroundTransparency = 0.25, ZIndex = 13, Parent = box }, { corner(999) })
+		eggView(box, { Size = UDim2.fromOffset(200, 230), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(112, 150), ZIndex = 14 })
+		-- what can hatch, with the odds on top
+		local right = new("Frame", { Size = UDim2.new(1, -236, 0, 188), Position = UDim2.fromOffset(226, 56), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
 			new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for i, a in ipairs(Config.EGG_PETS) do
 			local rc = RARITY[a.chance] or WHITE
 			local cell = new("Frame", { BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 13, Parent = right })
-			label({ Text = a.chance .. "%", Font = TITLE, Size = UDim2.new(1, 0, 0, 32), StrokeT = 3, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 15, Parent = cell })
-			local frame = new("Frame", { Size = UDim2.new(1, 0, 0, 104), Position = UDim2.fromOffset(0, 32), BackgroundColor3 = Color3.fromRGB(25, 20, 55), ZIndex = 13, Parent = cell }, { corner(10), stroke(a.eggGiant and 4 or 3, a.eggGiant and ORANGE or rc) })
-			animalView(a.id, frame, { Size = UDim2.new(1, -6, 1, -26), Position = UDim2.fromOffset(3, 2), ZIndex = 14 })
+			label({ Text = a.chance .. "%", Font = TITLE, Size = UDim2.new(1, 0, 0, 30), StrokeT = 3, TextColor3 = Color3.fromRGB(255, 225, 74), ZIndex = 15, Parent = cell })
+			local frame = new("Frame", { Size = UDim2.new(1, 0, 1, -32), Position = UDim2.fromOffset(0, 32), BackgroundColor3 = WHITE, ZIndex = 13, Parent = cell }, {
+				corner(12), stroke(a.eggGiant and 4 or 3, a.eggGiant and ORANGE or rc:Lerp(WHITE, 0.3)), grad(rc:Lerp(Color3.new(0, 0, 0), 0.25), Color3.fromRGB(25, 20, 55)),
+			})
+			animalView(a.id, frame, { Size = UDim2.new(1, -6, 1, -58), Position = UDim2.fromOffset(3, 4), ZIndex = 14 })
+			label({ Text = a.name, Size = UDim2.new(1, -8, 0, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), StrokeT = 2, TextColor3 = WHITE, ZIndex = 15, Parent = frame })
 			pill(frame, (a.eggGiant and "GIANT " or "") .. "+" .. math.floor(a.boost * 100) .. "%", { Size = UDim2.new(1, -10, 0, 26), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -3), BackgroundColor3 = Color3.fromRGB(20, 60, 20), BackgroundTransparency = 0.1 })
-			label({ Text = a.name, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 138), StrokeT = 2, TextColor3 = rc, ZIndex = 15, Parent = cell })
 		end
-		local btns = new("Frame", { Size = UDim2.new(1, -230, 0, 72), Position = UDim2.new(0, 222, 1, -80), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
+		-- buy buttons under everything
+		local btns = new("Frame", { Size = UDim2.new(1, -236, 0, 70), Position = UDim2.new(0, 226, 1, -82), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
 			new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for _, it in ipairs(Config.STORE) do
 			if it.hatch then
-				local cell = new("Frame", { BackgroundTransparency = 1, LayoutOrder = it.hatch, ZIndex = 13, Parent = btns })
-				label({ Text = "Buy x" .. it.hatch, Font = TITLE, Size = UDim2.new(1, 0, 0, 24), StrokeT = 3, ZIndex = 15, Parent = cell })
-				local b = new("TextButton", { Text = "", Size = UDim2.new(1, 0, 1, -26), Position = UDim2.fromOffset(0, 26), BackgroundColor3 = ORANGE, ZIndex = 15, Parent = cell }, {
-					corner(12), stroke(3, Color3.fromRGB(90, 40, 0)), grad(Color3.fromRGB(255, 220, 60), Color3.fromRGB(255, 120, 10)),
+				local b = new("TextButton", { Text = "", BackgroundColor3 = ORANGE, LayoutOrder = it.hatch, ZIndex = 15, Parent = btns }, {
+					corner(14), stroke(3, Color3.fromRGB(90, 40, 0)), grad(Color3.fromRGB(255, 220, 60), Color3.fromRGB(255, 120, 10)),
 				})
-				label({ Text = "R$ " .. it.robux, Font = TITLE, Size = UDim2.new(1, -10, 1, -8), Position = UDim2.fromOffset(5, 4), StrokeT = 3, ZIndex = 16, Parent = b })
+				label({ Text = "BUY x" .. it.hatch, Font = TITLE, Size = UDim2.new(1, -10, 0, 22), Position = UDim2.fromOffset(5, 5), StrokeT = 2, ZIndex = 16, Parent = b })
+				label({ Text = "R$ " .. it.robux, Font = TITLE, Size = UDim2.new(1, -10, 0, 34), Position = UDim2.fromOffset(5, 28), StrokeT = 3, ZIndex = 16, Parent = b })
 				b.Activated:Connect(function()
 					buy(it)
 				end)
@@ -569,7 +601,7 @@ do
 		local eggs = {}
 		for i, id in ipairs(list) do
 			local slot = new("Frame", { BackgroundTransparency = 1, LayoutOrder = i, ZIndex = 31, Parent = grid })
-			local egg = label({ Text = "🥚", Size = UDim2.fromScale(0.8, 0.8), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), StrokeT = 0, ZIndex = 32, Parent = slot })
+			local egg = eggView(slot, { Size = UDim2.fromScale(0.9, 0.9), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), ZIndex = 32 })
 			eggs[i] = { slot = slot, egg = egg, id = id }
 		end
 		-- wobble faster and faster

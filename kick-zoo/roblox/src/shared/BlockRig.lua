@@ -138,6 +138,9 @@ function BlockRig.new(data, parent, name, opts)
 		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Parent = self.model
 	end
+	if data.fancy then
+		BlockRig.addSparkle(self.model, Color3.fromRGB(data.fancy[1], data.fancy[2], data.fancy[3]))
+	end
 	self.model.Parent = parent
 	self.cur = nil
 	self.prev = nil
@@ -231,6 +234,87 @@ function BlockRig.stepAll(dt)
 			live[rig] = nil
 		end
 	end
+end
+
+-- A toy egg made of stacked round bricks with glowing spots. Returns a Model
+-- centered on cf (about 4 studs tall). colors: a (shell), b (spots)
+function BlockRig.egg(parent, cf, a, b)
+	local model = Instance.new("Model")
+	model.Name = "Egg"
+	local H, R = 4, 1.45
+	local layers = 14
+	for i = 0, layers - 1 do
+		local y0 = i / layers
+		local y = (i + 0.5) / layers
+		-- egg profile: wider below the middle, narrow at the top
+		local t = y * 2 - 1
+		local r = R * math.sqrt(math.max(0, 1 - t * t)) * (1 - 0.18 * t)
+		r = math.max(r, 0.25)
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Cylinder
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Size = Vector3.new(H / layers + 0.02, r * 2, r * 2)
+		part.CFrame = cf * CFrame.new(0, y0 * H + H / layers / 2 - H / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		part.Color = a:Lerp(Color3.new(1, 1, 1), 0.18 * (1 - y))
+		part.Material = Enum.Material.SmoothPlastic
+		part.Parent = model
+	end
+	-- spots: little glowing round bricks stuck on the shell
+	local spots = { { 0.3, 0 }, { 0.55, 1.3 }, { 0.45, 2.6 }, { 0.72, 3.9 }, { 0.25, 4.9 }, { 0.62, 5.6 }, { 0.85, 0.7 } }
+	for _, sp in ipairs(spots) do
+		local y, ang = sp[1], sp[2]
+		local t = y * 2 - 1
+		local r = R * math.sqrt(math.max(0, 1 - t * t)) * (1 - 0.18 * t)
+		local dot = Instance.new("Part")
+		dot.Shape = Enum.PartType.Ball
+		dot.Anchored, dot.CanCollide, dot.CanQuery, dot.CanTouch = true, false, false, false
+		local d = 0.55 + 0.2 * ((ang * 7) % 1)
+		dot.Size = Vector3.new(d, d, d)
+		dot.CFrame = cf * CFrame.new(math.cos(ang) * (r - 0.12), y * H - H / 2, math.sin(ang) * (r - 0.12))
+		dot.Color = b
+		dot.Material = Enum.Material.Neon
+		dot.Parent = model
+	end
+	-- a little stud on top
+	local top = Instance.new("Part")
+	top.Shape = Enum.PartType.Cylinder
+	top.Anchored, top.CanCollide, top.CanQuery, top.CanTouch = true, false, false, false
+	top.Size = Vector3.new(0.25, 0.6, 0.6)
+	top.CFrame = cf * CFrame.new(0, H / 2 + 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	top.Color = b
+	top.Material = Enum.Material.Neon
+	top.Parent = model
+	model.Parent = parent
+	return model
+end
+
+-- add sparkles and a soft light to a fancy (shop) animal
+function BlockRig.addSparkle(model, color)
+	local biggest, vol = nil, 0
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") and p.Size.X * p.Size.Y * p.Size.Z > vol then
+			biggest, vol = p, p.Size.X * p.Size.Y * p.Size.Z
+		end
+	end
+	if not biggest then
+		return
+	end
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "FancySparkle"
+	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	pe.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	pe.LightEmission = 1
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+	pe.Lifetime = NumberRange.new(0.8, 1.4)
+	pe.Rate = 8
+	pe.Speed = NumberRange.new(0.5, 1.5)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Parent = biggest
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 10
+	light.Brightness = 1.2
+	light.Parent = biggest
 end
 
 return BlockRig
