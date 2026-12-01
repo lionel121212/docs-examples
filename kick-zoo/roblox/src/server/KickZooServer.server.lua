@@ -933,6 +933,58 @@ do
 		end
 	end
 
+	-- ONE shared kick zone in the middle of the cliff edge; sand walls with grass block the rest
+	do
+		local KZ = Config.KICK_ZONE
+		local ORANGE1, ORANGE2 = Color3.fromRGB(255, 150, 70), Color3.fromRGB(255, 196, 140)
+		local cols, rows = math.floor(KZ.halfX * 2 / 4), math.floor((KZ.maxZ - KZ.minZ) / 4)
+		for cx = 0, cols - 1 do
+			for cz = 0, rows do
+				local x = -KZ.halfX + 2 + cx * 4
+				local z = KZ.minZ + 2 + cz * 4
+				if z < KZ.maxZ + 1 then
+					brick("KickZoneTile", Vector3.new(4, 0.3, 4), CFrame.new(x, 0.15, z), (cx + cz) % 2 == 0 and ORANGE1 or ORANGE2, deco).CanQuery = false
+				end
+			end
+		end
+		-- a white border and a dashed yellow arrow pointing at the field
+		for _, sx in ipairs({ -1, 1 }) do
+			brick("KickZoneEdge", Vector3.new(1, 0.5, KZ.maxZ - KZ.minZ + 1), CFrame.new(sx * (KZ.halfX + 0.5), 0.25, (KZ.minZ + KZ.maxZ) / 2), Color3.new(1, 1, 1), deco)
+		end
+		brick("KickZoneEdge", Vector3.new(KZ.halfX * 2 + 2, 0.5, 1), CFrame.new(0, 0.25, KZ.maxZ + 0.5), Color3.new(1, 1, 1), deco)
+		local sign = brick("KickZoneSign", Vector3.new(20, 4, 0.8), CFrame.new(0, 3.2, KZ.maxZ + 1.4), Color3.fromRGB(212, 156, 84), deco)
+		signText(sign, Enum.NormalId.Back, "KICK ZONE", Color3.fromRGB(212, 156, 84), Color3.fromRGB(255, 244, 214))
+		for _, sx in ipairs({ -8, 8 }) do
+			brick("KickZoneSignPost", Vector3.new(0.8, 3, 0.8), CFrame.new(sx, 1.2, KZ.maxZ + 1.4), Color3.fromRGB(170, 116, 58), deco)
+		end
+
+		-- sand walls with grass on top along the rest of the edge
+		local SAND1, SAND2 = Color3.fromRGB(232, 196, 124), Color3.fromRGB(214, 174, 100)
+		local EDGE = W / 2 + 100
+		for _, side in ipairs({ -1, 1 }) do
+			local x0 = KZ.halfX + 1
+			while x0 < EDGE do
+				local len = math.min(16, EDGE - x0)
+				local h = 16 + rng:NextInteger(0, 3) * 3
+				local cx = side * (x0 + len / 2)
+				local depth = 12
+				brick("SandWall", Vector3.new(len, h - FY, depth), CFrame.new(cx, (h + FY) / 2 - 0.5, -depth / 2 - 0.5), (rng:NextNumber() < 0.5) and SAND1 or SAND2, deco)
+				brick("SandWallGrass", Vector3.new(len + 0.2, 3, depth + 1), CFrame.new(cx, h + 0.5, -depth / 2 - 0.5), LIME, deco)
+				-- grass drips down the face that looks at the bases
+				for _ = 1, rng:NextInteger(1, 3) do
+					local dl = rng:NextInteger(2, 4)
+					local dh = rng:NextInteger(2, 6)
+					local off = rng:NextNumber() * (len - dl) - (len - dl) / 2
+					brick("SandWallDrip", Vector3.new(dl, dh, 0.6), CFrame.new(cx + off, h - 1 - dh / 2, 0.1), LIME2, deco)
+				end
+				x0 = x0 + len
+			end
+			-- the walls turn the corner beside the kick zone so it looks like a gap in the cliff
+			brick("SandWallSide", Vector3.new(4, 20 - FY, 12), CFrame.new(side * (KZ.halfX + 3), (20 + FY) / 2 - 0.5, -6.5), SAND2, deco)
+			brick("SandWallSideGrass", Vector3.new(5, 3, 13), CFrame.new(side * (KZ.halfX + 3), 20.5, -6.5), LIME, deco)
+		end
+	end
+
 	-- the kick gate: two big towers over the start of the field with a sign between them
 	local gateZ = -70
 	for _, sx in ipairs({ -1, 1 }) do
@@ -966,17 +1018,18 @@ do
 	end
 
 	-- a coloured lane for every base, with glowing lights every 10 m and big distance numbers
-	for i, b in ipairs(Config.BASES) do
-		local lane = block("Lane", Vector3.new(8, 0.08, 116), CFrame.new(b.x, FY + 0.05, -60), b.color, deco)
+	for i, b0 in ipairs(Config.BASES) do
+		local b = { x = Config.PADS[i].X, color = b0.color }
+		local lane = block("Lane", Vector3.new(7, 0.08, 116), CFrame.new(b.x, FY + 0.05, -60), b.color, deco)
 		lane.Transparency = 0.35
 		lane.CanCollide = false
 		for d = 10, 110, 10 do
 			for _, sx in ipairs({ -1, 1 }) do
-				local l = block("LaneLight", Vector3.new(0.8, 0.5, 0.8), CFrame.new(b.x + sx * 4.8, FY + 0.25, -d), b.color:Lerp(Color3.new(1, 1, 1), 0.45), deco, Enum.Material.Neon)
+				local l = block("LaneLight", Vector3.new(0.6, 0.5, 0.6), CFrame.new(b.x + sx * 3.9, FY + 0.25, -d), b.color:Lerp(Color3.new(1, 1, 1), 0.45), deco, Enum.Material.Neon)
 				l.CanCollide = false
 			end
 			if d % 25 == 0 or d == 10 then
-				local num = block("LaneNumber", Vector3.new(7, 0.1, 4), CFrame.new(b.x, FY + 0.1, -d), Color3.new(1, 1, 1), deco)
+				local num = block("LaneNumber", Vector3.new(6, 0.1, 3.5), CFrame.new(b.x, FY + 0.1, -d), Color3.new(1, 1, 1), deco)
 				num.Transparency = 1
 				num.CanCollide = false
 				local sg = Instance.new("SurfaceGui")
@@ -1641,11 +1694,11 @@ growPad = function(i)
 	end
 	pp.busy = true
 	local info = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	TweenService:Create(pp.pad, info, { Size = Vector3.new(0.6, 18, 18), Color = Color3.fromRGB(255, 214, 10) }):Play()
-	TweenService:Create(pp.ring, info, { Size = Vector3.new(0.4, 19.6, 19.6) }):Play()
+	TweenService:Create(pp.pad, info, { Size = Vector3.new(0.6, 11, 11), Color = Color3.fromRGB(255, 214, 10) }):Play()
+	TweenService:Create(pp.ring, info, { Size = Vector3.new(0.4, 12.4, 12.4) }):Play()
 	task.delay(2.6, function()
 		local back = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
-		TweenService:Create(pp.pad, back, { Size = Vector3.new(0.6, 7, 7), Color = Color3.fromRGB(255, 107, 26) }):Play()
+		TweenService:Create(pp.pad, back, { Size = Vector3.new(0.6, 7, 7), Color = Config.BASES[i].color }):Play()
 		TweenService:Create(pp.ring, back, { Size = Vector3.new(0.4, 8.4, 8.4) }):Play()
 		task.wait(0.5)
 		pp.busy = false

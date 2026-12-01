@@ -2538,52 +2538,153 @@ function BlockRig.stepAll(dt)
 	end
 end
 
--- A smooth, glossy toy egg: two stretched spheres make the egg shape, with a band of
--- round gems, polka dots and a shine. Returns a Model centered on cf (about 4 studs tall).
--- a = shell, b = gems/dots
-function BlockRig.egg(parent, cf, a, b)
+-- A chunky block egg: bumpy two-tone blocks with glowing bits, a frosting cap with a
+-- crystal crown and a band with diamond gems and drips. Centered on cf, about 4 studs tall.
+-- a = shell, b = glow/gems, step = block size (smaller = more detail)
+function BlockRig.egg(parent, cf, a, b, step)
+	local v = step or 0.25
 	local model = Instance.new("Model")
 	model.Name = "Egg"
-	local function blob(name, size, at, color, mat)
+	local H, R = 3.9, 1.62
+	local function radius(y)
+		local t = y / (H / 2)
+		if t <= -1 or t >= 1 then
+			return 0
+		end
+		return R * math.sqrt(1 - t * t) * (1 - 0.12 * t)
+	end
+	local function inside(x, y, z)
+		local r = radius(y)
+		return x * x + z * z <= r * r
+	end
+	local function noise(x, y, z, f)
+		return math.sin(x * f + 1.3) * math.sin(y * f * 1.7 + 0.4) * math.sin(z * f + 2.1)
+	end
+	local function hash(ix, iy, iz)
+		return (math.abs(math.sin(ix * 12.9898 + iy * 78.233 + iz * 37.719)) * 43758.5453) % 1
+	end
+	local function cube(size, at, color, neon)
 		local part = Instance.new("Part")
-		part.Name = name
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-		part.Size = Vector3.new(1, 1, 1)
+		part.Size = size
 		part.CFrame = cf * at
 		part.Color = color
-		part.Material = mat or Enum.Material.SmoothPlastic
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Scale = size
-		mesh.Parent = part
+		part.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
 		part.Parent = model
 		return part
 	end
-	-- egg shape: a round bottom and a taller, narrower top
-	blob("Bottom", Vector3.new(3, 2.9, 3), CFrame.new(0, -0.55, 0), a)
-	blob("Top", Vector3.new(2.62, 3.7, 2.62), CFrame.new(0, 0.1, 0), a)
-	-- a ring of gems around the middle
-	local function surface(y, ang)
-		-- radius of the egg at height y (matches the two spheres closely enough)
-		local rb = 1.5 * math.sqrt(math.max(0, 1 - ((y + 0.55) / 1.45) ^ 2))
-		local rt = 1.31 * math.sqrt(math.max(0, 1 - ((y - 0.1) / 1.85) ^ 2))
-		local r = math.max(rb, rt)
-		return Vector3.new(math.cos(ang) * r, y, math.sin(ang) * r)
+	local dark = a:Lerp(Color3.new(0, 0, 0), 0.25)
+	local pale = a:Lerp(Color3.new(1, 1, 1), 0.45)
+	local cream = Color3.fromRGB(255, 240, 250)
+	local bandY = -0.15
+	local n = math.ceil(R / v) + 1
+	local ny = math.ceil(H / 2 / v) + 1
+	for iy = -ny, ny do
+		local y = iy * v
+		for ix = -n, n do
+			for iz = -n, n do
+				local x, z = ix * v, iz * v
+				if inside(x, y, z) and not (inside(x + v, y, z) and inside(x - v, y, z) and inside(x, y + v, z) and inside(x, y - v, z) and inside(x, y, z + v) and inside(x, y, z - v)) then
+					local h = hash(ix, iy, iz)
+					local r = math.sqrt(x * x + z * z)
+					local out = r > 0.01 and Vector3.new(x / r, 0, z / r) or Vector3.new(0, 1, 0)
+					local bump = (h > 0.6) and v * 0.35 or 0 -- some blocks stick out a little
+					local pos = Vector3.new(x, y, z) + out * bump
+					local color, neon = a, false
+					local top = y > H / 2 - 0.75 + 0.15 * math.sin(math.atan2(z, x) * 5)
+					if top then
+						color = cream:Lerp(Color3.new(1, 1, 1), h * 0.5) -- frosting cap
+					elseif math.abs(y - bandY) < 0.24 then
+						color = cream -- the band
+						pos = pos + out * 0.1
+					elseif h < 0.07 then
+						color, neon = b, true
+					elseif noise(x, y, z, 2.2) > 0.1 then
+						color = pale
+					elseif noise(x, y, z, 3.1) < -0.25 then
+						color = dark
+					end
+					-- light from the upper left makes the shape read as round
+					if not neon then
+						local lit = math.clamp(0.5 + 0.35 * (y / H) - 0.25 * (x / R) + 0.1 * (z / R), 0, 1)
+						color = color:Lerp(Color3.new(0, 0, 0), (1 - lit) * 0.35)
+					end
+					local sz = v * (1 + (h > 0.85 and 0.25 or 0))
+					cube(Vector3.new(sz, sz, sz), CFrame.new(pos), color, neon)
+				end
+			end
+		end
 	end
-	for k = 0, 11 do
-		local ang = k * math.pi / 6
-		local y = -0.2 + 0.28 * math.sin(k * math.pi / 2)
-		local pos = surface(y, ang) * 0.97
-		blob("Gem", Vector3.new(0.55, 0.55, 0.55), CFrame.new(pos), b, Enum.Material.Neon)
+	-- diamond gems on the band and little drips under it
+	for k = 0, 3 do
+		local ang = k * math.pi / 2 + math.pi / 4
+		local r = radius(bandY) + 0.18
+		local at = CFrame.new(math.cos(ang) * r, bandY, math.sin(ang) * r) * CFrame.Angles(0, -ang + math.pi / 2, 0)
+		cube(Vector3.new(0.62, 0.62, 0.18), at * CFrame.Angles(0, 0, math.rad(45)), cream)
+		cube(Vector3.new(0.42, 0.42, 0.22), at * CFrame.Angles(0, 0, math.rad(45)), b, true)
 	end
-	-- polka dots above and below the band
-	for _, d in ipairs({ { 1.05, 0.4 }, { 0.95, 2.4 }, { 1.2, 4.3 }, { -1.0, 1.3 }, { -1.1, 3.3 }, { -0.95, 5.2 } }) do
-		local pos = surface(d[1], d[2]) * 0.96
-		blob("Dot", Vector3.new(0.7, 0.7, 0.7), CFrame.new(pos), a:Lerp(Color3.new(1, 1, 1), 0.55))
+	for k = 0, 13 do
+		local ang = k * math.pi / 7 + 0.2
+		local len = 0.25 + 0.3 * hash(k, 3, 7)
+		local r = radius(bandY - 0.3) + 0.08
+		cube(Vector3.new(0.16, len, 0.16), CFrame.new(math.cos(ang) * r, bandY - 0.24 - len / 2, math.sin(ang) * r), cream)
 	end
-	-- a shine on the upper left
-	local shine = blob("Shine", Vector3.new(0.3, 0.7, 0.3), CFrame.new(surface(0.9, math.rad(240)) * 0.97) * CFrame.Angles(0, 0, math.rad(-20)), Color3.new(1, 1, 1), Enum.Material.Neon)
-	shine.Transparency = 0.25
+	-- a crystal crown on top
+	for k, c in ipairs({ { 0, 0.9, 0 }, { -0.28, 0.65, -20 }, { 0.28, 0.65, 20 }, { 0, 0.6, 0 } }) do
+		local zoff = k == 4 and 0.25 or 0
+		cube(Vector3.new(0.22, c[2], 0.22), CFrame.new(c[1], H / 2 + c[2] / 2 - 0.05, zoff) * CFrame.Angles(0, 0, math.rad(c[3])) * CFrame.Angles(0, math.rad(45), 0), b, true)
+	end
+	model.WorldPivot = cf
+	model.Parent = parent
+	return model
+end
+
+-- the stand under a shop egg: a bowl with a glowing pool, a frosting rim and a swirl
+function BlockRig.eggStand(parent, cf, a, b)
+	local model = Instance.new("Model")
+	model.Name = "EggStand"
+	local function cyl(size, at, color, neon)
+		local part = Instance.new("Part")
+		part.Shape = Enum.PartType.Cylinder
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Size = size
+		part.CFrame = cf * at * CFrame.Angles(0, 0, math.pi / 2)
+		part.Color = color
+		part.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		part.Parent = model
+		return part
+	end
+	cyl(Vector3.new(0.8, 4.6, 4.6), CFrame.new(0, -0.4, 0), a:Lerp(Color3.new(0, 0, 0), 0.2))
+	cyl(Vector3.new(0.5, 4.9, 4.9), CFrame.new(0, 0.1, 0), Color3.fromRGB(255, 240, 250))
+	cyl(Vector3.new(0.55, 3.9, 3.9), CFrame.new(0, 0.14, 0), b, true)
+	-- frosting blobs on the rim
+	for k = 0, 15 do
+		local ang = k * math.pi / 8
+		local ball = Instance.new("Part")
+		ball.Shape = Enum.PartType.Ball
+		ball.Anchored, ball.CanCollide, ball.CanQuery, ball.CanTouch = true, false, false, false
+		local d = 0.55 + 0.2 * (k % 3) / 2
+		ball.Size = Vector3.new(d, d, d)
+		ball.CFrame = cf * CFrame.new(math.cos(ang) * 2.3, 0.35, math.sin(ang) * 2.3)
+		ball.Color = Color3.fromRGB(255, 245, 252)
+		ball.Material = Enum.Material.SmoothPlastic
+		ball.Parent = model
+	end
+	-- a glowing swirl that wraps around the egg
+	for k = 0, 22 do
+		local t = k / 22
+		local ang = math.rad(-40) + t * math.rad(200)
+		local r = 2.5 - t * 0.4
+		local seg = Instance.new("Part")
+		seg.Anchored, seg.CanCollide, seg.CanQuery, seg.CanTouch = true, false, false, false
+		local w = 0.42 * (1 - t * 0.7)
+		seg.Size = Vector3.new(w, w, 0.5)
+		seg.CFrame = cf * CFrame.new(math.cos(ang) * r, 0.5 + t * 2.4, math.sin(ang) * r) * CFrame.Angles(0, -ang, 0)
+		seg.Color = b:Lerp(Color3.new(1, 1, 1), t * 0.6)
+		seg.Material = Enum.Material.Neon
+		seg.Transparency = t * 0.3
+		seg.Parent = model
+	end
 	model.WorldPivot = cf
 	model.Parent = parent
 	return model
@@ -34798,10 +34899,12 @@ function Config.basePos(i, offset)
 	return Vector3.new(b.x, 0, Config.BASE_Z) + (offset or Vector3.new())
 end
 
--- kick pads: one at the front of every base (they grow when you kick)
+-- kick pads: everybody kicks from one shared KICK ZONE in the middle of the cliff edge
+-- (pad i keeps the colour of base i). The rest of the edge is walled off.
+Config.KICK_ZONE = { halfX = 31, minZ = 0, maxZ = 9.5 }
 Config.PADS = {}
 for i in ipairs(Config.BASES) do
-	Config.PADS[i] = Config.basePos(i, Config.BASE_PAD)
+	Config.PADS[i] = Vector3.new(-25 + (i - 1) * 10, 0, 5)
 end
 Config.PAD_RADIUS = 4.5          -- stand this close to a pad's centre to kick
 
@@ -60219,6 +60322,58 @@ do
 		end
 	end
 
+	-- ONE shared kick zone in the middle of the cliff edge; sand walls with grass block the rest
+	do
+		local KZ = Config.KICK_ZONE
+		local ORANGE1, ORANGE2 = Color3.fromRGB(255, 150, 70), Color3.fromRGB(255, 196, 140)
+		local cols, rows = math.floor(KZ.halfX * 2 / 4), math.floor((KZ.maxZ - KZ.minZ) / 4)
+		for cx = 0, cols - 1 do
+			for cz = 0, rows do
+				local x = -KZ.halfX + 2 + cx * 4
+				local z = KZ.minZ + 2 + cz * 4
+				if z < KZ.maxZ + 1 then
+					brick("KickZoneTile", Vector3.new(4, 0.3, 4), CFrame.new(x, 0.15, z), (cx + cz) % 2 == 0 and ORANGE1 or ORANGE2, deco).CanQuery = false
+				end
+			end
+		end
+		-- a white border and a dashed yellow arrow pointing at the field
+		for _, sx in ipairs({ -1, 1 }) do
+			brick("KickZoneEdge", Vector3.new(1, 0.5, KZ.maxZ - KZ.minZ + 1), CFrame.new(sx * (KZ.halfX + 0.5), 0.25, (KZ.minZ + KZ.maxZ) / 2), Color3.new(1, 1, 1), deco)
+		end
+		brick("KickZoneEdge", Vector3.new(KZ.halfX * 2 + 2, 0.5, 1), CFrame.new(0, 0.25, KZ.maxZ + 0.5), Color3.new(1, 1, 1), deco)
+		local sign = brick("KickZoneSign", Vector3.new(20, 4, 0.8), CFrame.new(0, 3.2, KZ.maxZ + 1.4), Color3.fromRGB(212, 156, 84), deco)
+		signText(sign, Enum.NormalId.Back, "KICK ZONE", Color3.fromRGB(212, 156, 84), Color3.fromRGB(255, 244, 214))
+		for _, sx in ipairs({ -8, 8 }) do
+			brick("KickZoneSignPost", Vector3.new(0.8, 3, 0.8), CFrame.new(sx, 1.2, KZ.maxZ + 1.4), Color3.fromRGB(170, 116, 58), deco)
+		end
+
+		-- sand walls with grass on top along the rest of the edge
+		local SAND1, SAND2 = Color3.fromRGB(232, 196, 124), Color3.fromRGB(214, 174, 100)
+		local EDGE = W / 2 + 100
+		for _, side in ipairs({ -1, 1 }) do
+			local x0 = KZ.halfX + 1
+			while x0 < EDGE do
+				local len = math.min(16, EDGE - x0)
+				local h = 16 + rng:NextInteger(0, 3) * 3
+				local cx = side * (x0 + len / 2)
+				local depth = 12
+				brick("SandWall", Vector3.new(len, h - FY, depth), CFrame.new(cx, (h + FY) / 2 - 0.5, -depth / 2 - 0.5), (rng:NextNumber() < 0.5) and SAND1 or SAND2, deco)
+				brick("SandWallGrass", Vector3.new(len + 0.2, 3, depth + 1), CFrame.new(cx, h + 0.5, -depth / 2 - 0.5), LIME, deco)
+				-- grass drips down the face that looks at the bases
+				for _ = 1, rng:NextInteger(1, 3) do
+					local dl = rng:NextInteger(2, 4)
+					local dh = rng:NextInteger(2, 6)
+					local off = rng:NextNumber() * (len - dl) - (len - dl) / 2
+					brick("SandWallDrip", Vector3.new(dl, dh, 0.6), CFrame.new(cx + off, h - 1 - dh / 2, 0.1), LIME2, deco)
+				end
+				x0 = x0 + len
+			end
+			-- the walls turn the corner beside the kick zone so it looks like a gap in the cliff
+			brick("SandWallSide", Vector3.new(4, 20 - FY, 12), CFrame.new(side * (KZ.halfX + 3), (20 + FY) / 2 - 0.5, -6.5), SAND2, deco)
+			brick("SandWallSideGrass", Vector3.new(5, 3, 13), CFrame.new(side * (KZ.halfX + 3), 20.5, -6.5), LIME, deco)
+		end
+	end
+
 	-- the kick gate: two big towers over the start of the field with a sign between them
 	local gateZ = -70
 	for _, sx in ipairs({ -1, 1 }) do
@@ -60252,17 +60407,18 @@ do
 	end
 
 	-- a coloured lane for every base, with glowing lights every 10 m and big distance numbers
-	for i, b in ipairs(Config.BASES) do
-		local lane = block("Lane", Vector3.new(8, 0.08, 116), CFrame.new(b.x, FY + 0.05, -60), b.color, deco)
+	for i, b0 in ipairs(Config.BASES) do
+		local b = { x = Config.PADS[i].X, color = b0.color }
+		local lane = block("Lane", Vector3.new(7, 0.08, 116), CFrame.new(b.x, FY + 0.05, -60), b.color, deco)
 		lane.Transparency = 0.35
 		lane.CanCollide = false
 		for d = 10, 110, 10 do
 			for _, sx in ipairs({ -1, 1 }) do
-				local l = block("LaneLight", Vector3.new(0.8, 0.5, 0.8), CFrame.new(b.x + sx * 4.8, FY + 0.25, -d), b.color:Lerp(Color3.new(1, 1, 1), 0.45), deco, Enum.Material.Neon)
+				local l = block("LaneLight", Vector3.new(0.6, 0.5, 0.6), CFrame.new(b.x + sx * 3.9, FY + 0.25, -d), b.color:Lerp(Color3.new(1, 1, 1), 0.45), deco, Enum.Material.Neon)
 				l.CanCollide = false
 			end
 			if d % 25 == 0 or d == 10 then
-				local num = block("LaneNumber", Vector3.new(7, 0.1, 4), CFrame.new(b.x, FY + 0.1, -d), Color3.new(1, 1, 1), deco)
+				local num = block("LaneNumber", Vector3.new(6, 0.1, 3.5), CFrame.new(b.x, FY + 0.1, -d), Color3.new(1, 1, 1), deco)
 				num.Transparency = 1
 				num.CanCollide = false
 				local sg = Instance.new("SurfaceGui")
@@ -60927,11 +61083,11 @@ growPad = function(i)
 	end
 	pp.busy = true
 	local info = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-	TweenService:Create(pp.pad, info, { Size = Vector3.new(0.6, 18, 18), Color = Color3.fromRGB(255, 214, 10) }):Play()
-	TweenService:Create(pp.ring, info, { Size = Vector3.new(0.4, 19.6, 19.6) }):Play()
+	TweenService:Create(pp.pad, info, { Size = Vector3.new(0.6, 11, 11), Color = Color3.fromRGB(255, 214, 10) }):Play()
+	TweenService:Create(pp.ring, info, { Size = Vector3.new(0.4, 12.4, 12.4) }):Play()
 	task.delay(2.6, function()
 		local back = TweenInfo.new(0.5, Enum.EasingStyle.Quad)
-		TweenService:Create(pp.pad, back, { Size = Vector3.new(0.6, 7, 7), Color = Color3.fromRGB(255, 107, 26) }):Play()
+		TweenService:Create(pp.pad, back, { Size = Vector3.new(0.6, 7, 7), Color = Config.BASES[i].color }):Play()
 		TweenService:Create(pp.ring, back, { Size = Vector3.new(0.4, 8.4, 8.4) }):Play()
 		task.wait(0.5)
 		pp.busy = false
@@ -62210,18 +62366,15 @@ do
 	local function eggView(parent, props, stand, ca, cb)
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
-		vp.Ambient = Color3.fromRGB(235, 225, 245)
+		vp.Ambient = Color3.fromRGB(200, 190, 225)
 		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(150, 90, 255), cb or Color3.fromRGB(255, 215, 70))
+		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(120, 70, 230), cb or Color3.fromRGB(255, 110, 220), stand and 0.22 or 0.4)
 		if stand then
-			-- a round stand with a glowing ring
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.7, 4.6, 4.6), CFrame = CFrame.new(0, -2.45, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 40, 130), Parent = vp })
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.25, 4.9, 4.9), CFrame = CFrame.new(0, -2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 150, 240), Material = Enum.Material.Neon, Parent = vp })
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.3, 3.8, 3.8), CFrame = CFrame.new(0, -2.05, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(230, 220, 255), Parent = vp })
+			BlockRig.eggStand(vp, CFrame.new(0, -2.75, 0), ca or Color3.fromRGB(120, 70, 230), cb or Color3.fromRGB(255, 110, 220))
 		end
-		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(0, 2.2, -11.5), Vector3.new(0, -0.6, 0)) or CFrame.lookAt(Vector3.new(0, 1.6, -11), Vector3.new(0, 0, 0)), Parent = vp })
+		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(-3.5, 3.4, -11.5), Vector3.new(0, -0.7, 0)) or CFrame.lookAt(Vector3.new(-2, 1.8, -10.5), Vector3.new(0, 0, 0)), Parent = vp })
 		vp.CurrentCamera = cam
 		table.insert(spin, { m = m, t = math.random() * 6 })
 		return vp, m
@@ -62233,7 +62386,7 @@ do
 				table.remove(spin, i)
 			else
 				e.t = e.t + dt
-				e.m:PivotTo(CFrame.new(0, math.sin(e.t * 2) * 0.12, 0) * CFrame.Angles(0, e.t * 0.9, math.sin(e.t * 1.3) * 0.06))
+				e.m:PivotTo(CFrame.new(0, 0.1 + math.sin(e.t * 2) * 0.15, 0) * CFrame.Angles(0, e.t * 0.6, math.sin(e.t * 1.3) * 0.05))
 			end
 		end
 	end)
@@ -62257,7 +62410,9 @@ do
 		label({ Text = "New!", Font = TITLE, Size = UDim2.new(1, -10, 1, -6), Position = UDim2.fromOffset(5, 3), StrokeT = 3, ZIndex = 16, Parent = newTag })
 		pill(box, "ODDS", { Size = UDim2.fromOffset(140, 40), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), BackgroundColor3 = Color3.fromRGB(20, 16, 40), BackgroundTransparency = 0 })
 		-- the egg standing on a glowing stand
-		eggView(box, { Size = UDim2.fromOffset(220, 280), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 200), ZIndex = 14 }, true)
+		local sun = new("Frame", { Size = UDim2.fromOffset(240, 240), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 190), BackgroundTransparency = 1, ZIndex = 12, Parent = box })
+		rays(sun, Color3.fromRGB(255, 220, 250), 12)
+		eggView(box, { Size = UDim2.fromOffset(230, 290), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 198), ZIndex = 14 }, true)
 		-- what can hatch: bigger and brighter the rarer it is
 		local right = new("Frame", { Size = UDim2.new(1, -250, 0, 170), Position = UDim2.fromOffset(240, 66), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),

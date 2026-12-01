@@ -36,10 +36,12 @@ function Config.basePos(i, offset)
 	return Vector3.new(b.x, 0, Config.BASE_Z) + (offset or Vector3.new())
 end
 
--- kick pads: one at the front of every base (they grow when you kick)
+-- kick pads: everybody kicks from one shared KICK ZONE in the middle of the cliff edge
+-- (pad i keeps the colour of base i). The rest of the edge is walled off.
+Config.KICK_ZONE = { halfX = 31, minZ = 0, maxZ = 9.5 }
 Config.PADS = {}
 for i in ipairs(Config.BASES) do
-	Config.PADS[i] = Config.basePos(i, Config.BASE_PAD)
+	Config.PADS[i] = Vector3.new(-25 + (i - 1) * 10, 0, 5)
 end
 Config.PAD_RADIUS = 4.5          -- stand this close to a pad's centre to kick
 
