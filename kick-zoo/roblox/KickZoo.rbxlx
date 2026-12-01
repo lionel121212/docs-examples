@@ -64536,8 +64536,11 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	marker.Position = UDim2.fromScale(0.5, 1 - meterVal)
 
-	-- my ball waits at my feet
+	-- my ball waits at my feet (it is hidden while you run on a treadmill; walking off shows it again)
 	if ready then
+		if not onTread and not myBall.shown then
+			myBall:show(true)
+		end
 		local cf = footBallCF(player.Character)
 		if cf then
 			myBall:place(cf)
