@@ -529,3 +529,33 @@ def detail_strips(name, size, location, count=1, step=(0, 0, 0), facing='Z'):
                 use_constant_offset=True, constant_offset_displace=step)
         apply_all_modifiers(obj)
     return obj
+
+
+def place_on_surface(obj, ground, feet=None, policy='mean'):
+    """Drop obj onto the ground surface under its feet. Returns (gap_closed, spread).
+
+    feet: world (x, y) points that must touch (paws, wheels, legs); default: the object's
+    lowest vertices. The ground height is read under every foot (surface_points DOWN).
+    policy: 'max' = no foot sinks (others may hover), 'min' = no foot hovers (others
+    sink), 'mean' = in between. spread = highest minus lowest ground under the feet: a
+    rigid object cannot touch everywhere when it is large, so it prints a warning above
+    5 cm (flatten the ground under the subject or pose the legs).
+    Measuring "lowest z = 0" is not enough on terrain: a creature measured at z 0.03
+    floated 0.78 m over hills that sat lower.
+    """
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = obj.evaluated_get(deps).to_mesh()
+    verts = [obj.matrix_world @ v.co for v in ev.vertices]
+    low = min(v.z for v in verts)
+    if feet is None:
+        feet = [(v.x, v.y) for v in verts if v.z < low + 0.02]
+    hits = [h[2] for h in surface_points(ground, [(x, y, low + 10) for x, y in feet], mode='DOWN')]
+    spread = max(hits) - min(hits)
+    ground_z = {'max': max(hits), 'min': min(hits), 'mean': sum(hits) / len(hits)}[policy]
+    gap = low - ground_z
+    obj.location.z -= gap
+    obj.evaluated_get(deps).to_mesh_clear()
+    if spread > 0.05:
+        print(f"[place] WARN {obj.name}: ground under the feet varies by {spread:.3f} m; "
+              "flatten the ground there or pose the legs")
+    return gap, spread

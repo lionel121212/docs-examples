@@ -30,31 +30,33 @@ Three skill checks touched this: a jet nacelle, a go-kart, a speedboat (log roun
 - Interiors need light that bounces: raise Cycles max bounces, use area lights in windows
   ("portals"). Expect noise; denoise on. Check render times with a preview first.
 
-## Organic forms, characters, sculpting (not practiced)
-- Headless bpy has no brush strokes. Options to test: subdivision modelling from a low-poly
-  cage (quads, then Subdivision 2 to 3); the Skin modifier on a vertex skeleton for limbs;
-  metaballs for blobby forms; displacement from a texture for surface detail.
-- Real sculpting needs the GUI. With the GUI driver, test whether brush strokes by `xdotool`
-  drags are controllable before planning around them.
-- Characters need a rig before animation: armature, bone heads/tails, automatic weights.
-  None of this has been tested here.
+## Organic forms, characters, sculpting (practiced once: a creature, 2026-12-01)
+- VERIFIED: a skeleton of points and edges -> Skin modifier -> Subdivision gives a smooth body
+  (`organic.skin_body`). Radii per vertex set the thickness; mark a root vertex.
+- Seen: a crease where many edges meet at one vertex (the chest). Untested fix: more
+  vertices along the spine, or larger radii at the junction.
+- Headless bpy has no brush strokes. Sculpting needs the GUI; untested.
+- Rigs (armature, weights) for character animation: untested.
 
-## Animation (not practiced)
-- Keyframes: `obj.location = ...; obj.keyframe_insert("location", frame=f)`.
-- Blender 5.0 changed the Action API (search snippets say `Action.fcurves` was removed in
-  favour of layered actions). Reading or editing F-curves from Python must be tested in
-  bpy 5.3 before use; `keyframe_insert` is the safer path.
-- Render frames with `scene.frame_start`, `frame_end` and `bpy.ops.render.render(animation=True)`
-  into an image sequence; assemble with `ffmpeg`. Test a 10-frame preview first.
+## Animation (practiced once; build it ONLY when the user asks)
+- VERIFIED: `animation.animate_along_path` moves any object along any curve (Follow Path,
+  fixed location, offset_factor keyed 0 -> 1), facing along the path; measured on a loop:
+  radius 2.86 to 2.87 for 3.0 requested (NURBS runs inside its points), tangent alignment ok.
+- VERIFIED: bpy 5.3 `Action` has no `fcurves`. Insert keys with `keyframe_insert`, and set the
+  interpolation of new keys in the preferences first (`animation.keyframe`).
+- VERIFIED: `render_animation` writes PNG frames and an MP4 with ffmpeg.
+- A closed smooth path does not start at its first point; check positions at frames.
 
-## Environments and terrain (not practiced)
-- Terrain: a subdivided plane with a Displace modifier and a noise texture; check the scale
-  in meters.
-- Scatter (rocks, trees): Geometry Nodes "Distribute Points on Faces" + "Instance on Points".
-  Building node trees from Python works through `node_group.nodes.new(...)`; verify socket
-  names in bpy 5.3 before relying on them.
-- Sky: no HDRI files are available offline here; use the world colour or the Sky Texture
-  node (test which sky types exist in 5.3).
+## Environments and terrain (practiced once: terrain + scatter, 2026-12-01)
+- VERIFIED: `environment.terrain` (grid + Displace by a Clouds texture, global coords).
+- VERIFIED: `environment.scatter` builds a Geometry Nodes tree from Python (Distribute Points on
+  Faces, Instance on Points, Object Info, Random Value; `node_group.interface` sockets).
+  Density 0.15 on 900 m2 gave 149 rocks (about 135 expected).
+- VERIFIED: `clear=[(x, y, r)]` keeps zones free (0 rocks within 1.2 m of the subject).
+- Place subjects with `place_on_surface`; on hills, pick a spot where the spread under the
+  feet is small (8 candidate spots: best 2.4 cm).
+- Sky: `looks.sky_world` (types SINGLE_SCATTERING, MULTIPLE_SCATTERING, PREETHAM,
+  HOSEK_WILKIE in 5.3), strength about 0.05.
 
 ## Effects and simulation (not practiced)
 - Particles, cloth, fluids, rigid bodies need baking. Bake headless with the matching

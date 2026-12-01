@@ -52,6 +52,10 @@ ImageMagick were present).
 1. **Reference in numbers.** Real dimensions from a spec sheet (search for it). For a video,
    `ffmpeg -i ref.mp4 -vf "fps=1,scale=720:-1" frames/f_%03d.jpg`, then look at the frames.
 2. **Blockout in meters.** Primary forms only. Check side, front and top orthographic views.
+   **Run every check at once:** `build.py -- OUT --check` (template) or
+   `run_checks(parts, out, views, measure_fn)` writes `OUT/check/contact_sheet.png` with QA,
+   measurements, every view, the glossy test, a silhouette, a role map with visual weight, and
+   a close-up per role. Read the sheet; do not skip it. Steps 3 to 6 below are what it covers.
 3. **QA** every run: `report(bpy.context.scene.objects)`. Fix every WARN. (Rig helpers, meaning
    anything hidden from render or camera, are skipped and listed.)
 4. **Measure** what each step was meant to do, from world-space vertices: a bend raised the
@@ -66,7 +70,15 @@ ImageMagick were present).
    reference, list what is there, build it, close-up check it. Primary forms make it read,
    secondary details (panel lines, vents, fixtures, mounts) make it believable, materials and
    light make it real.
-10. Fix, re-run, log. If a round makes things worse, revert and try something else.
+10. **Design review** (from the contact sheet), before calling it done:
+    - Silhouette: does the black shape alone say what the subject is? If not, the primary
+      form is weak; fix that before adding detail.
+    - Visual weight: the primary form should hold the largest share; a secondary role
+      (seats, mounts, wheels) that takes a quarter of the subject is too heavy (a coaster's
+      seats at 26% read as office chairs).
+    - Compare with real photos of the subject (ask the user for references, or search),
+      not only with numbers.
+11. Fix, re-run, log. If a round makes things worse, revert and try something else.
 
 ## Library (`scripts/blendlib.py`)
 
@@ -91,6 +103,13 @@ ImageMagick were present).
 | Light, world, camera | `three_point(...)`, `world_color(rgb)`, `camera(loc, target, focal_mm)` |
 | Studio reflections | `reflection_card(name, (w, h), loc, target, strength)` (invisible to the camera) |
 | Output | `render(path)`, `save_blend(path)` |
+| Put an object down on terrain | `place_on_surface(obj, ground, feet, policy)` returns (gap, spread) |
+| **checks.py** all checks, one sheet | `run_checks(parts, out_dir, views, measure_fn, hero)` |
+| **looks.py** realism layer | `roughness_variation(mat)`, `edge_wear(mat, color, radius)`, `carbon_weave()`, `text_decal(text, target, loc, size, facing)`, `sky_world(elev, rot)`, `motion_blur()` |
+| **export.py** | `export_model(path, objs, target='generic'/'unity'/'unreal')` (.glb .fbx .usdc .obj), `verify_export(path, count, dims)` |
+| **animation.py** (only when asked) | `keyframe(obj, path, value, frame)`, `animate_along_path(obj, points, start, end, closed)`, `render_animation(out, start, end, fps)` |
+| **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body) |
+| **environment.py** | `terrain(name, size, height)`, `scatter(surface, obj, density, seed, scale, clear=[(x, y, r)])`, `instance_count(obj)` |
 
 Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scripts/gui/gui.sh`
 (GUI driver), `scripts/add_lesson.py` (learning loop), `templates/build_template.py`.
@@ -121,6 +140,18 @@ Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scri
 - **Matching a reference look:** darken materials and world before touching lights; compare
   after each change. For "A over B" shots, raise and set back.
 
+## Animation: only when the user asks
+
+Stills are the default deliverable. Build animation (keyframes, motion along a path, turntables,
+rendered sequences) only when the user asks for it. When they do, use `animation.py`: it works
+for any object on any path, not one subject. Render a few low-sample frames first.
+
+## Export
+
+When the model must leave Blender, use `export_model` and then `verify_export` (it re-imports
+into an empty scene and checks object count and size). Game engines: `target='unity'` or
+`'unreal'` for FBX axes. Round trip verified for .glb, .fbx, .usdc, .obj.
+
 ## Domains
 
 | Domain | Status | Read |
@@ -128,9 +159,10 @@ Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scri
 | Vehicles, hard-surface bodies | Practiced (25 rounds) | `references/vehicles.md`, `practice/` |
 | Products, props | Partly (3 skill checks) | `references/domains.md`, `examples/product_*.py` |
 | Architecture, interiors | Practiced once (a small house) | `references/domains.md` (verified items marked), `examples/architecture_house.py` |
-| Organic, characters, sculpting | Not practiced | `references/domains.md` (unverified notes) |
-| Animation | Not practiced | `references/domains.md` (unverified notes) |
-| Environments, terrain | Not practiced | `references/domains.md` (unverified notes) |
+| Organic, characters | Practiced once (a skin-modifier creature) | `references/domains.md`, `examples/organic_environment.py` |
+| Animation (only when asked) | Practiced once (path follow, keys, MP4) | `references/domains.md`, `examples/animation_path.py` |
+| Environments, terrain | Practiced once (terrain + scatter) | `references/domains.md`, `examples/organic_environment.py` |
+| Materials, light, export | Practiced (wear, carbon, decals, sky; 4 formats) | `examples/materials_looks.py`, `examples/export_roundtrip.py` |
 | Effects, simulation | Not practiced | `references/domains.md` (unverified notes) |
 
 In an unpracticed domain, test every note before relying on it, and record what held.
@@ -162,6 +194,12 @@ In an unpracticed domain, test every note before relying on it, and record what 
 | `.blend` from bpy 5.x fails in Blender 4.0 | Newer file format | Export GLB (`use_visible=True`); importer needs numpy |
 | Render far brighter than the reference | AgX with strong lights and a light world | Darken materials and world first |
 | `Matrix.Shear` result looks wrong | Axis naming | Write the matrix out explicitly |
+| A subject floats over terrain although "lowest z" checked out | Measured against z = 0, not the ground under it | `place_on_surface`; it reports the spread under the feet (flatten or pick a flatter spot above 5 cm) |
+| Scattered objects grow through the subject | The scatter does not know where the subject stands | `scatter(..., clear=[(x, y, r)])`; count instances inside the zone |
+| Edge wear lightens whole faces | Pointiness is per vertex; large faces interpolate it | `edge_wear` (Bevel-node normal mask, density independent); measure edge vs centre pixels |
+| Physical sky washes the image out | Sky is in physical units | `sky_world` strength about 0.05, no extra sun lamp |
+| Colour-based pixel counts read 0% or the wrong part | AgX tone-maps flat colours, and PNGs are sRGB while materials are linear | Render masks with view transform Standard; convert expected colours to sRGB |
+| An object on a smooth path is off its points; a loop starts mid-way | A NURBS curve runs inside its control points; a closed curve starts where it starts | More points or a POLY path for exact positions; check positions at frames |
 
 ## GUI review (Blender 4.0 on Xvfb)
 
@@ -204,12 +242,16 @@ come from `--factory-startup`, not from the model.
 
 ## Reference files
 
+- `scripts/`: `blendlib.py` (core), `checks.py`, `looks.py`, `export.py`, `animation.py`,
+  `organic.py`, `environment.py`, `qa_mesh.py`, `compare.py`, `add_lesson.py`, `gui/gui.sh`.
 - `references/lessons.md`: the journal; every use adds to it.
 - `references/vehicles.md`: the vehicles domain, proven.
 - `references/domains.md`: starting notes for every other domain, unverified.
 - `references/modeling.md`, `references/materials-lighting.md`: general modelling and look notes.
 - `references/bpy-api.md`: bpy 5.3 facts verified here, cross-version files, unverified 5.x notes.
 - `references/practice-log.md`: the first project, round by round.
-- `examples/`: worked builds outside vehicles (architecture house, product nacelle, kart, boat).
+- `examples/`: worked builds: architecture house, products (nacelle, kart, boat), vehicle coaster,
+  materials and light, export round trip, animation along a path, organic creature with
+  terrain and scatter.
 - `practice/`: the vehicles project's builds, round by round.
 - `references/research.md`: sources, marked as opened or seen only in search snippets.

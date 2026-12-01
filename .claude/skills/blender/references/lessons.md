@@ -50,3 +50,52 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: Measured the centres instead of trusting the eye: aligned within 0.01 m
 - evidence: measure() check on steps centre vs door x passed
 - status: candidate
+
+### 2026-12-01 | skill-upgrade-2026-12 | rendering | Role-map pixel shares read 0%, then wheels 92%
+- symptom: Role-map pixel shares read 0%, then wheels 92%
+- cause: AgX tone-maps flat emission colours; saved PNGs are sRGB while material colours are linear
+- fix: Render masks with view transform Standard and compare against sRGB-converted colours
+- evidence: Coaster role map: 0% for all roles -> wheels 92.6% -> plausible body 55.9%, seats 25.9%, metal 13.3%
+- status: promoted (promoted to: SKILL.md mistakes table; checks.py)
+
+### 2026-12-01 | skill-upgrade-2026-12 | materials | Edge wear lightened the whole face
+- symptom: Edge wear lightened the whole face
+- cause: Pointiness is per vertex; on large faces it is interpolated across the face
+- fix: Bevel-node normal vs true normal mask (density independent)
+- evidence: Face centre (36,72,118) -> (101,114,139) with pointiness; with the bevel mask the centre is unchanged and 820 changed pixels lie only on the cube outline
+- status: promoted (promoted to: SKILL.md mistakes table; looks.edge_wear)
+
+### 2026-12-01 | skill-upgrade-2026-12 | lighting | Physical sky washed the image out
+- symptom: Physical sky washed the image out
+- cause: Sky texture is in physical units
+- fix: sky_world strength 0.05, no extra sun lamp
+- evidence: Mean brightness 0.72 at 0.15 (washed), 0.55 at 0.05 (balanced)
+- status: promoted (promoted to: SKILL.md mistakes table; looks.sky_world default)
+
+### 2026-12-01 | skill-upgrade-2026-12 | environments | Creature floated 0.78 m over terrain though lowest z measured 0.03
+- symptom: Creature floated 0.78 m over terrain though lowest z measured 0.03
+- cause: Measured against z = 0, not the ground under it
+- fix: place_on_surface (ground height under the feet, reports the spread); choose a flatter spot
+- evidence: Gap 0.779 m closed; flattest of 8 spots spread 0.024 m; shadow meets the paws in the render
+- status: promoted (promoted to: SKILL.md mistakes table; blendlib.place_on_surface)
+
+### 2026-12-01 | skill-upgrade-2026-12 | environments | A scattered rock grew through the creature
+- symptom: A scattered rock grew through the creature
+- cause: Scatter placed points where the subject stands
+- fix: scatter(..., clear=[(x, y, r)]) deletes points in the zone
+- evidence: Rocks within 1.2 m of the subject: 0 of 147
+- status: promoted (promoted to: SKILL.md mistakes table; environment.scatter)
+
+### 2026-12-01 | skill-upgrade-2026-12 | animation | Object on a smooth loop ran at radius 2.87 instead of 3.0 and started 
+- symptom: Object on a smooth loop ran at radius 2.87 instead of 3.0 and started mid-loop
+- cause: A NURBS curve runs inside its control points; a closed curve has its own start
+- fix: More points or a POLY path for exact positions; check positions at frames
+- evidence: Positions measured at frames 1, 7, 13, 19: radius 2.86-2.87, tangent alignment ok
+- status: promoted (promoted to: SKILL.md mistakes table; domains.md animation)
+
+### 2026-12-01 | skill-upgrade-2026-12 | general | With vs without the skill, same coaster brief, one pass each
+- symptom: With vs without the skill, same coaster brief, one pass each
+- cause: Comparison run
+- fix: Keep as a benchmark: re-run both after big skill changes
+- evidence: Without: boxes, a sphere nose, seats on a closed lid, a straight bar through the seats, car wheels. With: one lofted body and nose, opening with dark interior, U bars, measured road/guide/upstop wheels, studio light
+- status: project

@@ -10,6 +10,8 @@ What is already wired in, so every project follows the skill's loop:
   - --gloss swaps every painted surface to a glossy test material
   - named camera views (hero plus close-ups); add one per zone you detail
   - a .blend and a GLB (for GUI review) saved next to the render
+  - --check runs every check at once (QA, measure, views, glossy, silhouette, role map with
+    visual weight, a close-up per role) and writes OUT/check/contact_sheet.png
 """
 import math
 import os
@@ -27,6 +29,7 @@ OUT = ARGS[0] if ARGS else os.path.dirname(os.path.abspath(__file__))
 FINAL = "--final" in sys.argv
 GLOSS = "--gloss" in sys.argv
 VIEW = sys.argv[sys.argv.index("--view") + 1] if "--view" in sys.argv else "hero"
+CHECK = "--check" in sys.argv
 
 # 1. Reference in numbers: write the real dimensions here before modelling.
 DIMS = {"length": 1.0, "width": 0.5, "height": 0.4}
@@ -76,6 +79,10 @@ def main():
     world_color((0.03, 0.03, 0.035), 1.0)
     reflection_card("CardTop", (4, 1.5), (0, 0, 3.0), target=(0, 0, 0))
 
+    if CHECK:                       # the whole check suite, one contact sheet
+        from checks import run_checks
+        run_checks(parts, os.path.join(OUT, "check"), VIEWS, measure_fn=measure)
+        return
     report(bpy.context.scene.objects)
     fails = measure(parts)
     print("[measure]", "PASS" if not fails else "FAIL: " + "; ".join(fails))
