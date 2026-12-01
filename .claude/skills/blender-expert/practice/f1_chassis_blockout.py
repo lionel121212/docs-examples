@@ -74,7 +74,9 @@ SIDEPOD_TOP = [(-2.4, 0.56), (-1.6, 0.58), (-0.4, 0.52), (0.4, 0.40), (0.75, 0.3
 
 def _sidepod_weight(z, pod_top):
     """1 below the sidepod's top edge, fading to 0 just above it (smooth)."""
-    lo, hi = pod_top - 0.10, pod_top + 0.04
+    # A wide transition: at 0.14 m (top - 0.10 .. top + 0.04) the gloss test
+    # showed dents where the lobe met the tub. 0.26 m blends it out.
+    lo, hi = pod_top - 0.18, pod_top + 0.08
     if z <= lo:
         return 1.0
     if z >= hi:
@@ -100,7 +102,7 @@ def monocoque():
         extra = smooth_curve(x, SIDEPOD_EXTRA)
         pod_top = smooth_curve(x, SIDEPOD_TOP)
         pts = []
-        for y, z in _superellipse(hw, b, t, n=40):
+        for y, z in _superellipse(hw, b, t, n=56):
             w = _sidepod_weight(z, pod_top)
             pts.append((y + math.copysign(extra * w, y) if abs(y) > 1e-6 else y, z))
         stations.append((x, pts))

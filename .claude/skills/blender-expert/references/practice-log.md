@@ -156,3 +156,8 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Ran on the first try: QA 0 warnings (cards skipped and listed), smooth gloss, rims visible.
 - Gap found and added to the mistakes table: the spoiler floated with no struts. QA cannot catch that.
 - Script kept outside the repo: `/root/blender-skill-work/exp/skill_test_kart.py`.
+
+## 23. Sidepod blend dents (done)
+- The final studio frame showed dents in the F1 reflections where the sidepod lobe met the tub. The weight fade was only 0.14 m tall, with 40 points per loop.
+- Fix: a 0.26 m fade (top - 0.18 .. top + 0.08) and 56 points per loop. The gloss test shows one continuous reflection from the tub into the sidepod.
+- Regression: all 9 older practice builds pass QA after the round 20-22 changes.
