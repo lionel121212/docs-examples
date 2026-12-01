@@ -1,7 +1,10 @@
 """Side-by-side comparison of a render against a reference image.
 
 Usage:
-    /root/.venvs/bpy/bin/python compare.py RENDER REFERENCE OUT.png [--size 960x540]
+    /root/.venvs/bpy/bin/python compare.py RENDER REFERENCE OUT.png [--size 960x540] [--crop x0,y0,x1,y1]
+
+--crop: render the reference's full frame (same aspect, any size), then compare only a box
+of it (pixels of the reference frame), e.g. the subject without the app UI around it.
 
 Writes OUT.png with the render on the left and the reference on the right,
 and prints simple numbers:
@@ -41,8 +44,16 @@ def main():
     w, h = 960, 540
     if "--size" in args:
         w, h = map(int, args[args.index("--size") + 1].split("x"))
-    a = load(render_path, (w, h))
-    b = load(ref_path, (w, h))
+    if "--crop" in args:            # same box cut from both FULL frames (render resized to ref)
+        x0, y0, x1, y1 = map(int, args[args.index("--crop") + 1].split(","))
+        ref_full = Image.open(ref_path).convert("RGB")
+        ren_full = Image.open(render_path).convert("RGB").resize(ref_full.size, Image.LANCZOS)
+        crop = lambda im: np.asarray(im.crop((x0, y0, x1, y1)).resize((w, h), Image.LANCZOS)
+                                     ).astype(np.float32) / 255.0
+        a, b = crop(ren_full), crop(ref_full)
+    else:
+        a = load(render_path, (w, h))
+        b = load(ref_path, (w, h))
 
     mad = float(np.mean(np.abs(a - b)))
     sa, sb = silhouette(a), silhouette(b)

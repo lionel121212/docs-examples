@@ -139,3 +139,63 @@ def motion_blur(on=True, shutter=0.5):
     r = bpy.context.scene.render
     r.use_motion_blur = on
     r.motion_blur_shutter = shutter
+
+
+def projected_livery(mat, side_image, top_image=None, x_range=(-3, 3), z_range=(0, 1),
+                     y_range=(-1, 1), top_from=0.55, top_to=0.8):
+    """Paint a livery (stripes, logos, numbers) onto a body without UVs.
+
+    side_image is projected along Y (u = x, v = z in object space), top_image along Z
+    (u = x, v = y); they are mixed by how much the surface faces up (|normal.z| from
+    top_from to top_to). Draw the images in metres with PIL: u = (x - x0) / (x1 - x0).
+    The object must not be rotated (object space = world axes). Both sides of the body
+    get the same side image, so lettering reads mirrored on the +Y side.
+    Returns the colour node (for further mixing).
+    """
+    nt = mat.node_tree
+    n, L = nt.nodes, nt.links.new
+    tc = n.new("ShaderNodeTexCoord")
+    sep = n.new("ShaderNodeSeparateXYZ")
+    L(tc.outputs["Object"], sep.inputs["Vector"])
+
+    def lin(src, lo, hi):
+        m = n.new("ShaderNodeMath")
+        m.operation = 'MULTIPLY_ADD'
+        L(src, m.inputs[0])
+        m.inputs[1].default_value = 1.0 / (hi - lo)
+        m.inputs[2].default_value = -lo / (hi - lo)
+        return m.outputs[0]
+
+    def tex(path, u, v):
+        c = n.new("ShaderNodeCombineXYZ")
+        L(u, c.inputs["X"])
+        L(v, c.inputs["Y"])
+        t = n.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(path, check_existing=True)
+        t.extension = 'EXTEND'
+        t.interpolation = 'Cubic'
+        L(c.outputs["Vector"], t.inputs["Vector"])
+        return t.outputs["Color"]
+
+    u = lin(sep.outputs["X"], *x_range)
+    col = tex(side_image, u, lin(sep.outputs["Z"], *z_range))
+    if top_image:
+        top = tex(top_image, u, lin(sep.outputs["Y"], *y_range))
+        geo = n.new("ShaderNodeNewGeometry")
+        sn = n.new("ShaderNodeSeparateXYZ")
+        L(geo.outputs["Normal"], sn.inputs["Vector"])
+        ab = n.new("ShaderNodeMath")
+        ab.operation = 'ABSOLUTE'
+        L(sn.outputs["Z"], ab.inputs[0])
+        mr = n.new("ShaderNodeMapRange")
+        mr.inputs["From Min"].default_value = top_from
+        mr.inputs["From Max"].default_value = top_to
+        L(ab.outputs[0], mr.inputs["Value"])
+        mix = n.new("ShaderNodeMix")
+        mix.data_type = 'RGBA'
+        L(mr.outputs["Result"], mix.inputs["Factor"])
+        L(col, mix.inputs[6])
+        L(top, mix.inputs[7])
+        col = mix.outputs[2]
+    L(col, _bsdf(mat).inputs["Base Color"])
+    return col

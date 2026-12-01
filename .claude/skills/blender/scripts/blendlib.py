@@ -559,3 +559,51 @@ def place_on_surface(obj, ground, feet=None, policy='mean'):
         print(f"[place] WARN {obj.name}: ground under the feet varies by {spread:.3f} m; "
               "flatten the ground there or pose the legs")
     return gap, spread
+
+
+# ------------------------------------------------------------- general lofts
+
+def loft_rings(name, rings, closed_rings=True, cap=True):
+    """Loft through rings of 3D points, any orientation (wings, blades, handles, pipes).
+
+    rings: list of point lists, all the same length. closed_rings=False builds an open
+    strip (a sheet). loft_sections is the special case of loops in YZ along X; this one
+    takes any 3D points, e.g. airfoil sections in XZ stacked along Y for a wing.
+    """
+    def build(bm):
+        vs = [[bm.verts.new(p) for p in r] for r in rings]
+        n = len(rings[0])
+        for a, b in zip(vs[:-1], vs[1:]):
+            for i in range(n if closed_rings else n - 1):
+                j = (i + 1) % n
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+        if cap and closed_rings:
+            bm.faces.new(vs[0][::-1])
+            bm.faces.new(vs[-1])
+    return from_bmesh(name, build)
+
+
+def revolve(name, profile, segments=64, axis='Y', location=(0, 0, 0)):
+    """Lathe: spin a profile of (radius, height) points around an axis (tyres, rims,
+    bottles, lamps, knobs). The profile is open; the first and last points close the
+    shape through the axis only if their radius is 0. Origin on the axis at location."""
+    def build(bm):
+        a = {'X': 0, 'Y': 1, 'Z': 2}[axis]
+        def pt(r, h, ang):
+            c, s = math.cos(ang), math.sin(ang)
+            if a == 1:
+                return (r * c, h, r * s)
+            if a == 0:
+                return (h, r * c, r * s)
+            return (r * c, r * s, h)
+        rings = [[bm.verts.new(pt(r, h, 2 * math.pi * k / segments)) for (r, h) in profile]
+                 for k in range(segments)]
+        m = len(profile)
+        for k in range(segments):
+            A, B = rings[k], rings[(k + 1) % segments]
+            for i in range(m - 1):
+                bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-6)
+    obj = from_bmesh(name, build)
+    obj.location = location
+    return obj
