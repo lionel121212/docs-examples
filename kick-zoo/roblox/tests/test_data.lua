@@ -29,8 +29,11 @@ end
 -- kick pads, balls and the power kick clip
 check(#Config.PADS >= 4, "need several kick pads for multiplayer")
 check(#Config.PADS == #Config.BASES, "one kick pad per base")
-check(Config.padAt(Vector3.new(Config.BASES[4].x, 3, Config.BASE_Z + 6)) == 4, "standing on base 4's pad")
-check(Config.padAt(Vector3.new(0, 3, Config.BASE_Z + 6)) == nil, "between bases is not a pad")
+check(Config.padAt(Vector3.new(Config.PADS[4].X, 3, Config.PADS[4].Z)) == 4, "standing on pad 4 in the kick zone")
+check(Config.padAt(Vector3.new(Config.BASES[4].x, 3, Config.BASE_Z + 6)) == nil, "the old pad spot at a base is not a pad any more")
+for i, p in ipairs(Config.PADS) do
+	check(math.abs(p.X) < Config.KICK_ZONE.halfX - 3 and p.Z > Config.KICK_ZONE.minZ and p.Z < Config.KICK_ZONE.maxZ, "pad " .. i .. " is inside the kick zone")
+end
 check(Config.padAt(Vector3.new(25, 3, 30)) == nil, "far from pads")
 for i, b in ipairs(Config.BASES) do
 	check(math.abs(b.x) + Config.BASE_WIDTH / 2 <= Config.FIELD_WIDTH / 2, "base " .. i .. " kicks into the field")
