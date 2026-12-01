@@ -109,3 +109,5 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Bug found: `Matrix.Shear('XZ', ...)` did not lean the spoke along Y (QA showed the spoke set only 9 mm deep). An explicit matrix with y += lean * z fixed it (59 mm deep).
 - The object origin of the spoke stays on the axle, so rotating about it sweeps the spoke around the wheel. That is the condition that makes the Array rotation work.
 - The hero scene (`merge_final.py`) now uses the wire wheels.
+- Final hero frames with wire wheels: clay and studio, 256 samples. Clay vs reel: mean abs diff 0.172 (unchanged: the wheels are small in the frame).
+- Remaining reflection unevenness on the F1 sits where the sidepods intersect the monocoque and around the cockpit cut, not on the open body (the isolated monocoque test is clean). Next fix: blend the sidepods into the body (one loft or a boolean union with a bevel), not two overlapping solids.
