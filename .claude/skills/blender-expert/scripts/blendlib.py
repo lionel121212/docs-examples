@@ -1,0 +1,276 @@
+"""Helpers for building Blender scenes headlessly with bpy.
+
+Import from a build script:
+    import sys; sys.path.insert(0, "/home/user/docs-examples/.claude/skills/blender-expert/scripts")
+    from blendlib import *
+
+Everything here works without a GUI. Units are meters. Angles are radians
+unless a function says otherwise.
+"""
+import math
+
+import bpy
+import bmesh
+from mathutils import Vector
+
+
+# ---------------------------------------------------------------- scene setup
+
+def new_scene(unit_scale=1.0):
+    """Empty scene in meters, Cycles on CPU, AgX view transform."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = 'METRIC'
+    scene.unit_settings.scale_length = unit_scale
+    scene.render.engine = 'CYCLES'
+    scene.cycles.device = 'CPU'
+    scene.cycles.samples = 64
+    scene.cycles.use_denoising = True
+    scene.view_settings.view_transform = 'AgX'
+    scene.view_settings.look = 'AgX - Medium High Contrast'
+    scene.render.image_settings.file_format = 'PNG'
+    scene.render.image_settings.color_mode = 'RGBA'
+    return scene
+
+
+def set_render(width=1280, height=720, samples=64, out=None, preview=False):
+    s = bpy.context.scene
+    s.render.resolution_x = width
+    s.render.resolution_y = height
+    s.render.resolution_percentage = 100
+    s.cycles.samples = 16 if preview else samples
+    if out:
+        s.render.filepath = out
+    return s
+
+
+# --------------------------------------------------------------- primitives
+
+def clear_selection():
+    bpy.ops.object.select_all(action='DESELECT')
+
+
+def active(obj):
+    clear_selection()
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    return obj
+
+
+def box(name, size, location=(0, 0, 0)):
+    """Cuboid with given (x, y, z) size in meters."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = Vector(size)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return obj
+
+
+def apply_transforms(obj, location=False, rotation=True, scale=True):
+    """Bake rotation and scale into the mesh. Do this after placing a primitive."""
+    active(obj)
+    bpy.ops.object.transform_apply(location=location, rotation=rotation, scale=scale)
+    return obj
+
+
+def cylinder(name, radius, depth, location=(0, 0, 0), rotation=(0, 0, 0), vertices=32):
+    """Cylinder with its rotation baked in (so QA stays clean)."""
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=vertices, radius=radius, depth=depth,
+        location=location, rotation=rotation)
+    obj = bpy.context.object
+    obj.name = name
+    if any(abs(r) > 1e-6 for r in rotation):
+        apply_transforms(obj)
+    return obj
+
+
+def from_bmesh(name, build_fn):
+    """Build a mesh with bmesh. build_fn(bm) fills the BMesh."""
+    mesh = bpy.data.meshes.new(name)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bm = bmesh.new()
+    build_fn(bm)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    return obj
+
+
+def loft_sections(name, sections):
+    """Smooth surface through cross-sections.
+
+    sections: list of (x, [(y, z), ...]) closed loops in the YZ plane,
+    each loop with the same number of points. Good for car bodies and
+    fuselages: model the profiles, then loft them.
+    """
+    def build(bm):
+        rings = []
+        for x, pts in sections:
+            rings.append([bm.verts.new((x, y, z)) for y, z in pts])
+        n = len(sections[0][1])
+        for a, b in zip(rings[:-1], rings[1:]):
+            for i in range(n):
+                j = (i + 1) % n
+                bm.faces.new((a[i], a[j], b[j], b[i]))
+        bm.faces.new(rings[0][::-1])
+        bm.faces.new(rings[-1])
+    return from_bmesh(name, build)
+
+
+# ---------------------------------------------------------------- modifiers
+
+def add_mod(obj, mod_type, name=None, **props):
+    """Add a modifier and set its properties. Returns the modifier."""
+    mod = obj.modifiers.new(name or mod_type.title(), mod_type)
+    for key, value in props.items():
+        setattr(mod, key, value)
+    return mod
+
+
+def bevel(obj, width=0.004, segments=3, limit_angle=math.radians(30), harden=True):
+    """Hard-surface bevel. Limit by angle; harden normals for clean shading."""
+    mod = add_mod(obj, 'BEVEL', 'Bevel', width=width, segments=segments,
+                  limit_method='ANGLE', angle_limit=limit_angle,
+                  harden_normals=harden)
+    return mod
+
+
+def mirror(obj, axis='X', clip=True, merge=0.0005):
+    mod = add_mod(obj, 'MIRROR', 'Mirror', use_clip=clip, merge_threshold=merge)
+    mod.use_axis[0] = axis == 'X'
+    mod.use_axis[1] = axis == 'Y'
+    mod.use_axis[2] = axis == 'Z'
+    return mod
+
+
+def subsurf(obj, levels=1, render_levels=2):
+    return add_mod(obj, 'SUBSURF', 'Subdivision', levels=levels,
+                   render_levels=render_levels)
+
+
+def boolean(obj, other, op='DIFFERENCE', solver='EXACT'):
+    mod = add_mod(obj, 'BOOLEAN', 'Boolean', operation=op, solver=solver,
+                  object=other)
+    return mod
+
+
+def apply_all_modifiers(obj):
+    """Apply modifiers in stack order. Use only when the stack is final."""
+    active(obj)
+    for mod in list(obj.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def smooth(obj, auto_angle=math.radians(30)):
+    """Shade smooth with auto-smooth by angle (Blender 4.1+ API)."""
+    active(obj)
+    bpy.ops.object.shade_smooth(keep_sharp_edges=True)
+    try:
+        bpy.ops.object.shade_auto_smooth(angle=auto_angle)
+    except (AttributeError, RuntimeError):
+        pass
+
+
+# ----------------------------------------------------------------- materials
+
+def material(name, color=(0.8, 0.8, 0.8, 1), metallic=0.0, roughness=0.5,
+             coat=0.0, coat_roughness=0.03, emission=None, emission_strength=0.0,
+             transmission=0.0, ior=1.45):
+    """Principled BSDF material. Values are linear RGB (0..1)."""
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    _set_input(bsdf, "Base Color", color)
+    _set_input(bsdf, "Metallic", metallic)
+    _set_input(bsdf, "Roughness", roughness)
+    _set_input(bsdf, "Coat Weight", coat)
+    _set_input(bsdf, "Coat Roughness", coat_roughness)
+    _set_input(bsdf, "Transmission Weight", transmission)
+    _set_input(bsdf, "IOR", ior)
+    if emission is not None:
+        _set_input(bsdf, "Emission Color", emission)
+        _set_input(bsdf, "Emission Strength", emission_strength)
+    return mat
+
+
+def _set_input(node, name, value):
+    if name in node.inputs:
+        node.inputs[name].default_value = value
+    else:
+        print(f"[blendlib] input '{name}' not found on {node.name}; skipped")
+
+
+def assign(obj, mat):
+    if obj.data.materials:
+        obj.data.materials[0] = mat
+    else:
+        obj.data.materials.append(mat)
+
+
+# ------------------------------------------------------------ lights & camera
+
+def three_point(key=800, fill=200, rim=600, target=(0, 0, 0), size=3.0):
+    """Area-light three-point rig. Strengths in watts."""
+    def area(name, loc, power):
+        bpy.ops.object.light_add(type='AREA', location=loc)
+        light = bpy.context.object
+        light.name = name
+        light.data.energy = power
+        light.data.size = size
+        aim(light, target)
+        return light
+    area("Key", (4, -4, 4), key)
+    area("Fill", (-4, -3, 2), fill).data.size = size * 2
+    area("Rim", (0, 5, 3), rim)
+
+
+def world_color(color=(0.05, 0.05, 0.06), strength=1.0):
+    world = bpy.context.scene.world or bpy.data.worlds.new("World")
+    bpy.context.scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (*color, 1)
+    bg.inputs["Strength"].default_value = strength
+    return world
+
+
+def camera(location, target=(0, 0, 0), focal_mm=50, sensor_mm=36, dof_distance=None, fstop=None):
+    bpy.ops.object.camera_add(location=location)
+    cam = bpy.context.object
+    cam.name = "Camera"
+    cam.data.lens = focal_mm
+    cam.data.sensor_width = sensor_mm
+    aim(cam, target)
+    bpy.context.scene.camera = cam
+    if dof_distance is not None:
+        cam.data.dof.use_dof = True
+        cam.data.dof.focus_distance = dof_distance
+        cam.data.dof.aperture_fstop = fstop or 4.0
+    return cam
+
+
+def aim(obj, target):
+    """Point -Z (lights/cameras) or the best axis of obj at target."""
+    direction = Vector(target) - obj.location
+    obj.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+
+
+# -------------------------------------------------------------------- output
+
+def render(path, out_dir=None):
+    scene = bpy.context.scene
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print("RENDER_OK", path)
+    return path
+
+
+def save_blend(path):
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    print("SAVED", path)
+    return path

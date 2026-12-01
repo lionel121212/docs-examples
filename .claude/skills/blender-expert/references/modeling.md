@@ -1,0 +1,54 @@
+# Modeling (hard-surface and vehicles)
+
+## Order of work
+1. Proportions from three orthographic views (front, side, top), in meters.
+2. Blockout: boxes and lofts for mass. No detail yet.
+3. Silhouette check at 35-85 mm, from the camera angle of the final shot.
+4. Splits and panel lines (booleans or edge loops).
+5. Bevels, then smoothing, then small parts (lamps, grille, wheels).
+
+## Lofts (bodies)
+- Model cross-sections as closed loops at increasing X. Use the same number of points per loop, and place points where the curvature changes (more near the wheel arches and the nose).
+- `blendlib.loft_sections` connects loops with quads and caps both ends.
+- A full loop is already symmetric. Do not add a Mirror on top of it.
+- For a half-loop (only y >= 0), use Mirror on Y with the mirror plane at y = 0 and clip on.
+
+## Booleans
+- Use EXACT for final geometry, FAST only for previews.
+- Apply the boolean immediately after the cut. A stack of unapplied booleans breaks when the base changes.
+- Cut with a slightly larger cutter (0.5–1 mm bigger) to avoid coplanar faces.
+
+## Bevels
+- Limit by angle, 30 degrees. Limit by weight only when you mark edges with a bevel weight deliberately.
+- Width 2–5 mm for car panels, 0.5–1 mm for trim, 0.1 mm for screws and small details.
+- Segments 3 for panels, 1–2 for trim.
+
+## Subdivision
+- Subdivision is for organic shapes (tires, seats, some body surfaces). On hard-surface work, use bevels and keep the base mesh clean.
+- Level 1 in the viewport, 2 for render, unless the shot is close and needs more.
+
+## Wheels and tires
+- A tire is a torus or a loft of a circle profile, then a subsurf pass.
+- A rim is a disk with a spoke pattern from an array modifier and a circle.
+- Set the wheel center to the hub so rotation is clean. Use the origin, not the geometry center.
+
+## Topology checklist
+- Quads on curved surfaces. Triangles only where they are invisible.
+- Edge loops at every crease that the bevel will not cover.
+- No overlapping duplicate geometry.
+- No loose verts or zero-area faces (qa_mesh checks this).
+
+## Roadster (classic) specifics
+- Long hood, short cabin, cycle fenders that stand off the body, exposed headlamps on the front, a tall narrow grille with vertical bars, and a spare wheel or tail bulge at the back.
+- Proportions: hood about 45% of the length, cabin about 25%, tail about 30%.
+
+## Open-wheel F1 specifics
+- Front wing: a narrow main plane with two or three flaps, endplates, and a nose.
+- Rear wing: a tall plane with a DRS slot, endplates, and a small beam wing.
+- Sidepods: slim, with an undercut inlet. Monocoque in the middle. Four wheels with a visible suspension pushrod.
+- Dimensions: wheelbase about 3.6 m, track about 1.8 m, height about 0.95 m.
+
+## Merge (the reel's idea)
+- Build the roadster as a separate object, then the F1 chassis.
+- The merge is a cross-section blend. Loft from the roadster body's rear loop to the F1 chassis's front loop, or use a Shrinkwrap on a copy of the body to wrap the chassis.
+- Keep the two as separate objects until the final QA, so each can be checked.
