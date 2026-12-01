@@ -541,14 +541,14 @@ do
 
 	-- a slowly turning 3D toy egg in a little viewport
 	local spin = {}
-	local function eggView(parent, props, stand)
+	local function eggView(parent, props, stand, ca, cb)
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
 		vp.Ambient = Color3.fromRGB(235, 225, 245)
 		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(150, 90, 255), Color3.fromRGB(255, 215, 70), stand and 0.3 or 0.5)
+		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(150, 90, 255), cb or Color3.fromRGB(255, 215, 70), stand and 0.3 or 0.5)
 		if stand then
 			-- a round stand with a glowing ring
 			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.7, 4.6, 4.6), CFrame = CFrame.new(0, -2.45, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 40, 130), Parent = vp })
@@ -734,7 +734,13 @@ do
 					label({ Text = it.tag, Font = TITLE, Size = UDim2.new(1, -8, 1, -6), Position = UDim2.fromOffset(4, 3), StrokeT = 2, ZIndex = 16, Parent = t })
 				end
 				rays(card, WHITE, 12)
-				label({ Text = it.icon, Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 28), StrokeT = 0, ZIndex = 14, Parent = card })
+				if it.egg then
+					local EGGC = { rare = { Color3.fromRGB(70, 170, 255), Color3.fromRGB(255, 255, 255) }, secret = { Color3.fromRGB(120, 40, 200), Color3.fromRGB(80, 255, 220) }, giant = { Color3.fromRGB(255, 120, 20), Color3.fromRGB(255, 240, 90) } }
+					local ec = EGGC[it.egg] or EGGC.rare
+					eggView(card, { Size = UDim2.fromOffset(110, 110), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 20), ZIndex = 14 }, false, ec[1], ec[2])
+				else
+					label({ Text = it.icon, Size = UDim2.fromOffset(96, 96), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 28), StrokeT = 0, ZIndex = 14, Parent = card })
+				end
 				label({ Text = it.name, Font = TITLE, Size = UDim2.new(1, -10, 0, 24), Position = UDim2.fromOffset(5, 132), StrokeT = 3, ZIndex = 14, Parent = card })
 				local info = it.desc
 				if it.cash then
