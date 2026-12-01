@@ -40,7 +40,7 @@ Blender 4.0.2 from apt runs on a virtual display, so you can work in its real in
 ## The loop (do not skip steps)
 
 1. **Reference first.** Write down the target in numbers: real-world length, width, height, wheelbase, track, and the key proportions. Extract reference frames and look at them before modeling. The only reference we have is the reel in `/tmp/claude-0/-home-user-docs-examples/f13d1be3-1b99-55fb-985c-bf7d2c960039/scratchpad/frames/`. Its frames are 720 px and show finished renders, not modeling steps.
-2. **Blockout in meters.** Build big masses first (boxes, lofts, cylinders). Check proportions from three orthographic views before any detail.
+2. **Blockout in meters.** For vehicle bodies, prefer a guide mesh with Shrinkwrap (`blendlib.shrinkwrap_to`) over freehand lofts once the silhouette is right. Build big masses first (boxes, lofts, cylinders). Check proportions from three orthographic views before any detail.
 3. **Topology.** Hard surfaces get clean quads, supporting edge loops at every crease, and a bevel instead of hand-made chamfers. Keep n-gons on flat, unsubdivided faces only.
 4. **Non-destructive stack.** Mirror, then Bevel, then Weighted Normal or harden normals, then Subdivision last. Apply modifiers only when the stack is final.
 5. **QA.** Run `qa_mesh.report(...)`. Fix every WARN before rendering.
@@ -69,6 +69,11 @@ Stop only when the render looks right at the reel's framing and the QA report is
 - `references/materials-lighting.md`: Principled values, studio lighting, render settings, composition.
 - `references/bpy-api.md`: bpy 5.x gotchas and what was verified in this environment.
 - `references/practice-log.md`: what each practice build taught, with the compare numbers.
+- `references/research.md`: sources, and which were opened versus seen only in search snippets.
+
+Headless rules: render with Cycles CPU in `blender -b` or bpy. Eevee needs OpenGL, so it fails headless. Wrap in `xvfb-run` only when Blender insists on a display. Use the GUI for review and manual fixes only.
+
+5.x API facts are not verified yet (the official docs were blocked). Check every name by running it before relying on it.
 
 ## Practice builds
 
