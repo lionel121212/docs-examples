@@ -236,59 +236,57 @@ function BlockRig.stepAll(dt)
 	end
 end
 
--- A toy egg made of stacked round bricks with glowing spots. Returns a Model
--- centered on cf (about 4 studs tall). colors: a (shell), b (spots)
-function BlockRig.egg(parent, cf, a, b)
+-- A voxel egg made of little cubes with a zigzag band and glowing gems.
+-- Returns a Model centered on cf (about 4 studs tall). a = shell, b = band, step = cube size
+function BlockRig.egg(parent, cf, a, b, step)
+	local v = step or 0.32
 	local model = Instance.new("Model")
 	model.Name = "Egg"
-	local H, R = 4, 1.45
-	local layers = 14
-	for i = 0, layers - 1 do
-		local y0 = i / layers
-		local y = (i + 0.5) / layers
-		-- egg profile: wider below the middle, narrow at the top
-		local t = y * 2 - 1
-		local r = R * math.sqrt(math.max(0, 1 - t * t)) * (1 - 0.18 * t)
-		r = math.max(r, 0.25)
-		local part = Instance.new("Part")
-		part.Shape = Enum.PartType.Cylinder
-		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-		part.Size = Vector3.new(H / layers + 0.02, r * 2, r * 2)
-		part.CFrame = cf * CFrame.new(0, y0 * H + H / layers / 2 - H / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		-- shell: soft stripes, lighter towards the top
-		local c = a:Lerp(Color3.fromRGB(255, 150, 230), y * 0.6)
-		if i % 3 == 1 then
-			c = c:Lerp(Color3.new(1, 1, 1), 0.25)
+	local H, R = 4, 1.5
+	local function radius(y) -- y from -H/2 to H/2
+		local t = y / (H / 2)
+		if t <= -1 or t >= 1 then
+			return 0
 		end
-		part.Color = c
-		part.Material = Enum.Material.SmoothPlastic
-		part.Parent = model
+		return R * math.sqrt(1 - t * t) * (1 - 0.2 * t)
 	end
-	-- spots: little glowing round bricks stuck on the shell
-	local spots = { { 0.3, 0 }, { 0.55, 1.3 }, { 0.45, 2.6 }, { 0.72, 3.9 }, { 0.25, 4.9 }, { 0.62, 5.6 }, { 0.85, 0.7 } }
-	for _, sp in ipairs(spots) do
-		local y, ang = sp[1], sp[2]
-		local t = y * 2 - 1
-		local r = R * math.sqrt(math.max(0, 1 - t * t)) * (1 - 0.18 * t)
-		local dot = Instance.new("Part")
-		dot.Shape = Enum.PartType.Ball
-		dot.Anchored, dot.CanCollide, dot.CanQuery, dot.CanTouch = true, false, false, false
-		local d = 0.55 + 0.2 * ((ang * 7) % 1)
-		dot.Size = Vector3.new(d, d, d)
-		dot.CFrame = cf * CFrame.new(math.cos(ang) * (r - 0.12), y * H - H / 2, math.sin(ang) * (r - 0.12))
-		dot.Color = b
-		dot.Material = Enum.Material.Neon
-		dot.Parent = model
+	local function inside(x, y, z)
+		local r = radius(y)
+		return x * x + z * z <= r * r
 	end
-	-- a little stud on top
-	local top = Instance.new("Part")
-	top.Shape = Enum.PartType.Cylinder
-	top.Anchored, top.CanCollide, top.CanQuery, top.CanTouch = true, false, false, false
-	top.Size = Vector3.new(0.25, 0.6, 0.6)
-	top.CFrame = cf * CFrame.new(0, H / 2 + 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2)
-	top.Color = b
-	top.Material = Enum.Material.Neon
-	top.Parent = model
+	local n = math.ceil(R / v) + 1
+	local ny = math.ceil(H / 2 / v) + 1
+	for iy = -ny, ny do
+		local y = iy * v
+		for ix = -n, n do
+			for iz = -n, n do
+				local x, z = ix * v, iz * v
+				if inside(x, y, z) and not (inside(x + v, y, z) and inside(x - v, y, z) and inside(x, y + v, z) and inside(x, y - v, z) and inside(x, y, z + v) and inside(x, y, z - v)) then
+					local ang = math.atan2(z, x)
+					local band = math.abs(y - 0.25 - 0.32 * math.sin(ang * 4)) < 0.3
+					local hash = math.floor((math.abs(math.sin(ix * 12.9898 + iy * 78.233 + iz * 37.719)) * 43758.5453) % 1 * 100)
+					local c = a:Lerp(Color3.fromRGB(255, 170, 235), math.clamp((y + 2) / 4, 0, 1) * 0.55)
+					local neon = false
+					if band then
+						c = b
+					elseif hash < 4 and y < 1.4 then
+						c, neon = Color3.fromRGB(120, 240, 255), true
+					elseif hash < 22 then
+						c = c:Lerp(Color3.new(1, 1, 1), 0.18)
+					elseif hash > 85 then
+						c = c:Lerp(Color3.new(0, 0, 0), 0.12)
+					end
+					local part = Instance.new("Part")
+					part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+					part.Size = Vector3.new(v, v, v)
+					part.CFrame = cf * CFrame.new(x, y, z)
+					part.Color = c
+					part.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
+					part.Parent = model
+				end
+			end
+		end
+	end
 	model.WorldPivot = cf
 	model.Parent = parent
 	return model
