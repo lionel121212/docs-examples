@@ -64,10 +64,10 @@ TUB_HW = [(NOSE, .07), (-2.6, .10), (-1.8, .15), (-1.2, .22), (-0.75, .29), (-0.
 TUB_BOT = [(NOSE, .10), (-2.6, .12), (-1.8, .15), (-1.25, .12), (-0.8, .08), (TAIL, .08)]
 TUB_TOP = [(NOSE, .23), (-2.9, .35), (-2.64, .44), (-2.39, .52), (-1.5, .69), (-1.0, .76),
            (-0.8, .79), (-0.35, .80), (0.4, .76), (1.0, .66), (1.6, .57), (2.0, .49), (TAIL, .42)]
-SPINE_HW = [(-0.45, 0.0), (-0.25, .11), (0.05, .14), (0.6, .14), (1.2, .12), (1.8, .08),
-            (2.25, 0.0)]
-SPINE_TOP = [(-0.45, .76), (-0.2, 1.0), (0.1, 1.11), (0.4, 1.10), (0.9, 1.05), (1.4, .97),
-             (1.75, .86), (2.05, .70), (2.25, .58)]
+SPINE_HW = [(-0.45, 0.0), (-0.25, .11), (0.05, .14), (0.6, .14), (1.2, .12), (1.65, .09),
+            (1.8, .07), (2.25, 0.0)]
+SPINE_TOP = [(-0.45, .76), (-0.2, 1.0), (0.1, 1.11), (0.4, 1.10), (0.9, 1.05), (1.4, .99),
+             (1.62, .95), (1.74, .74), (2.05, .62), (2.25, .56)]
 POD_HW = [(-0.80, 0.0), (-0.62, .50), (-0.35, .66), (0.2, .70), (0.7, .62), (1.1, .46),
           (1.45, .30), (1.75, 0.0)]
 POD_TOP = [(-0.8, .66), (-0.45, .76), (-0.2, .80), (0.25, .80), (0.65, .76), (1.07, .69),
@@ -156,15 +156,26 @@ def cockpit(b):
 
 
 def airbox(b):
-    """Roll-hoop intake (dark opening) and the T-camera on top."""
-    intake = revolve("Intake", [(0, 0), (0.075, 0), (0.075, 0.02), (0, 0.02)], segments=28,
-                     axis='X', location=(-0.215, 0, 1.03))
-    intake.scale = (1, 0.9, 1.25)
+    """Roll hoop above the driver's head: a rounded block with a dark intake facing forward,
+    the T-camera on top (reference: top of the T-cam at z 1.21)."""
+    def ring(x, hw, zb, zt):
+        pts = []
+        for i in range(24):
+            a = 2 * math.pi * i / 24
+            pts.append((x, hw * math.sin(a), (zb + zt) / 2 + (zt - zb) / 2 * math.cos(a)
+                        * (1.0 if math.cos(a) > 0 else 0.9)))
+        return pts
+    hoop = loft_rings("RollHoop", [ring(0.02, 0.06, 0.98, 1.10), ring(0.09, 0.09, 0.97, 1.16),
+                                   ring(0.30, 0.09, 0.97, 1.16), ring(0.42, 0.05, 0.97, 1.10)])
+    smooth(hoop)
+    intake = revolve("Intake", [(0, 0), (0.06, 0), (0.06, 0.02), (0, 0.02)], segments=28,
+                     axis='X', location=(0.015, 0, 1.06))
+    intake.scale = (1, 0.8, 0.9)
     apply_transforms(intake, scale=True)
-    tcam = box("TCam", (0.12, 0.10, 0.045), (0.2, 0, 1.165))
+    tcam = box("TCam", (0.14, 0.12, 0.05), (0.22, 0, 1.185))
     bevel(tcam, 0.012, 3)
-    post = box("TCamPost", (0.05, 0.03, 0.06), (0.2, 0, 1.125))
-    return {"opening": [intake], "black": [tcam, post]}
+    post = box("TCamPost", (0.05, 0.03, 0.04), (0.22, 0, 1.16))
+    return {"opening": [intake], "black": [tcam, post], "body": [hoop]}
 
 
 def halo():
@@ -177,7 +188,7 @@ def halo():
         z = 0.95 - 0.10 * t ** 1.6
         pts.append((x, y, z))
     ring = [(x, -y, z) for (x, y, z) in reversed(pts)] + pts[1:]
-    hoop = tube_along("Halo", ring, radius=0.024, resolution=16)
+    hoop = tube_along("Halo", ring, radius=0.04, resolution=16)
     pillar = tube_along("HaloPillar", [(-0.83, 0, 0.95), (-0.93, 0, 0.83), (-0.98, 0, 0.74)],
                         radius=0.026, resolution=16)
     smooth(hoop)
@@ -204,8 +215,8 @@ def pod_inlets(b):
 
 def floor():
     """Floor plate with an upturned edge; ground clearance 3 cm."""
-    plan = [(-1.35, .26), (-1.0, .50), (-0.75, .68), (0.9, .68), (1.25, .58), (1.45, .50),
-            (2.2, .46)]
+    plan = [(-1.35, .26), (-1.0, .45), (-0.75, .58), (0.9, .58), (1.25, .52), (1.45, .48),
+            (2.2, .44)]
     rings = []
     for i in range(61):
         x = -1.35 + (2.2 + 1.35) * i / 60
@@ -262,10 +273,10 @@ def front_wing():
     hs = 0.97
     # four elements: main plane low in the middle, flaps rising toward the tips
     spec = [  # chord, x_le centre, z centre, rise at tip, x shift at tip, pitch
-        (0.30, -3.15, 0.075, 0.05, 0.40, -0.05),
-        (0.17, -2.89, 0.115, 0.10, 0.42, 0.25),
-        (0.14, -2.77, 0.165, 0.13, 0.45, 0.45),
-        (0.12, -2.67, 0.215, 0.16, 0.48, 0.65),
+        (0.28, -3.12, 0.085, 0.12, 0.25, -0.05),
+        (0.15, -2.88, 0.115, 0.17, 0.30, 0.25),
+        (0.12, -2.77, 0.145, 0.19, 0.34, 0.45),
+        (0.10, -2.68, 0.175, 0.20, 0.38, 0.65),
     ]
     for k, (c, x0, z0, rise, xs, pitch) in enumerate(spec):
         def zf(ay, z0=z0, rise=rise):
@@ -277,8 +288,8 @@ def front_wing():
         parts.append(wing_element(f"FW{k}", hs, cf, xf, zf, lambda ay, p=pitch: p))
     for s in (-1, 1):                                # endplates
         ep = loft_rings("FWEndplate", [
-            [(x, s * hs, z) for (x, z) in [(-2.76, 0.03), (-2.2, 0.03), (-2.15, 0.22), (-2.30, 0.33), (-2.76, 0.30)]],
-            [(x, s * (hs + 0.012), z) for (x, z) in [(-2.76, 0.03), (-2.2, 0.03), (-2.15, 0.22), (-2.30, 0.33), (-2.76, 0.30)]]])
+            [(x, s * hs, z) for (x, z) in [(-2.95, 0.19), (-2.28, 0.19), (-2.24, 0.26), (-2.36, 0.38), (-2.70, 0.37), (-2.92, 0.26)]],
+            [(x, s * (hs + 0.012), z) for (x, z) in [(-2.95, 0.19), (-2.28, 0.19), (-2.24, 0.26), (-2.36, 0.38), (-2.70, 0.37), (-2.92, 0.26)]]])
         parts.append(ep)
     return parts
 
@@ -294,8 +305,8 @@ def rear_wing():
                         camber=0.06)
     parts += [main, flap]
     for s in (-1, 1):                                # endplates, rounded top
-        outline = [(1.88, 0.46), (2.55, 0.46), (2.58, 0.75), (2.52, 1.02), (2.36, 1.09),
-                   (2.05, 1.12), (1.90, 1.00)]
+        outline = [(2.15, 0.40), (2.55, 0.40), (2.58, 0.75), (2.52, 1.04), (2.36, 1.10),
+                   (2.05, 1.12), (1.90, 1.02), (1.92, 0.72)]
         ep = loft_rings("RWEndplate", [[(x, s * hs, z) for x, z in outline],
                                        [(x, s * (hs + 0.014), z) for x, z in outline]])
         parts.append(ep)
@@ -405,6 +416,7 @@ def build():
     wh = wheels()
     parts = {
         "paint": [b] + front_wing() + rw + floor(),
+        "hoop": ab["body"],
         "black": suspension() + mirrors() + halo() + ab["black"] + cp["interior"],
         "helmet": cp["helmet"], "visor": cp["visor"], "opening": ab["opening"],
         "tyre": wh["tyre"], "rim": wh["rim"], "nut": wh["nut"], "light": [light],
@@ -416,30 +428,33 @@ def materials():
     if LOOK == "clay":
         clay = material("Clay", (0.30, 0.30, 0.31, 1), roughness=0.55)
         dark = material("ClayDark", (0.05, 0.05, 0.05, 1), roughness=0.6)
-        return {"paint": clay, "black": clay, "helmet": clay, "visor": dark, "opening": dark,
+        return {"paint": clay, "hoop": clay, "black": clay, "helmet": clay, "visor": dark, "opening": dark,
                 "tyre": material("ClayTyre", (0.08, 0.08, 0.08, 1), roughness=0.8),
                 "rim": clay, "nut": clay, "light": dark, "interior": dark}
     from looks import projected_livery, roughness_variation
     lv = dict(x_range=(-3.3, 2.7), z_range=(0.0, 1.3), y_range=(-1.0, 1.0))
 
     def paint(name, prefix):
-        m = material(name, (0.03, 0.035, 0.04, 1), roughness=0.22, coat=0.6, coat_roughness=0.05)
+        m = material(name, (0.03, 0.035, 0.04, 1),
+                     roughness=float(os.environ.get("W14_ROUGH", 0.2)), coat=1.0, coat_roughness=0.04)
         side = os.path.join(LIVERY_DIR, f"{prefix}_side.png")
         if os.path.exists(side):
-            projected_livery(m, side, os.path.join(LIVERY_DIR, f"{prefix}_top.png"), **lv)
+            projected_livery(m, side, os.path.join(LIVERY_DIR, f"{prefix}_top.png"), **lv,
+                             top_from=0.82, top_to=0.95)
         roughness_variation(m, scale=8, amount=0.05)
         return m
 
     tyre = material("Tyre", (0.025, 0.025, 0.027, 1), roughness=0.72)
     _tyre_band(tyre)
-    return {"body": paint("Livery", "body"), "wings": paint("WingLivery", "wings"),
-            "paint": material("Carbon", (0.02, 0.022, 0.026, 1), roughness=0.85),
-            "black": material("BlackGloss", (0.015, 0.016, 0.018, 1), roughness=0.25, coat=0.4),
+    body = paint("Livery", "body")
+    return {"body": body, "hoop": body, "wings": paint("WingLivery", "wings"),
+            "paint": material("Carbon", (0.012, 0.013, 0.016, 1), roughness=0.95),
+            "black": material("BlackGloss", (0.015, 0.016, 0.018, 1), roughness=0.12, coat=0.8),
             "helmet": material("Helmet", (0.8, 0.82, 0.84, 1), roughness=0.2, coat=1.0),
             "visor": material("Visor", (0.01, 0.01, 0.012, 1), metallic=0.6, roughness=0.08),
             "opening": material("Opening", (0.0, 0.0, 0.0, 1), roughness=0.9),
             "tyre": tyre,
-            "rim": material("RimCover", (0.012, 0.012, 0.014, 1), roughness=0.3, coat=0.3),
+            "rim": material("RimCover", (0.035, 0.036, 0.04, 1), metallic=0.5, roughness=0.35),
             "nut": material("Nut", (0.2, 0.9, 0.2, 1), roughness=0.3, emission=(0.3, 1.0, 0.2, 1),
                             emission_strength=1.5),
             "light": material("RainLightMat", (0.3, 0.0, 0.0, 1), roughness=0.3),
@@ -459,8 +474,8 @@ def _tyre_band(mat):
     ln = n.new("ShaderNodeVectorMath")
     ln.operation = 'LENGTH'
     L(comb.outputs["Vector"], ln.inputs[0])
-    lo = n.new("ShaderNodeMath"); lo.operation = 'GREATER_THAN'; lo.inputs[1].default_value = 0.300
-    hi = n.new("ShaderNodeMath"); hi.operation = 'LESS_THAN'; hi.inputs[1].default_value = 0.332
+    lo = n.new("ShaderNodeMath"); lo.operation = 'GREATER_THAN'; lo.inputs[1].default_value = 0.288
+    hi = n.new("ShaderNodeMath"); hi.operation = 'LESS_THAN'; hi.inputs[1].default_value = 0.336
     L(ln.outputs["Value"], lo.inputs[0]); L(ln.outputs["Value"], hi.inputs[0])
     band = n.new("ShaderNodeMath"); band.operation = 'MULTIPLY'
     L(lo.outputs[0], band.inputs[0]); L(hi.outputs[0], band.inputs[1])
@@ -534,18 +549,138 @@ def draw_wing_livery():
         f = ImageFont.truetype(font, int(h * ppm))
         d.text(((x - x0) * ppm, (z1 - z) * ppm), t, font=f, fill=fill, anchor="mm")
     text("Snapdragon", 2.40, 0.955, 0.075)
+    text("Microsoft", -2.43, 0.33, 0.045)
+    for i, col in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
+        cx, cz = -2.60 + 0.02 * (i % 2), 0.345 - 0.02 * (i // 2)
+        d.rectangle([((cx - x0) * ppm, (z1 - cz) * ppm), ((cx + 0.018 - x0) * ppm,
+                                                          (z1 - cz + 0.018) * ppm)], fill=col)
     d.ellipse([((2.155 - x0) * ppm, (z1 - 0.99) * ppm), ((2.215 - x0) * ppm, (z1 - 0.93) * ppm)],
               fill=(235, 238, 240))
     text("CROWDSTRIKE", 2.375, 0.84, 0.05, font=black, fill=(200, 205, 210))
-    text("Microsoft", -2.36, 0.355, 0.05)
-    for i, col in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
-        cx, cz = -2.52 + 0.022 * (i % 2), 0.37 - 0.022 * (i // 2)
-        d.rectangle([((cx - x0) * ppm, (z1 - cz) * ppm), ((cx + 0.02 - x0) * ppm,
-                                                          (z1 - cz + 0.02) * ppm)], fill=col)
     os.makedirs(LIVERY_DIR, exist_ok=True)
     im.save(os.path.join(LIVERY_DIR, "wings_side.png"))
     Image.new("RGB", (64, 64), tuple(int(c * 255) for c in PALETTE["black"])).save(
         os.path.join(LIVERY_DIR, "wings_top.png"))
+
+
+def draw_body_livery():
+    """Clean the traced body livery and redraw its main elements as crisp shapes.
+    Every position below was read off the traced texture (gridded in metres) or from
+    camera_match.backproject; the trace sets the layout, the drawing sets the quality."""
+    from PIL import Image, ImageDraw, ImageFont
+    path = os.path.join(LIVERY_DIR, "body_side.png")
+    im = Image.open(path).convert("RGB")
+    W, H = im.size
+    ppm = W / 6.0
+    x0, z1 = -3.3, 1.3
+    P = lambda x, z: ((x - x0) * ppm, (z1 - z) * ppm)
+    col = {k: tuple(int(c * 255) for c in v) for k, v in PALETTE.items()}
+    d = ImageDraw.Draw(im)
+
+    def erase(xa, za, xb, zb):
+        d.rectangle([P(xa, zb), P(xb, za)], fill=col["black"])
+    # traced blobs that are not paint: helmet/halo/cockpit, suspension highlights,
+    # the front-wing decal that landed on the nose, and the whole swoosh area (redrawn)
+    for box_ in [(-0.15, 0.76, 0.32, 1.15), (-0.85, 0.66, -0.6, 0.78), (-1.95, 0.44, -1.55, 0.6),
+                 (-3.25, 0.08, -2.7, 0.24), (-1.62, 0.15, -1.5, 0.25), (-0.5, 0.36, 1.6, 0.82),
+                 (-1.6, 0.55, -0.8, 0.72), (1.4, 0.76, 1.6, 0.92), (1.62, 0.78, 1.75, 0.9),
+                 (0.25, 0.95, 0.75, 1.06), (-2.85, 0.28, -2.5, 0.43), (-1.2, 0.15, -0.55, 0.38)]:
+        erase(*box_)
+    F = lambda name, h: ImageFont.truetype(name, max(8, int(h * ppm)))
+    inter_b = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+    inter_x = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
+    serif = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+    # teal swoosh with silver speed stripes (sidepod)
+    swoosh = [(-0.32, 0.64), (-0.26, 0.70), (0.0, 0.79), (0.45, 0.77), (0.9, 0.715), (1.2, 0.61),
+              (1.50, 0.47), (1.21, 0.455), (0.6, 0.49), (-0.02, 0.535), (-0.25, 0.58)]
+    d.polygon([P(*q) for q in swoosh], fill=col["teal"])
+    for k in range(5):        # wide silver bars, dark gaps, teal showing at the ends
+        xt = 0.02 + 0.19 * k
+        top = 0.775 - 0.018 * k
+        bot = 0.53 - 0.012 * k
+        w = 0.15
+        sh = 0.20
+        d.polygon([P(*q) for q in [(xt - 0.025, top + 0.01), (xt, top + 0.01), (xt + sh, bot - 0.01),
+                                    (xt + sh - 0.025, bot - 0.01)]], fill=col["black"])
+        d.polygon([P(*q) for q in [(xt, top), (xt + w, top), (xt + w + sh, bot), (xt + sh, bot)]],
+                  fill=(176, 194, 202))
+        d.polygon([P(*q) for q in [(xt + 0.03, top - 0.02), (xt + w - 0.04, top - 0.02),
+                                    (xt + w + sh - 0.09, bot + 0.07), (xt + sh - 0.01, bot + 0.07)]],
+                  fill=(205, 218, 224))
+    # nose: teal line along the upper edge, AMG panel
+    pts = [(x, sc(x, TUB_TOP) - 0.045) for x in [-2.95 + 0.05 * i for i in range(42)]]
+    d.line([P(*q) for q in pts], fill=col["teal"], width=int(0.02 * ppm))
+    d.polygon([P(*q) for q in [(-1.56, 0.60), (-0.86, 0.645), (-0.86, 0.69), (-1.5, 0.655)]],
+              fill=(95, 105, 112))
+    d.text(P(-1.2, 0.648), "AMG", font=F(inter_x, 0.04), fill=(40, 44, 48), anchor="mm")
+    # sponsor wordmarks
+    pet = Image.new("L", (int(1.2 * ppm), int(0.25 * ppm)), 0)      # wide, heavy wordmark
+    ImageDraw.Draw(pet).text((pet.size[0] / 2, pet.size[1] / 2), "PETRONAS",
+                             font=F(inter_x, 0.13), fill=255, anchor="mm")
+    pet = pet.crop(pet.getbbox()).resize((int(0.80 * ppm), int(0.105 * ppm)), Image.LANCZOS)
+    cx_, cz_ = P(0.42, 0.43)
+    im.paste(Image.new("RGB", pet.size, col["white"]),
+             (int(cx_ - pet.size[0] / 2), int(cz_ - pet.size[1] / 2)), pet)
+    d.text(P(-0.84, 0.235), "Signify", font=F(inter_b, 0.075), fill=col["white"], anchor="mm")
+    d.ellipse([P(-1.135, 0.27), P(-1.075, 0.21)], outline=col["white"], width=int(0.01 * ppm))
+    d.arc([P(-1.07, 0.40), P(-0.62, 0.30)], 200, 340, fill=col["white"], width=int(0.012 * ppm))
+    d.text(P(-2.68, 0.34), "IWC", font=F(serif, 0.075), fill=col["white"], anchor="mm")
+
+    d.text(P(0.52, 1.0), "Microsoft", font=F(inter_b, 0.075), fill=col["white"], anchor="mm")
+    for i, c in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
+        cx, cz = 0.20 + 0.034 * (i % 2), 1.035 - 0.034 * (i // 2)
+        d.rectangle([P(cx, cz), P(cx + 0.03, cz - 0.03)], fill=c)
+    d.rectangle([P(-0.02, 0.86), P(0.95, 0.735)], fill=col["black"])          # traced residue
+    d.text(P(0.47, 0.785), "TeamViewer", font=F(inter_b, 0.075), fill=col["white"], anchor="mm")
+    d.rounded_rectangle([P(0.075, 0.815), P(0.125, 0.76)], radius=6, outline=col["white"],
+                        width=int(0.008 * ppm))
+    # three-pointed stars, larger toward the front, fading back
+    erase(0.78, 0.72, 1.66, 0.99)
+    erase(1.25, 0.60, 1.66, 0.72)                 # traced stars; redrawn as a clean pattern
+    stars = []
+    for row in range(6):                     # staggered rows inside the reference's band
+        cz = 0.95 - 0.055 * row
+        for k in range(8):
+            cx = 0.84 + 0.11 * k + (0.055 if row % 2 else 0.0)
+            top = 0.96 - 0.14 * (cx - 0.84) / 0.66
+            bot = 0.70 - 0.07 * (cx - 0.84) / 0.66
+            if bot < cz < top and cx < 1.55:
+                stars.append((cx, cz))
+    for (cx, cz) in stars:
+        r = 0.052 - 0.022 * (cx - 0.84) / 0.7
+        for a in (90, 210, 330):
+            t = math.radians(a)
+            tip = (cx + r * math.cos(t), cz + r * math.sin(t))
+            l = (cx + 0.13 * r * math.cos(t + math.pi / 2), cz + 0.13 * r * math.sin(t + math.pi / 2))
+            rr = (cx + 0.13 * r * math.cos(t - math.pi / 2), cz + 0.13 * r * math.sin(t - math.pi / 2))
+            d.polygon([P(*tip), P(*l), P(*rr)], fill=(205, 210, 214))
+        d.ellipse([P(cx - 0.12 * r, cz + 0.12 * r), P(cx + 0.12 * r, cz - 0.12 * r)], fill=(205, 210, 214))
+    d.text(P(1.50, 0.865), "63", font=F(inter_x, 0.13), fill=col["black"], anchor="mm",
+           stroke_width=int(0.008 * ppm), stroke_fill=col["teal"])
+    im.save(path)
+    # top: nose and chassis top carry a silver spine between teal bands (the reference's
+    # bright nose top); the rest of the top stays black
+    tp = os.path.join(LIVERY_DIR, "body_top.png")
+    ti = Image.open(tp).convert("RGB")
+    TW, TH = ti.size
+    tppm = TW / 6.0
+    Q = lambda x, y: ((x - x0) * tppm, (1.0 - y) * tppm)
+    td = ImageDraw.Draw(ti)
+    for sgn in (-1, 1):
+        band = [(x, sgn * (0.035 + 0.06 * sc(x, [(-3.1, 0.2), (-1.0, 1.0)])))
+                for x in [-3.1 + 0.05 * i for i in range(43)]]
+        outer = [(x, y + sgn * 0.035) for x, y in band]
+        td.polygon([Q(*q) for q in band + outer[::-1]], fill=col["teal"])
+    td.polygon([Q(*q) for q in [(-3.1, -0.03), (-1.0, -0.06), (-1.0, 0.06), (-3.1, 0.03)]],
+               fill=(150, 160, 166))
+    tv = Image.new("L", (int(0.9 * tppm), int(0.2 * tppm)), 0)   # TeamViewer on the pod top
+    ImageDraw.Draw(tv).text((tv.size[0] / 2, tv.size[1] / 2), "TeamViewer",
+                            font=F(inter_b, 0.075 * tppm / ppm), fill=255, anchor="mm")
+    tv = tv.crop(tv.getbbox()).transpose(Image.FLIP_TOP_BOTTOM)
+    tx, ty = Q(0.47, -0.60)
+    ti.paste(Image.new("RGB", tv.size, col["white"]), (int(tx - tv.size[0] / 2),
+                                                       int(ty - tv.size[1] / 2)), tv)
+    ti.save(tp)
 
 
 def trace(parts):
@@ -560,6 +695,7 @@ def trace(parts):
         trace_livery(REF, passes, LIVERY_DIR, name, PALETTE, x_range=(-3.3, 2.7),
                      z_range=(0.0, 1.3), y_range=(-1.0, 1.0), rules=livery_rules,
                      top_drop=("silver", "white"), exclude=UI_BOXES)
+    draw_body_livery()
 
 
 # ------------------------------------------------------------------ the pit straight
@@ -584,25 +720,26 @@ def track_scene():
     """Asphalt, white line, grass, concrete wall with debris fence, pit building, sky.
     Placed from the matched camera: wall base at y = 8 lands on the reference's wall base."""
     from looks import sky_world
-    sky_world(sun_elevation_deg=55, sun_rotation_deg=150, strength=0.07)
+    sky_world(sun_elevation_deg=55, sun_rotation_deg=150,
+              strength=float(os.environ.get("W14_SKY", 0.07)))
     asphalt = material("Asphalt", (0.018, 0.026, 0.038, 1), roughness=0.82)
     _mat_noise(asphalt, (0.032, 0.04, 0.052, 1), 40)
     asphalt.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
     t = box("Track", (300, 14.2, 0.02), (0, -1.0, -0.01))
     assign(t, asphalt)
-    line = box("EdgeLine", (300, 0.25, 0.004), (0, 5.95, 0.002))
+    line = box("EdgeLine", (300, 0.3, 0.004), (0, 6.95, 0.002))
     assign(line, material("LineWhite", (0.8, 0.8, 0.8, 1), roughness=0.5))
-    grass = box("Grass", (300, 1.9, 0.02), (0, 7.05, 0.0))
+    grass = box("Grass", (300, 0.9, 0.02), (0, 7.55, 0.001))
     g = material("GrassMat", (0.08, 0.13, 0.035, 1), roughness=0.9)
     _mat_noise(g, (0.12, 0.17, 0.05, 1), 20)
     assign(grass, g)
-    wall = box("Wall", (300, 0.35, 1.3), (0, 8.15, 0.65))
+    wall = box("Wall", (300, 0.35, 1.18), (0, 8.15, 0.59))
     wm = material("Concrete", (0.55, 0.56, 0.58, 1), roughness=0.8)
     _mat_noise(wm, (0.48, 0.49, 0.51, 1), 3)
     assign(wall, wm)
     # debris fence: posts + a mesh panel (horizontal bands)
     fence_m = material("Fence", (0.16, 0.18, 0.20, 1), metallic=0.5, roughness=0.5)
-    panel = box("FencePanel", (300, 0.02, 1.5), (0, 8.3, 1.3 + 0.75))
+    panel = box("FencePanel", (300, 0.02, 1.5), (0, 8.3, 1.18 + 0.75))
     pm = material("FenceMesh", (0.22, 0.25, 0.28, 1), metallic=0.6, roughness=0.45)
     nt = pm.node_tree
     wave = nt.nodes.new("ShaderNodeTexWave")
@@ -615,13 +752,22 @@ def track_scene():
     mix.inputs[6].default_value = (0.05, 0.055, 0.065, 1)
     mix.inputs[7].default_value = (0.17, 0.19, 0.21, 1)
     nt.links.new(mix.outputs[2], nt.nodes["Principled BSDF"].inputs["Base Color"])
+    gap = nt.nodes.new("ShaderNodeMath"); gap.operation = 'LESS_THAN'
+    gap.inputs[1].default_value = 0.35                    # the gaps between slats see through
+    nt.links.new(wave.outputs["Fac"], gap.inputs[0])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    ms = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(gap.outputs[0], ms.inputs["Fac"])
+    nt.links.new(nt.nodes["Principled BSDF"].outputs[0], ms.inputs[1])
+    nt.links.new(tr.outputs[0], ms.inputs[2])
+    nt.links.new(ms.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
     assign(panel, pm)
     for i in range(-40, 41):
-        post = box("FencePost", (0.10, 0.10, 1.55), (-0.4 + 2.0 * i, 8.3, 1.3 + 0.78))
+        post = box("FencePost", (0.10, 0.10, 1.55), (-0.4 + 2.0 * i, 8.3, 1.18 + 0.78))
         assign(post, fence_m)
     # pit building, 22 m back
     Y = 22.0
-    dark = material("Garage", (0.02, 0.022, 0.026, 1), roughness=0.6)
+    dark = material("Garage", (0.006, 0.007, 0.009, 1), roughness=0.8)
     lightgrey = material("Facade", (0.45, 0.47, 0.5, 1), roughness=0.6)
     white = material("Roof", (0.75, 0.76, 0.78, 1), roughness=0.5)
     orange = material("Orange", (0.65, 0.12, 0.03, 1), roughness=0.6)
@@ -641,10 +787,10 @@ def track_scene():
     b4 = box("PitRoof", (200, 8.0, 0.75), (0, Y + 3.7, 10.53)); assign(b4, white)
     for i in range(-30, 31):
         c = box("Column", (0.45, 0.45, 2.25), (-0.75 + 2.87 * i, Y + 1.2, 9.03)); assign(c, white)
-    o1 = box("OrangePanel", (3.3, 0.3, 2.95), (-14.25, Y - 0.15, 6.48)); assign(o1, orange)
-    o2 = box("OrangeDoor", (0.9, 0.6, 1.8), (-8.3, 9.2, 2.2)); assign(o2, orange)
+    o1 = box("OrangePanel", (3.4, 0.3, 4.0), (-14.27, Y - 0.15, 6.5)); assign(o1, orange)
+    o2 = box("OrangeBooth", (0.9, 0.6, 1.4), (-7.05, 8.75, 1.94)); assign(o2, orange)
     sun = bpy.data.lights.new("Sun", 'SUN')
-    sun.energy = 2.5
+    sun.energy = float(os.environ.get("W14_SUN", 2.5))
     sun.angle = math.radians(8)
     so = bpy.data.objects.new("Sun", sun)
     bpy.context.collection.objects.link(so)
