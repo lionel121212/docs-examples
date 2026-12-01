@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node index.js",
     "format:check": "npx prettier --check **/*.{js,md}",
-    "lint": "eslint server client"
+    "lint": "npx --yes eslint@8.57.1 server client"
   },
   "dependencies": {
     "dotenv": "^16.3.1",

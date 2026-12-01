@@ -9,7 +9,7 @@
     "start": "nodemon server/server.js",
     "format": "npx prettier --write **/*.{js,md}",
     "format:check": "npx prettier --check **/*.{js,md}",
-    "lint": "eslint server client"
+    "lint": "npx --yes eslint@8.57.1 server client"
   },
   "license": "Apache-2.0",
   "dependencies": {
