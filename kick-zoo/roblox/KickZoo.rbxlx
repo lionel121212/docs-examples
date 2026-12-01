@@ -35451,18 +35451,18 @@ function EggPets.fancy(m, palette)
 		end
 	end
 	if head then
-		local lo, hi = Vector3.new(1e9, 1e9, 1e9), Vector3.new(-1e9, -1e9, -1e9)
+		local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
 		for _, p in ipairs(m.parts) do
 			if p.b == head then
-				local c = Vector3.new(p.cf[1], p.cf[2], p.cf[3])
-				local h = Vector3.new(p.s[1], p.s[2], p.s[3]) / 2
-				lo = lo:Min(c - h)
-				hi = hi:Max(c + h)
+				for k = 1, 3 do
+					lo[k] = math.min(lo[k], p.cf[k] - p.s[k] / 2)
+					hi[k] = math.max(hi[k], p.cf[k] + p.s[k] / 2)
+				end
 			end
 		end
-		if hi.Y > lo.Y then
-			local cx, cz, top = (lo.X + hi.X) / 2, (lo.Z + hi.Z) / 2, hi.Y
-			local w = math.max(0.9, math.min(hi.X - lo.X, hi.Z - lo.Z) * 0.55)
+		if hi[2] > lo[2] then
+			local cx, cz, top = (lo[1] + hi[1]) / 2, (lo[3] + hi[3]) / 2, hi[2]
+			local w = math.max(0.9, math.min(hi[1] - lo[1], hi[3] - lo[3]) * 0.55)
 			local gold = { 255, 214, 60 }
 			table.insert(m.parts, { b = head, cf = { cx, top + 0.12, cz, 0, 0, 0, 1 }, s = { w, 0.24, w }, c = gold, n = false })
 			for k = 0, 3 do
