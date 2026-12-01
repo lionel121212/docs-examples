@@ -1130,8 +1130,9 @@ local function makeBall()
 		if tpl then
 			local m = tpl:Clone()
 			local pivot = m:GetPivot()
+			-- the plain sphere stays visible under the skin: if a skin's mesh does not load, you still see a ball
 			self.parts, self.offsets, self.effects = { main }, { CFrame.new() }, {}
-			main:SetAttribute("T", 1)
+			main:SetAttribute("T", 0)
 			for _, d in ipairs(m:GetDescendants()) do
 				if d:IsA("BasePart") then
 					d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
