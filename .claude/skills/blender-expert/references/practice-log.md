@@ -162,3 +162,18 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Fix: a 0.26 m fade (top - 0.18 .. top + 0.08) and 56 points per loop. The gloss test shows one continuous reflection from the tub into the sidepod.
 - Regression: all 9 older practice builds pass QA after the round 20-22 changes.
 - Final frames after round 23: clay and studio hero, 256 samples. Clay vs reel: mean abs diff 0.164, silhouette IoU 0.212. GUI review (Blender 4.0, GLB, front ortho): the roadster profile shows the flowing fenders, the lamp on its stalk, the seat and the framed windscreen; the F1 shows the floor, wings and wheels; no helper objects in the export.
+
+## 24. Detail pass, zone by zone (done)
+- Cropped and enlarged the roadster and F1 regions of the reel's first frame, then listed what was there: hood ribs, hood-side louvres, sill vents, a door line, a split V windscreen, a cockpit roll, fog lamps, a lamp bar; for the F1, suspension wishbones, pushrods, a roll-hoop airbox, mirrors.
+- New tools, each tested on its own before use: `strut` (end caps land exactly on the points; error 0.0), `surface_detail` (ribs followed a sphere's curvature over 15 cm), `tube_along`, `surface_points` (BVH NEAREST and DOWN), `detail_strips`.
+- Bugs found:
+  - The first ribs and louvres were thin boxes. Shrinkwrap put both faces on the surface, the sides collapsed, and QA showed 442 zero-area faces. The render showed broken fragments along the sill. Fix: planes, one face each (`detail_strips`).
+  - The front pushrod's inner end sat above the nose top and poked out. Fix: clamp to `mono_profile(x)` height minus 6 cm.
+  - A strut "length" check failed because it compared the bounding-box height. The real check (end-cap distance to the target points) passed. Measure the right quantity.
+  - The sidepod front taper over 0.95 m left a bump in the gloss; 1.3 m removed it.
+- File: `practice/roadster_v8.py` (`build_roadster_v8()`), plus `suspension()`, `airbox()`, `mirrors()` and `f1_details()` in `f1_chassis_blockout.py`. The hero scene uses both.
+
+## 25. Skill check 3: a speedboat with the detail tools (done)
+- Used only SKILL.md: a lofted hull, a chrome rail (`surface_points` DOWN + closed `tube_along`) with `strut` posts, side vents (`detail_strips` + `surface_detail`), and a waterline groove (`surface_points` NEAREST, sunk, + `tube_along`).
+- Bug found in the library: a post shot 3 m into the sky. When a DOWN ray missed the hull, `surface_points` silently returned the input point. Fix: `on_miss='raise'` by default (it names the missed indices) or `'skip'`. With skip, the posts sit on the deck. QA 0 warnings.
+- Added to the mistakes table.

@@ -412,3 +412,120 @@ def densify(obj, levels=4):
     active(obj)
     bpy.ops.object.modifier_apply(modifier=mod.name)
     return obj
+
+
+# --------------------------------------------------------------- detail tools
+
+def strut(name, p1, p2, radius=0.012, vertices=12):
+    """A round bar from p1 to p2 (suspension arms, stalks, pillars, braces)."""
+    a, b = Vector(p1), Vector(p2)
+    d = b - a
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=d.length,
+                                        location=(a + b) / 2)
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
+    apply_transforms(obj)
+    return obj
+
+
+def surface_detail(obj, target, offset=0.002, thickness=0.006, wrap='NEAREST_SURFACEPOINT'):
+    """Stick flat detail (ribs, louvres, badges, trim strips) onto a curved body.
+
+    Model the detail flat and roughly in place (thin planes or boxes near the
+    surface), then: densify so it can bend, Shrinkwrap every vertex onto the
+    target (+offset), and Solidify outward for thickness. All applied.
+    Shrinkwrap alone would flatten a box onto the surface; the Solidify after it
+    gives the thickness back, now following the body's curvature.
+    """
+    densify(obj, levels=3)
+    add_mod(obj, 'SHRINKWRAP', 'Stick', target=target, wrap_method=wrap, offset=offset)
+    add_mod(obj, 'SOLIDIFY', 'Thick', thickness=thickness, offset=1.0)
+    apply_all_modifiers(obj)
+    return obj
+
+
+def tube_along(name, points, radius=0.01, resolution=12, closed=False):
+    """A round tube through 3D points (pipes, panel-line grooves, wiring, trim).
+
+    Builds a poly curve with a bevel depth, then converts it to a mesh so it can
+    take modifiers and materials like any other part.
+    """
+    curve = bpy.data.curves.new(name, 'CURVE')
+    curve.dimensions = '3D'
+    curve.bevel_depth = radius
+    curve.bevel_resolution = max(2, resolution // 4)
+    curve.use_fill_caps = True
+    spline = curve.splines.new('POLY')
+    spline.points.add(len(points) - 1)
+    for p, co in zip(spline.points, points):
+        p.co = (*co, 1.0)
+    spline.use_cyclic_u = closed
+    obj = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(obj)
+    active(obj)
+    bpy.ops.object.convert(target='MESH')
+    return bpy.context.object
+
+
+def surface_points(target, points, offset=0.0, mode='NEAREST', on_miss='raise'):
+    """Move points onto the evaluated surface of target (with its modifiers).
+
+    mode 'NEAREST': closest surface point, pushed out along the normal by offset
+    (negative sinks it in: a tube placed this way reads as a panel-line groove).
+    mode 'DOWN': drop each point straight down onto the surface (for edges and
+    trim that must sit on top of the body, e.g. a cockpit roll).
+    Returns a list of (x, y, z) tuples, so it feeds tube_along directly.
+    on_miss (mode 'DOWN' only, when a ray misses the body): 'raise' (default)
+    stops with the indices that missed; 'skip' drops those points. It never
+    silently returns the input point: that once built a 3 m post into the sky.
+    """
+    from mathutils.bvhtree import BVHTree
+    deps = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(target, deps)
+    mw = target.matrix_world
+    inv = mw.inverted()
+    out, missed = [], []
+    for i, p in enumerate(points):
+        local = inv @ Vector(p)
+        if mode == 'DOWN':
+            hit, normal, _, _ = tree.ray_cast(local + Vector((0, 0, 5)), Vector((0, 0, -1)))
+            if hit is None:
+                missed.append(i)
+                continue
+        else:
+            hit, normal, _, _ = tree.find_nearest(local)
+        world = mw @ (hit + normal.normalized() * offset)
+        out.append((world.x, world.y, world.z))
+    if missed and on_miss == 'raise':
+        raise ValueError(f"surface_points: {len(missed)} point(s) missed {target.name} "
+                         f"(indices {missed[:10]}...). Move them over the body or use on_miss='skip'.")
+    return out
+
+
+def detail_strips(name, size, location, count=1, step=(0, 0, 0), facing='Z'):
+    """A row of flat strips (planes, ONE face each) for surface_detail.
+
+    Start flat details from planes, not boxes: Shrinkwrap pushes both faces of a
+    box onto the same surface and its side faces collapse to zero area (QA
+    showed hundreds). size = (u, v): the strip's two dimensions in its own plane.
+    facing: the axis the strip's face points along ('Z' lies on a top surface,
+    'Y' stands on a side surface, 'X' faces forward). step: offset between strips.
+    """
+    bpy.ops.mesh.primitive_plane_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    if facing == 'Z':
+        obj.scale = (size[0], size[1], 1)
+    elif facing == 'Y':
+        obj.rotation_euler = (math.radians(90), 0, 0)
+        obj.scale = (size[0], size[1], 1)
+    else:  # 'X'
+        obj.rotation_euler = (0, math.radians(90), 0)
+        obj.scale = (size[1], size[0], 1)
+    apply_transforms(obj)
+    if count > 1:
+        add_mod(obj, 'ARRAY', 'Row', count=count, use_relative_offset=False,
+                use_constant_offset=True, constant_offset_displace=step)
+        apply_all_modifiers(obj)
+    return obj

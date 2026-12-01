@@ -67,9 +67,10 @@ def mono_profile(x):
 
 # Sidepods are part of the monocoque's own cross-section (one surface, no seam).
 # Extra half-width added low on each loop, along X:
-SIDEPOD_EXTRA = [(-2.4, 0.0), (-2.0, 0.08), (-1.4, 0.36), (-0.2, 0.40), (0.35, 0.22), (0.75, 0.0)]
+# The front taper runs over ~1.3 m: a 0.95 m taper left a bump in the gloss.
+SIDEPOD_EXTRA = [(-2.4, 0.0), (-2.0, 0.08), (-1.4, 0.36), (-0.3, 0.40), (0.45, 0.20), (1.15, 0.0)]
 # Height of the sidepod's top edge along X (low inlet at the front, taller at the rear):
-SIDEPOD_TOP = [(-2.4, 0.56), (-1.6, 0.58), (-0.4, 0.52), (0.4, 0.40), (0.75, 0.34)]
+SIDEPOD_TOP = [(-2.4, 0.56), (-1.6, 0.58), (-0.4, 0.52), (0.5, 0.40), (1.15, 0.34)]
 
 
 def _sidepod_weight(z, pod_top):
@@ -394,6 +395,88 @@ def assign_cockpit(parts, clay=None):
             assign(o, clay if (clay is not None and role != "visor") else mats[role])
 
 
+def suspension():
+    """Upper and lower wishbones plus a pushrod at every wheel (strut bars).
+
+    Inner pick-up points sit inside the tub; outer points meet the upright just
+    inside the rim, above and below the axle. All in carbon.
+    """
+    from blendlib import strut
+    arms = []
+    for x, r in ((FRONT_AXLE_X, WHEEL_R_FRONT), (REAR_AXLE_X, WHEEL_R_REAR)):
+        for s in (-1, 1):
+            yo = s * (TRACK_HALF - TIRE_W / 2 - 0.02)     # upright, inside the rim
+            yi = s * 0.20                                  # pick-up, inside the body
+            low, up = (x, yo, r - 0.09), (x, yo, r + 0.09)
+            arms += [
+                strut(f"LowerArmF_{x}_{s}", (x + 0.22, yi, 0.20), low, radius=0.013),
+                strut(f"LowerArmR_{x}_{s}", (x - 0.30, yi, 0.20), low, radius=0.013),
+                strut(f"UpperArmF_{x}_{s}", (x + 0.18, yi, 0.42), up, radius=0.012),
+                strut(f"UpperArmR_{x}_{s}", (x - 0.26, yi, 0.40), up, radius=0.012),
+                # Inner end kept below the body top at this x (mono_profile), so
+                # it does not poke out of the nose like an antenna.
+                strut(f"Pushrod_{x}_{s}", (x, s * (abs(yo) - 0.03), r - 0.07),
+                      (x - 0.12 * (1 if x > 0 else -1), s * 0.12,
+                       min(0.55, mono_profile(x - 0.12 * (1 if x > 0 else -1))[2] - 0.06)),
+                      radius=0.011),
+            ]
+    return arms
+
+
+def airbox():
+    """The roll-hoop air intake above the driver's head: an oval mouth facing
+    forward, a dark throat, and a fairing that sweeps back down into the body."""
+    import math as _m
+    from mathutils import Vector
+    from blendlib import strut
+    mx, mz = COCKPIT_X - 0.52, 0.93
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.10, minor_radius=0.026,
+                                     major_segments=48, minor_segments=12,
+                                     location=(mx, 0, mz), rotation=(0, _m.radians(90), 0))
+    mouth = bpy.context.object
+    mouth.name = "AirboxMouth"
+    mouth.scale = (1.0, 0.85, 1.25)
+    apply_transforms(mouth)
+    smooth(mouth)
+    throat = cylinder("AirboxThroat", 0.095, 0.02, location=(mx - 0.02, 0, mz),
+                      rotation=(0, _m.radians(90), 0), vertices=48)
+    throat.scale = (1.0, 0.85, 1.25)
+    apply_transforms(throat)
+    # Fairing: a tapered cylinder from the mouth back and down into the engine cover.
+    a, b = Vector((mx - 0.03, 0, mz)), Vector((mx - 0.95, 0, 0.60))
+    d = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=0.12, radius2=0.07, depth=d.length,
+                                    location=(a + b) / 2)
+    fairing = bpy.context.object
+    fairing.name = "AirboxFairing"
+    fairing.rotation_euler = (-d).to_track_quat('Z', 'Y').to_euler()   # wide end at the mouth
+    apply_transforms(fairing)
+    fairing.scale = (1.0, 0.85, 1.0)
+    apply_transforms(fairing)
+    smooth(fairing)
+    return {"paint": [fairing], "carbon": [mouth], "dark": [throat]}
+
+
+def mirrors():
+    """Two mirror housings on stalks, ahead of the cockpit at the sides."""
+    from blendlib import strut
+    parts = []
+    for s in (-1, 1):
+        head = box(f"MirrorHead_{s}", (0.05, 0.15, 0.07), location=(COCKPIT_X + 0.62, s * 0.52, 0.74))
+        bevel(head, width=0.018, segments=3)
+        parts.append(head)
+        parts.append(strut(f"MirrorStalk_{s}", (COCKPIT_X + 0.55, s * 0.26, 0.60),
+                           (COCKPIT_X + 0.62, s * 0.46, 0.73), radius=0.01))
+    return parts
+
+
+def f1_details():
+    """All F1 secondary detail, grouped by material role."""
+    ab = airbox()
+    return {"carbon": suspension() + mirrors() + ab["carbon"],
+            "paint": ab["paint"], "dark": ab["dark"]}
+
+
 def main():
     new_scene()
     set_render(960, 540, samples=32 if not FINAL else 256, preview=not FINAL)
@@ -401,6 +484,7 @@ def main():
     body = monocoque()
     cutter, cockpit_parts = cockpit(body)
     halo_parts = halo()
+    details = f1_details()
     pods = sidepods()
     fw = front_wing()
     rw = rear_wing()
@@ -421,6 +505,12 @@ def main():
         assign(t, rubber)
     for r in rims:
         assign(r, alu)
+    for o in details["carbon"]:
+        assign(o, carbon)
+    for o in details["paint"]:
+        assign(o, paint)
+    for o in details["dark"]:
+        assign(o, material("Throat", (0.01, 0.01, 0.012, 1), roughness=0.7))
     for h in halo_parts:
         assign(h, carbon)
     assign_cockpit(cockpit_parts)
@@ -428,7 +518,8 @@ def main():
     ground = box("Floor", (14, 14, 0.02), location=(0, 0, -0.01))
     assign(ground, floor)
 
-    for obj in [body] + pods + fw + rw + tires + rims + halo_parts + sum(cockpit_parts.values(), []):
+    for obj in [body] + pods + fw + rw + tires + rims + halo_parts + sum(cockpit_parts.values(), []) \
+            + sum(details.values(), []):
         active(obj)
 
     three_point(key=900, fill=250, rim=700, target=(0, 0, 0.4), size=3.0)

@@ -36,6 +36,7 @@ For the GUI (optional): `apt-get install -y blender xdotool python3-numpy` (Blen
 6. **Compare** with the reference: `python scripts/compare.py RENDER REF OUT.png --size WxH`. Crop the reference to the same aspect ratio first, and remove captions and UI. Record the numbers each round.
 7. **GUI review** from orthographic views (below).
 8. Fix, re-run, and log what changed and why. If a round makes things worse, revert and try a different fix.
+9. **Detail pass, by zone** (once the primary forms hold): crop and enlarge each zone of the reference (front, side, cockpit, wheels, rear), list what is there, build it, and check each zone with its own close-up. Primary forms make it read; secondary details (panel lines, louvres, lamps, suspension, mirrors) make it believable; materials make it real.
 
 ## Library (`scripts/blendlib.py`)
 
@@ -51,6 +52,11 @@ For the GUI (optional): `apt-get install -y blender xdotool python3-numpy` (Blen
 | Bake transforms, apply stack | `apply_transforms(obj)`, `apply_all_modifiers(obj)` |
 | Add even geometry before a deform | `densify(obj, levels=4)` (Subdivision SIMPLE, applied) |
 | Studio reflections | `reflection_card(name, (w, h), loc, target, strength)`: emissive, invisible to the camera |
+| Bar between two points | `strut(name, p1, p2, radius)` (suspension, stalks, posts, braces) |
+| Flat strips for surface detail | `detail_strips(name, (u, v), loc, count, step, facing)`: planes, one face each |
+| Stick detail onto a curved body | `surface_detail(obj, target, offset, thickness)`: densify, Shrinkwrap, Solidify, applied |
+| Points on a surface | `surface_points(target, points, offset, mode='NEAREST' or 'DOWN')` (BVH) |
+| Tube through points | `tube_along(name, points, radius, closed)` (pipes, trim rolls, panel-line grooves) |
 | Shading | `smooth(obj)` (smooth by angle, 30 degrees) |
 | Materials | `material(name, color, metallic, roughness, coat, transmission, ior)`, `assign(obj, mat)` |
 | Light, world, camera | `three_point(key, fill, rim, target)`, `world_color(rgb)`, `camera(loc, target, focal_mm)` |
@@ -69,6 +75,10 @@ QA: `scripts/qa_mesh.py`. Compare: `scripts/compare.py`. GUI driver: `bash scrip
 - **Wire wheels:** a torus tire and rim, a hub, and one spoke plus `radial_array`, in two laced sets offset by half a step. Build the spoke lean as an explicit matrix.
 - **Bent panel** (windscreen, wing element): `densify` first, then Simple Deform BEND (8 to 14 degrees), applied, then tilt into place. Measure that it bent.
 - **Glass and gloss that read:** a frame around glass, plus `reflection_card`s above and beside the subject.
+- **Ribs, louvres, vents:** `detail_strips` placed just off the body, then `surface_detail` onto it. They follow the curvature and get real thickness.
+- **Panel lines (door, hood shut lines):** build the outline in 3D, move it onto the skin with `surface_points(..., offset=-0.002)`, then `tube_along` with a radius of 3 to 4 mm in a near-black material. It reads as a groove.
+- **Trim around an opening** (cockpit roll, window seal): points on an oval slightly outside the opening, `surface_points(..., mode='DOWN')`, then a closed `tube_along`.
+- **Suspension:** `strut`s from pick-up points inside the body to the upright just inside the rim (upper and lower wishbones, pushrod). Keep inner ends below the local body top.
 - **Pleats and grille bars:** one strip plus an Array with a constant offset.
 - **Exploded "A over B" shot:** raise the top object (gap) and set it back away from the camera. Height alone makes them overlap in frame.
 - **Reference look (viewport clay):** dark clay (0.13), a blue-grey world (0.16, 0.17, 0.20), no floor, and dim three-point lights.
@@ -94,6 +104,10 @@ Details: `references/modeling.md`, `references/materials-lighting.md`.
 | Seam in reflections where two parts meet | Two solids intersect (separate sidepod and tub) | Build the volume into one loft's cross-section |
 | Glass reads as a dark plank | Nothing bright to reflect | Add a frame and reflection cards |
 | Part vanished after a proportion change (lamps) | It was placed with fixed numbers that the new body now covers | Place parts from the profile curves, and close-up check every part after a global change |
+| Surface detail breaks into fragments, with zero-area faces | Built from boxes: Shrinkwrap puts both faces on the surface and the sides collapse | Start from planes (`detail_strips`), then let Solidify add thickness |
+| A bar end pokes out of the body ("antenna") | Its inner end sat above the local body top | Clamp inner ends to the profile height at that x |
+| A check says a part is the wrong size, but it looks right | The wrong quantity was measured (bounding-box height is not a bar's length) | Measure the real property (distance between end caps, tips minus centre) |
+| A stray bar or point far off the model ("post into the sky") | A surface lookup missed and silently kept its input point | `surface_points` raises on a miss; pass `on_miss='skip'` only where a gap is intended |
 | A part floats (spoiler, lamp, mirror) | No mount was modelled; QA cannot see it, because the part itself is valid | Add struts or stalks to the nearest surface, and check the side ortho view |
 | Faceted cut edge or banded walls in a close-up | 32-point loops and a 32-vertex cutter are too coarse at close range | Use 64 points per loop and `cylinder(..., vertices=64)` for the cutter, or bevel the cut edge after the boolean. |
 | `.blend` from bpy 5.x fails in Blender 4.0 ("not a blend file") | Newer file format | Export GLB with `use_visible=True`, then import it in the GUI. The importer needs numpy. |
@@ -116,8 +130,9 @@ Hover before clicking, because Blender ignores a click that arrives with the mou
 
 All live in `practice/`, run headless, and pass QA. The newest builds on the older ones.
 
+- `roadster_v8.py`: v7 plus the detail pass: hood ribs, louvres, sill vents, door lines, a cockpit roll, a split V windscreen, fog lamps, and a lamp bar. Use `--view hero|side|front|top`.
 - `roadster_v7.py`: the full classic car. Lofted body, pontoon fenders, leather cockpit, wire wheels, headlamps on stalks, bumper, grille, framed windscreen. `build_roadster_v7()` returns parts by material role. Use `--view side|top|hero`.
-- `f1_chassis_blockout.py`: F1. Monocoque with integrated sidepods, floor plate, cockpit with interior and halo, curved front wing, wheels with tyre rings and spoked rims.
+- `f1_chassis_blockout.py`: F1. Monocoque with integrated sidepods, floor plate, cockpit with interior and halo, airbox, mirrors, suspension, curved front wing, wheels with tyre rings and spoked rims.
 - `merge_final.py`: the hero shot of a classic car over an F1, in `--look clay` or `--look studio`, with `--gap` and `--setback`.
 - Earlier steps, each with its lesson in the log: `roadster_blockout`, `roadster_guide` (guide mesh), `roadster_v3` to `v6`, `merge_morph` and `merge_v2` (morph, not adopted), `merge_stacked`.
 

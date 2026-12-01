@@ -5,9 +5,10 @@ Run:
 
 The reel's first and last frames show a whole classic car floating above a whole
 F1 car, both in grey clay, seen from a high three-quarter angle. This build:
-  - roadster v7: body, leather cockpit, pontoon fenders, wire wheels,
-    barred grille, framed windscreen, lamps
-  - F1: monocoque with cockpit and halo, lofted sidepods, wings, wheels
+  - roadster v8: body, leather cockpit and roll, pontoon fenders, wire wheels, hood ribs,
+    louvres, door lines, split V windscreen, headlamps, fog lamps
+  - F1: monocoque with integrated sidepods, floor, cockpit, halo, airbox, mirrors,
+    suspension, curved front wing, spoked wheels
   - the roadster is raised by GAP so its wheels clear the F1 halo
 Looks:
   clay   - uniform grey clay on a grey backdrop (the reel's modelling-stage look)
@@ -30,6 +31,7 @@ import roadster_v4 as v4            # also applies the v3 (SSK) profile to roads
 import roadster_v5 as v5            # wire wheels
 import roadster_v6 as v6            # leather cockpit, running boards
 import roadster_v7 as v7            # pontoon fenders, framed windscreen
+import roadster_v8 as v8            # detail pass: ribs, louvres, door lines, V screen
 import roadster_v3 as v3
 import roadster_blockout as rb
 import f1_chassis_blockout as f1
@@ -45,7 +47,7 @@ SETBACK = float(sys.argv[sys.argv.index("--setback") + 1]) if "--setback" in sys
 def build_roadster():
     """The whole roadster v6 (leather cockpit, running boards, wire wheels...),
     grouped by material role."""
-    return v7.build_roadster_v7()
+    return v8.build_roadster_v8()
 
 
 def build_f1():
@@ -56,7 +58,9 @@ def build_f1():
     fw = f1.front_wing()
     rw = f1.rear_wing()
     tires, rims = f1.wheels()
-    return {"paint": [body] + pods, "carbon": fw + rw + halo_parts,
+    det = f1.f1_details()
+    return {"paint": [body] + pods + det["paint"], "carbon": fw + rw + halo_parts + det["carbon"],
+            "dark": det["dark"],
             "rubber": tires, "alu": rims, "cockpit": cockpit_parts}
 
 
