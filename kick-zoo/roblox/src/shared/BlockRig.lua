@@ -284,6 +284,7 @@ function BlockRig.egg(parent, cf, a, b)
 	top.Color = b
 	top.Material = Enum.Material.Neon
 	top.Parent = model
+	model.WorldPivot = cf
 	model.Parent = parent
 	return model
 end
