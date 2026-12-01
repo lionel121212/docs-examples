@@ -951,11 +951,16 @@ do
 	end
 	local beam = brick("KickGateBeam", Vector3.new(W + 30, 3, 4), CFrame.new(0, FY + 36, gateZ), Color3.fromRGB(255, 220, 60), deco)
 	beam.CanCollide = false
-	local sign = brick("KickGateSign", Vector3.new(120, 14, 2), CFrame.new(0, FY + 44, gateZ), Color3.fromRGB(232, 51, 59), deco)
+	-- a small wooden sign hanging from the beam on two ropes
+	local sign = brick("KickGateSign", Vector3.new(36, 8, 1.2), CFrame.new(0, FY + 28, gateZ), WOOD, deco)
 	sign.CanCollide = false
-	brick("KickGateSignFrame", Vector3.new(124, 18, 1.4), CFrame.new(0, FY + 44, gateZ), Color3.new(1, 1, 1), deco).CanCollide = false
-	signText2(sign, Enum.NormalId.Back, "KICK ZOO", "HOW FAR CAN YOU KICK?", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
-	signText2(sign, Enum.NormalId.Front, "KICK ZOO", "GOOD LUCK!", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
+	brick("KickGateSignFrame", Vector3.new(38, 10, 0.9), CFrame.new(0, FY + 28, gateZ), WOOD2, deco).CanCollide = false
+	for _, rx in ipairs({ -14, 14 }) do
+		block("KickGateRope", Vector3.new(0.4, 4.5, 0.4), CFrame.new(rx, FY + 33.2, gateZ), Color3.fromRGB(110, 75, 40), deco).CanCollide = false
+	end
+	local ink = Color3.fromRGB(255, 244, 214)
+	signText2(sign, Enum.NormalId.Back, "KICK ZOO", "HOW FAR CAN YOU KICK?", ink, WOOD)
+	signText2(sign, Enum.NormalId.Front, "KICK ZOO", "GOOD LUCK!", ink, WOOD)
 	for _, p in ipairs({ beam, sign }) do
 		p.CanQuery = false
 	end
