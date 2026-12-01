@@ -62,3 +62,8 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Gap 0.70 m reads as an exploded view. Gap 0.35 m reads as one car. The 0.35 m version is the current result. Final render: 256 samples.
 - GUI check (Blender 4.0, via GLB): the scene loads, object names are correct, and the side view shows the stack. No hidden guide objects this time.
 - Open: the roadster body still has no wheel arches. The chassis blocks the view of the body's underside. The sidepods are still boxes.
+
+## 9. Roadster v3: SSK proportions and cycle fenders (done)
+- File: `practice/roadster_v3.py`. Wheelbase 2.95 m (was 2.5 m), body 1.6 m wide (was 1.4 m), height peak 1.15 m. Source figures in `references/research.md`.
+- Fenders: a ring over each wheel (outer minus inner cylinder, EXACT boolean), with the lower half cut away, then bevelled. These are separate standing fenders, not cuts in the body. QA: 0 warnings.
+- The fenders read clearly in the render. The grille is still a block, the windscreen is small, and the sidepods and cockpit are not in this build.
