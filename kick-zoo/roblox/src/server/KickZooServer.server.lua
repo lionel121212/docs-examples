@@ -796,12 +796,12 @@ local function buildWorld()
 	sky.CelestialBodiesShown = true
 	sky.Parent = Lighting
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmo.Density = 0.34
-	atmo.Offset = 0.2
-	atmo.Color = Color3.fromRGB(255, 150, 110)
-	atmo.Decay = Color3.fromRGB(170, 90, 160)
-	atmo.Glare = 0.8
-	atmo.Haze = 1.9
+	atmo.Density = 0.38
+	atmo.Offset = 0.25
+	atmo.Color = Color3.fromRGB(255, 125, 90)
+	atmo.Decay = Color3.fromRGB(165, 65, 150)
+	atmo.Glare = 1
+	atmo.Haze = 2.2
 	atmo.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Saturation = 0.28
@@ -938,14 +938,14 @@ do
 	end
 
 	-- the kick gate: two big towers over the start of the field with a sign between them
-	local gateZ = -10
+	local gateZ = -70
 	for _, sx in ipairs({ -1, 1 }) do
-		for k = 0, 10 do
+		for k = 0, 7 do
 			local c = (k % 2 == 0) and Color3.fromRGB(255, 107, 26) or Color3.new(1, 1, 1)
 			brick("KickGateTower", Vector3.new(10, 5, 10), CFrame.new(sx * (W / 2 + 10), FY + 2.5 + k * 5, gateZ), c, deco)
 		end
-		brick("KickGateCap", Vector3.new(14, 3, 14), CFrame.new(sx * (W / 2 + 10), FY + 57.5, gateZ), Color3.fromRGB(255, 220, 60), deco)
-		local orb = block("KickGateOrb", Vector3.new(7, 7, 7), CFrame.new(sx * (W / 2 + 10), FY + 63, gateZ), Color3.fromRGB(255, 240, 150), deco, Enum.Material.Neon)
+		brick("KickGateCap", Vector3.new(14, 3, 14), CFrame.new(sx * (W / 2 + 10), FY + 41.5, gateZ), Color3.fromRGB(255, 220, 60), deco)
+		local orb = block("KickGateOrb", Vector3.new(7, 7, 7), CFrame.new(sx * (W / 2 + 10), FY + 47, gateZ), Color3.fromRGB(255, 240, 150), deco, Enum.Material.Neon)
 		orb.Shape = Enum.PartType.Ball
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 210, 140)
@@ -953,13 +953,13 @@ do
 		light.Brightness = 2
 		light.Parent = orb
 	end
-	local beam = brick("KickGateBeam", Vector3.new(W + 30, 3, 4), CFrame.new(0, FY + 52, gateZ), Color3.fromRGB(255, 220, 60), deco)
+	local beam = brick("KickGateBeam", Vector3.new(W + 30, 3, 4), CFrame.new(0, FY + 36, gateZ), Color3.fromRGB(255, 220, 60), deco)
 	beam.CanCollide = false
-	local sign = brick("KickGateSign", Vector3.new(120, 14, 2), CFrame.new(0, FY + 60, gateZ), Color3.fromRGB(232, 51, 59), deco)
+	local sign = brick("KickGateSign", Vector3.new(120, 14, 2), CFrame.new(0, FY + 44, gateZ), Color3.fromRGB(232, 51, 59), deco)
 	sign.CanCollide = false
-	brick("KickGateSignFrame", Vector3.new(124, 18, 1.4), CFrame.new(0, FY + 60, gateZ + 0.9), Color3.new(1, 1, 1), deco).CanCollide = false
-	signText2(sign, Enum.NormalId.Front, "KICK ZOO", "HOW FAR CAN YOU KICK?", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
-	signText2(sign, Enum.NormalId.Back, "KICK ZOO", "GOOD LUCK!", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
+	brick("KickGateSignFrame", Vector3.new(124, 18, 1.4), CFrame.new(0, FY + 44, gateZ), Color3.new(1, 1, 1), deco).CanCollide = false
+	signText2(sign, Enum.NormalId.Back, "KICK ZOO", "HOW FAR CAN YOU KICK?", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
+	signText2(sign, Enum.NormalId.Front, "KICK ZOO", "GOOD LUCK!", Color3.fromRGB(255, 235, 90), Color3.fromRGB(232, 51, 59))
 	for _, p in ipairs({ beam, sign }) do
 		p.CanQuery = false
 	end
