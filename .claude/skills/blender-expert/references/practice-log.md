@@ -128,3 +128,9 @@ Each entry: build, what changed, compare numbers, the lesson.
 - `merge_final.py` uses roadster v6. The leather keeps its colour in the clay look, as the reel does.
 - A higher camera showed the interior but made the cars overlap in frame again. Fix: set the classic car back in +Y (`--setback 1.4`), not only up. From the camera this separates the cars vertically, the way the reel does.
 - Reel comparison, mean abs diff: 0.172 (before) -> 0.170 (setback) -> 0.163 (camera aimed between the cars, 58 mm). Silhouette IoU rose to 0.215, the highest so far.
+
+## 19. Skill check: a new object built only from SKILL.md (done)
+- Test object, never built before in this project: a jet-engine nacelle. Lofted body from `smooth_curve`, intake cut with `boolean(..., transfer_material=True)` and `hide_helper`, 18 fan blades from one blade plus `radial_array` about X.
+- Result: it ran on the first try. QA 0 warnings, smooth glossy body, dark intake interior, correct fan.
+- Gap found and added to the SKILL.md mistakes table: in the close-up, the intake lip and walls were faceted (32-point loops and a 32-vertex cutter). Use 64 points or bevel the cut edge for close-ups.
+- Script kept outside the repo: `/root/blender-skill-work/exp/skill_test_nacelle.py`.

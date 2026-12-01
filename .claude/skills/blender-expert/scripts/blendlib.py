@@ -153,10 +153,41 @@ def subsurf(obj, levels=1, render_levels=2):
                    render_levels=render_levels)
 
 
-def boolean(obj, other, op='DIFFERENCE', solver='EXACT'):
+def boolean(obj, other, op='DIFFERENCE', solver='EXACT', transfer_material=False):
+    """Boolean modifier. With transfer_material=True the faces created by the cut
+    take the cutter's material (material_mode TRANSFER), e.g. a dark cockpit
+    interior cut into painted bodywork. Give the cutter that material first."""
     mod = add_mod(obj, 'BOOLEAN', 'Boolean', operation=op, solver=solver,
                   object=other)
+    if transfer_material:
+        mod.material_mode = 'TRANSFER'
     return mod
+
+
+def hide_helper(obj):
+    """Hide a cutter, guide or offset empty everywhere. hide_render alone still
+    shows it in the viewport and in GLB exports."""
+    obj.hide_render = True
+    obj.hide_viewport = True
+    return obj
+
+
+def radial_array(obj, center, count, axis='Z'):
+    """Repeat obj count times around center, about a world axis (spokes, bolts,
+    blades). The object's origin must sit on the rotation centre. Uses an Array
+    modifier with an object offset (a rotated empty), applies it, removes the
+    empty."""
+    step = bpy.data.objects.new(obj.name + "_Step", None)
+    bpy.context.collection.objects.link(step)
+    step.location = center
+    rot = [0.0, 0.0, 0.0]
+    rot["XYZ".index(axis)] = 2 * math.pi / count
+    step.rotation_euler = rot
+    add_mod(obj, 'ARRAY', 'Radial', count=count, use_relative_offset=False,
+            use_object_offset=True, offset_object=step)
+    apply_all_modifiers(obj)
+    bpy.data.objects.remove(step, do_unlink=True)
+    return obj
 
 
 def apply_all_modifiers(obj):

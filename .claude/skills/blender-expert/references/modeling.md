@@ -15,7 +15,7 @@
 
 ## Booleans
 - Use EXACT for final geometry, FAST only for previews.
-- Apply the boolean immediately after the cut. A stack of unapplied booleans breaks when the base changes.
+- Apply a boolean before cutting the same region again: stacked unapplied booleans break when the base changes. A single live cut (for example a cockpit with `transfer_material=True`) can stay unapplied, so the stack remains editable.
 - Cut with a slightly larger cutter (0.5–1 mm bigger) to avoid coplanar faces.
 
 ## Bevels
@@ -48,13 +48,14 @@
 - Sidepods: slim, with an undercut inlet. Monocoque in the middle. Four wheels with a visible suspension pushrod.
 - Dimensions: wheelbase about 3.6 m, track about 1.8 m, height about 0.95 m.
 
-## Merge (the reel's idea)
-- Build the roadster as a separate object, then the F1 chassis.
-- The merge is a cross-section blend. Loft from the roadster body's rear loop to the F1 chassis's front loop, or use a Shrinkwrap on a copy of the body to wrap the chassis.
-- Keep the two as separate objects until the final QA, so each can be checked.
+## Merge (the reel's idea): what worked
+- A cross-section morph (blend roadster loops into F1 loops) was tried and rejected: the blend loses the classic car's width and reads as a blob (practice log rounds 5 and 7).
+- What matched the reel: two complete cars, the classic one raised (gap) AND set back away from the camera (setback), so they separate in frame. See `practice/merge_final.py`.
 
-## Guide-mesh workflow (added from research, tested helpers)
+## Guide-mesh workflow (use with care; see the practice log, rounds 6 and 7)
 Source: [Master Car Creation review](https://www.carbodydesign.com/2018/09/master-car-creation-3d-course/2/) and forum practice. Vendor claims about "Class A" quality are not independently verified.
+
+Worked on the roadster after tapering the ends of both meshes; shrank the morph body. Check dimensions in QA after every wrap, and fall back to a dense loft if it shrinks.
 
 1. Build a coarse guide: the outer silhouette and the panel lines as a low-poly cage. Keep it quads only.
 2. Duplicate the guide. Put Subdivision (levels 2) on the copy, then Shrinkwrap to the guide (`blendlib.shrinkwrap_to`). The copy follows the guide's shape without destructive edits.
