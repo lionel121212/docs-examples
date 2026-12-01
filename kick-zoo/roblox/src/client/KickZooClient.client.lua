@@ -463,7 +463,7 @@ do
 			hi = hi:Max(cf.Position + size / 2)
 		end
 		local center, ext = (lo + hi) / 2, (hi - lo).Magnitude
-		local cam = new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(center + Vector3.new(-0.9, 0.5, -1.4).Unit * ext * 1.45, center), Parent = vp })
+		local cam = new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(center + Vector3.new(-0.9, 0.5, -1.4).Unit * ext * 1.2, center), Parent = vp })
 		vp.CurrentCamera = cam
 		return vp
 	end
@@ -519,12 +519,12 @@ do
 	local function eggView(parent, props)
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
-		vp.Ambient = Color3.fromRGB(200, 190, 220)
-		vp.LightColor = Color3.fromRGB(255, 245, 230)
+		vp.Ambient = Color3.fromRGB(235, 225, 245)
+		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(165, 85, 255), Color3.fromRGB(255, 220, 70))
-		local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -9.5), Vector3.new(0, -0.1, 0)), Parent = vp })
+		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(150, 90, 255), Color3.fromRGB(255, 220, 70))
+		local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.6, -12), Vector3.new(0, -0.1, 0)), Parent = vp })
 		vp.CurrentCamera = cam
 		table.insert(spin, { m = m, t = math.random() * 6 })
 		return vp, m

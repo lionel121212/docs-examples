@@ -255,7 +255,12 @@ function BlockRig.egg(parent, cf, a, b)
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 		part.Size = Vector3.new(H / layers + 0.02, r * 2, r * 2)
 		part.CFrame = cf * CFrame.new(0, y0 * H + H / layers / 2 - H / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		part.Color = a:Lerp(Color3.new(1, 1, 1), 0.18 * (1 - y))
+		-- shell: soft stripes, lighter towards the top
+		local c = a:Lerp(Color3.fromRGB(255, 150, 230), y * 0.6)
+		if i % 3 == 1 then
+			c = c:Lerp(Color3.new(1, 1, 1), 0.25)
+		end
+		part.Color = c
 		part.Material = Enum.Material.SmoothPlastic
 		part.Parent = model
 	end

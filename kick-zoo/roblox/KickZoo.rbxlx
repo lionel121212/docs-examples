@@ -2557,7 +2557,12 @@ function BlockRig.egg(parent, cf, a, b)
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
 		part.Size = Vector3.new(H / layers + 0.02, r * 2, r * 2)
 		part.CFrame = cf * CFrame.new(0, y0 * H + H / layers / 2 - H / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
-		part.Color = a:Lerp(Color3.new(1, 1, 1), 0.18 * (1 - y))
+		-- shell: soft stripes, lighter towards the top
+		local c = a:Lerp(Color3.fromRGB(255, 150, 230), y * 0.6)
+		if i % 3 == 1 then
+			c = c:Lerp(Color3.new(1, 1, 1), 0.25)
+		end
+		part.Color = c
 		part.Material = Enum.Material.SmoothPlastic
 		part.Parent = model
 	end
@@ -2586,6 +2591,7 @@ function BlockRig.egg(parent, cf, a, b)
 	top.Color = b
 	top.Material = Enum.Material.Neon
 	top.Parent = model
+	model.WorldPivot = cf
 	model.Parent = parent
 	return model
 end
@@ -62130,7 +62136,7 @@ do
 			hi = hi:Max(cf.Position + size / 2)
 		end
 		local center, ext = (lo + hi) / 2, (hi - lo).Magnitude
-		local cam = new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(center + Vector3.new(-0.9, 0.5, -1.4).Unit * ext * 1.45, center), Parent = vp })
+		local cam = new("Camera", { FieldOfView = 35, CFrame = CFrame.lookAt(center + Vector3.new(-0.9, 0.5, -1.4).Unit * ext * 1.2, center), Parent = vp })
 		vp.CurrentCamera = cam
 		return vp
 	end
@@ -62186,12 +62192,12 @@ do
 	local function eggView(parent, props)
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
-		vp.Ambient = Color3.fromRGB(200, 190, 220)
-		vp.LightColor = Color3.fromRGB(255, 245, 230)
+		vp.Ambient = Color3.fromRGB(235, 225, 245)
+		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(165, 85, 255), Color3.fromRGB(255, 220, 70))
-		local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -9.5), Vector3.new(0, -0.1, 0)), Parent = vp })
+		local m = BlockRig.egg(vp, CFrame.new(), Color3.fromRGB(150, 90, 255), Color3.fromRGB(255, 220, 70))
+		local cam = new("Camera", { FieldOfView = 30, CFrame = CFrame.lookAt(Vector3.new(0, 1.6, -12), Vector3.new(0, -0.1, 0)), Parent = vp })
 		vp.CurrentCamera = cam
 		table.insert(spin, { m = m, t = math.random() * 6 })
 		return vp, m
