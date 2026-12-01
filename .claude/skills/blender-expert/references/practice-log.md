@@ -42,6 +42,11 @@ Each entry: build, what changed, compare numbers, the lesson.
 - GUI review found: a kink in the roof behind the cabin, and the body sits lower than the wheel tops. Those are the next fixes.
 - Blender 4.0 cannot open .blend files saved by bpy 5.3 (header "BLENDER17-01", and a zstd-wrapped variant). Bridge: export GLB from bpy, then import it in the 4.0 GUI. The glTF importer needs numpy in the system Python (`apt install python3-numpy`).
 
-## 6. Plan: guide-mesh roadster (not started)
-- Next round: rebuild the roadster body as a guide mesh with Shrinkwrap, and compare it with the current lofts on the same camera.
+## 6. Roadster, guide-mesh round (done)
+- File: `practice/roadster_guide.py`. Guide: 7 stations x 12 points with Subdivision 2, hidden. Surface: 25 stations x 32 points, Subdivision 1, Shrinkwrap onto the guide, then bevel.
+- Compared with the lofted roadster on the same camera (`scripts/compare.py`): silhouette IoU 0.97 at first, 0.955 after the nose changes. Mean abs diff 0.027 to 0.039.
+- Round 1 problem: a fold at the nose. Cause: a large flat end cap on the surface wrapped onto a flat end cap on the guide. Tapering only the surface ends did not fix it. Tapering the guide ends too (end_taper 0.5 on both) removed the fold.
+- Round 1 side effect: the grille stuck out of the rounder nose. Fix: move it back to x 1.84.
+- GUI review found: the guide was still visible in the viewport and in the GLB export, because `hide_render` does not affect either. Fix: `hide_viewport = True` as well.
+- Open: the chrome grille reads as a bar. The wheel arches are still missing. The surface is still a clay blockout.
 - Helpers added and tested headless: `blendlib.shrinkwrap_to`, `blendlib.crease_edges`. Crease rendering not yet checked in the GUI.

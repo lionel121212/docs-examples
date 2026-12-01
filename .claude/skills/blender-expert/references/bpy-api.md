@@ -36,3 +36,6 @@ The official 5.0 and 5.x pages were blocked from this session (docs.blender.org 
 - 5.0: creating drivers from Python makes two keyframes, not an F-Curve modifier (from the Animation notes snippet).
 - 5.1: Python upgraded to 3.13. The `columns` parameter of `UILayout.template_list` is deprecated.
 - Our build uses bpy 5.3.0. Check every new API name with a headless run before depending on it.
+
+## Visibility for guides and exports
+- `hide_render` hides an object only in renders. The viewport and GLB export still show it. For guide meshes, set `hide_viewport = True` and `hide_render = True`.
