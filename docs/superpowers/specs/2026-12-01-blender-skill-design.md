@@ -23,7 +23,7 @@ Give Claude a Blender skill that reaches expert-level work (hard-surface modelin
 - Blender's download host is not reachable through the proxy. `pip` (bpy wheel) is the install path.
 
 ## Calls I made
-- The skill lives in the repo at `.claude/skills/blender-expert/` so it persists.
+- The skill lives in the repo at `.claude/skills/blender/` so it persists.
 - Scale is in meters, modifiers are kept non-destructive, and transforms are applied before export.
 - Compare-to-reference is visual, using the reel frames (720 px). It is not a metric match.
 

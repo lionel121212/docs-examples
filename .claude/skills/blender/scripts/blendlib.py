@@ -1,7 +1,7 @@
 """Helpers for building Blender scenes headlessly with bpy.
 
 Import from a build script:
-    import sys; sys.path.insert(0, "/home/user/docs-examples/.claude/skills/blender-expert/scripts")
+    import sys; sys.path.insert(0, "/home/user/docs-examples/.claude/skills/blender/scripts")
     from blendlib import *
 
 Everything here works without a GUI. Units are meters. Angles are radians
