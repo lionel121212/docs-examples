@@ -72,3 +72,10 @@ Each entry: build, what changed, compare numbers, the lesson.
 - `f1_chassis_blockout.py`: sidepods are lofts now, low and narrow at the inlet, tall at the rear, bevelled. They replace the boxes. QA: 0 warnings.
 - The stacked merge (`merge_stacked.py`) uses the same sidepods. Final re-render at gap 0.35 m.
 - Still open: the cockpit or halo, a shaped windscreen, and a grille that is not a bar.
+
+## 11. Roadster v4: barred grille and curved windscreen (done)
+- File: `practice/roadster_v4.py`, built on v3 (SSK proportions, cycle fenders).
+- Grille: a dark recessed frame with six vertical chrome bars, placed at x 2.13 (just in front of the body's flat nose face). Before, it was buried at 2.02 and invisible.
+- Windscreen: a thin glass panel bent with Simple Deform (BEND), applied. Angle 12 degrees. At 35 degrees it looked like a wedge.
+- Found while building: `rb.build_details()` also creates the old grille and windscreen. They must be removed, or the old ones render too.
+- Open: the cockpit and the F1 halo, and the sidepods of the stacked merge still need work.

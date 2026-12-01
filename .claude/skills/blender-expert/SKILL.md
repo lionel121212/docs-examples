@@ -84,3 +84,8 @@ Live in `practice/`. Each is a `.py` that builds one scene and renders it into t
 - `practice/merge_hero.py`: the reel's idea, a roadster body over an F1 chassis, in grey clay then a studio render.
 
 Rules for practice: no shortcut that skips the QA or compare steps, and every build records what changed in `references/practice-log.md`.
+
+## Practice builds, latest
+- `practice/roadster_v3.py`: SSK proportions with cycle fenders.
+- `practice/roadster_v4.py`: barred grille and a bent windscreen.
+- `practice/merge_stacked.py`: roadster body over the F1 chassis, with lofted sidepods.
