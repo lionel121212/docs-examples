@@ -59989,9 +59989,6 @@ local function buildWorld()
 			local c = ((ix + iz) % 2 == 0) and LIME or LIME2
 			brick("StartArea", Vector3.new(TILE, 1, TILE), CFrame.new(-SW / 2 + TILE / 2 + ix * TILE, -0.5, TILE / 2 + iz * TILE), c, world)
 		end
-		if ix % 20 == 19 then
-			task.wait()
-		end
 	end
 	block("KickLine", Vector3.new(W, 0.05, 1), CFrame.new(0, 0.03, 0), Color3.new(1, 1, 1), world, Enum.Material.Neon)
 	local spawn = Instance.new("SpawnLocation")
