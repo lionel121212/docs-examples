@@ -710,7 +710,7 @@ local function buildWorld()
 			local orb = block("BaseOrb", Vector3.new(2.4, 2.4, 2.4), CFrame.new(o + Vector3.new(post, 13.4, BD + 1)), b.color, basesFolder, Enum.Material.Neon)
 			orb.Shape = Enum.PartType.Ball
 		end
-		brick("BaseSignFrame", Vector3.new(21, 6.4, 0.8), CFrame.new(o + Vector3.new(0, 9, BD + 1.4)), Color3.new(1, 1, 1), basesFolder)
+		brick("BaseSignFrame", Vector3.new(21, 6.4, 0.8), CFrame.new(o + Vector3.new(0, 9, BD + 0.3)), Color3.new(1, 1, 1), basesFolder)
 		local sign = brick("BaseSign", Vector3.new(20, 5.6, 1), CFrame.new(o + Vector3.new(0, 9, BD + 1)), deep, basesFolder)
 		sign.Name = "BaseSign" .. i
 		signText(sign, Enum.NormalId.Back, "FREE BASE", deep, b.color:Lerp(Color3.new(1, 1, 1), 0.2)).Name = "Owner"
