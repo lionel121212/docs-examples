@@ -79,3 +79,18 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Windscreen: a thin glass panel bent with Simple Deform (BEND), applied. Angle 12 degrees. At 35 degrees it looked like a wedge.
 - Found while building: `rb.build_details()` also creates the old grille and windscreen. They must be removed, or the old ones render too.
 - Open: the cockpit and the F1 halo, and the sidepods of the stacked merge still need work.
+
+## 12. F1 cockpit and halo (done)
+- `f1_chassis_blockout.py`: cockpit opening cut with an EXACT boolean (a vertical cylinder stretched 1.9x along X), a helmet sphere in the seat, and a halo (torus stretched 1.35x along X, at z 0.86) with a front pillar. The cutter is hidden in viewport and render. QA: 0 warnings.
+
+## 13. Final hero shot, matched to the reel (done)
+- File: `practice/merge_final.py`. Complete roadster v4 stacked above the complete F1 car, as in the reel's first and last frames. Two looks from one script: `--look clay` (the reel's modelling stage) and `--look studio` (painted).
+- Compared with the reel frame `f_014`, cropped to 4:5 and resized to 720x900. Mean abs diff by round:
+  - 0.320: light clay, light floor, camera behind the car
+  - 0.199: dark viewport-grey background, no floor, steep top-down camera (cars overlapped in frame)
+  - 0.181: lower camera, dimmer lights
+  - 0.171: darker clay (0.13), wider framing
+- Silhouette IoU against the reel is not meaningful here: the reel frame has the caption text and Instagram buttons in it, which the silhouette counts as foreground.
+- Final: gap 1.3 m, 256 samples, 1080x1350.
+- GUI review (Blender 4.0 via GLB): profile reads as a classic roadster over a low F1 car. The cockpit cutter is hidden and was not exported.
+- Gap to the reel, modelling: the reel's classic car has flowing pontoon fenders joined to the body, a tan interior, wire wheels, and many small parts. Its F1 is wider and lower, with detailed wings and floor. Those need more rounds; materials and camera are now close.

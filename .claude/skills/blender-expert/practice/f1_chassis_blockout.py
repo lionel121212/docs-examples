@@ -146,11 +146,59 @@ def wheels():
     return tires, rims
 
 
+COCKPIT_X = -0.15       # centre of the cockpit opening
+HALO_Z = 0.86           # height of the halo ring
+
+
+def cockpit(body):
+    """Cut the cockpit opening into the monocoque and seat a helmet in it.
+
+    The cutter is a vertical cylinder stretched along X (an elongated oval),
+    cut with an EXACT boolean on top of the monocoque's modifier stack.
+    """
+    from blendlib import boolean
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.24, depth=0.5,
+                                        location=(COCKPIT_X, 0, 0.70))
+    cutter = bpy.context.object
+    cutter.name = "CockpitCutter"
+    cutter.scale = (1.9, 1.0, 1.0)
+    apply_transforms(cutter)
+    cutter.hide_render = True
+    cutter.hide_viewport = True
+    boolean(body, cutter, op='DIFFERENCE', solver='EXACT')
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.14,
+                                         location=(COCKPIT_X - 0.2, 0, 0.66))
+    helmet = bpy.context.object
+    helmet.name = "Helmet"
+    smooth(helmet)
+    return cutter, helmet
+
+
+def halo():
+    """F1 halo: an oval ring over the cockpit plus a single front pillar."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.022,
+                                     major_segments=48, minor_segments=12,
+                                     location=(COCKPIT_X, 0, HALO_Z))
+    ring = bpy.context.object
+    ring.name = "Halo"
+    ring.scale = (1.35, 1.0, 1.0)
+    apply_transforms(ring)
+    smooth(ring)
+
+    pillar_x = COCKPIT_X + 0.32 * 1.35
+    pillar = cylinder("HaloPillar", 0.028, HALO_Z - 0.62, location=(pillar_x, 0, (HALO_Z + 0.62) / 2))
+    smooth(pillar)
+    return [ring, pillar]
+
+
 def main():
     new_scene()
     set_render(960, 540, samples=32 if not FINAL else 256, preview=not FINAL)
 
     body = monocoque()
+    cutter, helmet = cockpit(body)
+    halo_parts = halo()
     pods = sidepods()
     fw = front_wing()
     rw = rear_wing()
@@ -171,11 +219,14 @@ def main():
         assign(t, rubber)
     for r in rims:
         assign(r, alu)
+    for h in halo_parts:
+        assign(h, carbon)
+    assign(helmet, material("Helmet", (0.75, 0.05, 0.05, 1), roughness=0.25, coat=1.0))
 
     ground = box("Floor", (14, 14, 0.02), location=(0, 0, -0.01))
     assign(ground, floor)
 
-    for obj in [body] + pods + fw + rw + tires + rims:
+    for obj in [body] + pods + fw + rw + tires + rims + halo_parts + [helmet]:
         active(obj)
 
     three_point(key=900, fill=250, rim=700, target=(0, 0, 0.4), size=3.0)
