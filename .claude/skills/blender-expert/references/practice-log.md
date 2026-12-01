@@ -134,3 +134,25 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Result: it ran on the first try. QA 0 warnings, smooth glossy body, dark intake interior, correct fan.
 - Gap found and added to the SKILL.md mistakes table: in the close-up, the intake lip and walls were faceted (32-point loops and a 32-vertex cutter). Use 64 points or bevel the cut edge for close-ups.
 - Script kept outside the repo: `/root/blender-skill-work/exp/skill_test_nacelle.py`.
+
+## 20. Roadster v7: pontoon fenders, headlamps, framed windscreen (done)
+- File: `practice/roadster_v7.py`, with `build_roadster_v7()`.
+- Pontoon fenders: ONE loft per side, a station every 3.5 cm. The underside is an arch just clear of each tyre (R + sqrt((R+clear)^2 - dx^2)), continuing down past the arch end so there is no step. The top is a PCHIP curve with a crown over each wheel and the running board between them. The inner edge is buried in the body. This replaced cycle fenders plus boards and made the car read as a 1930s roadster from the side.
+- Headlamps: chrome buckets and glass lenses on stalks, placed from the fender crown curve. The v1 lamps had been buried since the v3 proportion change, and nobody noticed for five rounds. Plus a chrome front bumper.
+- Windscreen: chrome frame (box minus box, same tilt and bend as the glass). Without a frame, glass against a dark world read as a dark plank.
+- Reflection cards (`blendlib.reflection_card`): large emissive panels, invisible to the camera, so glossy paint and glass have something to reflect.
+
+## 21. F1: integrated sidepods, real wheels, floor, curved wing (done)
+- Sidepods are part of the monocoque's cross-section: low points on each loop are pushed out by a PCHIP width curve, fading above the sidepod's top edge. One surface, so no reflection seam. The separate sidepod lofts had intersected the tub.
+- Wheels: a tyre ring (cylinder minus the rim opening), rounded shoulders, a recessed rim, 10 spokes per face (`radial_array`), a centre nut. A solid tyre cylinder hides any rim inside it.
+- Floor plate: a thin loft, widest between the wheels. It gives the F1 its real silhouette from above.
+- Front wing: elements curve up toward the tips with Simple Deform BEND.
+- BUG FOUND: Simple Deform on an 8-vertex box only skews it. Nothing bends without vertices along the bend axis. The windscreen "bend" from v4 onward had never curved anything. Fix: `blendlib.densify` (Subdivision SIMPLE, applied) before every deform. The wing check now measures tips higher than the centre.
+- Second wing lesson: tilting the flaps first and then bending about world X folded them like paper. Bend first, then tilt. Keep angles small (8 to 14 degrees).
+- QA now skips rig helpers (anything hidden from render or camera: cards, cutters, guides) and lists them, so their deliberate rotation does not raise warnings.
+
+## 22. Skill check 2: a go-kart from SKILL.md only (done)
+- Used the new techniques: integrated side bulges in the loop, tyre rings with recessed spoked rims, a spoiler with `densify` + BEND + a measurement (tips 5 cm above the centre), reflection cards, glossy test.
+- Ran on the first try: QA 0 warnings (cards skipped and listed), smooth gloss, rims visible.
+- Gap found and added to the mistakes table: the spoiler floated with no struts. QA cannot catch that.
+- Script kept outside the repo: `/root/blender-skill-work/exp/skill_test_kart.py`.

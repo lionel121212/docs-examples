@@ -45,8 +45,14 @@ def _analyze(obj):
 
 def report(objects, strict=False):
     problems = 0
+    skipped = []
     for obj in objects:
         if obj.type != 'MESH':
+            continue
+        # Rig helpers (reflection cards, cutters, guides) are not part of the model:
+        # they are hidden from render or from the camera, and are aimed on purpose.
+        if obj.hide_render or not getattr(obj, "visible_camera", True):
+            skipped.append(obj.name)
             continue
         issues = []
         s = obj.scale
@@ -68,6 +74,8 @@ def report(objects, strict=False):
         for msg in issues:
             print(f"[qa]   WARN {obj.name}: {msg}")
         problems += len(issues)
+    if skipped:
+        print(f"[qa] skipped helpers (hidden from render or camera): {', '.join(skipped)}")
     print(f"[qa] done, {problems} warning(s)")
     if strict and problems:
         raise SystemExit(1)

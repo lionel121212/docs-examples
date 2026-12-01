@@ -378,3 +378,37 @@ def smooth_curve(t, pts):
             h11 = s**3 - s**2
             return h00 * ys[k] + h10 * h[k] * m[k] + h01 * ys[k + 1] + h11 * h[k] * m[k + 1]
     return ys[-1]
+
+
+# ------------------------------------------------------------- studio reflections
+
+def reflection_card(name, size, location, target=(0, 0, 0), strength=6.0, color=(1, 1, 1)):
+    """A large emissive panel that shows in reflections but not to the camera.
+
+    Glossy paint and glass only look glossy when there is something bright to
+    reflect. Against a black world a windscreen reads as a dark plank. Cards
+    are the studio-photography fix: big softboxes, invisible to the camera.
+    """
+    bpy.ops.mesh.primitive_plane_add(size=1, location=location)
+    card = bpy.context.object
+    card.name = name
+    card.scale = (size[0], size[1], 1)
+    apply_transforms(card)
+    aim(card, target)              # plane normal (+Z) faces away; -Z faces the target
+    mat = material(name + "_Emit", (0, 0, 0, 1), roughness=1.0,
+                   emission=(*color, 1), emission_strength=strength)
+    assign(card, mat)
+    card.visible_camera = False
+    card.visible_shadow = False
+    return card
+
+
+def densify(obj, levels=4):
+    """Add evenly spaced geometry without rounding the shape (Subdivision,
+    type SIMPLE, applied). Simple Deform BEND/TWIST/TAPER moves vertices only,
+    so an 8-vertex box does not bend: it only skews. Densify first."""
+    mod = add_mod(obj, 'SUBSURF', 'Densify', levels=levels, render_levels=levels,
+                  subdivision_type='SIMPLE')
+    active(obj)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return obj

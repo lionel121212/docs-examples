@@ -65,16 +65,45 @@ def mono_profile(x):
             _piecewise_smooth(t, MONO_TOP))
 
 
+# Sidepods are part of the monocoque's own cross-section (one surface, no seam).
+# Extra half-width added low on each loop, along X:
+SIDEPOD_EXTRA = [(-2.4, 0.0), (-2.0, 0.08), (-1.4, 0.36), (-0.2, 0.40), (0.35, 0.22), (0.75, 0.0)]
+# Height of the sidepod's top edge along X (low inlet at the front, taller at the rear):
+SIDEPOD_TOP = [(-2.4, 0.56), (-1.6, 0.58), (-0.4, 0.52), (0.4, 0.40), (0.75, 0.34)]
+
+
+def _sidepod_weight(z, pod_top):
+    """1 below the sidepod's top edge, fading to 0 just above it (smooth)."""
+    lo, hi = pod_top - 0.10, pod_top + 0.04
+    if z <= lo:
+        return 1.0
+    if z >= hi:
+        return 0.0
+    k = (z - lo) / (hi - lo)
+    return 1.0 - k * k * (3 - 2 * k)
+
+
 def monocoque():
-    """Central tub: narrow waist, widening at the sidepods, tapering nose."""
+    """Central tub with integrated sidepods.
+
+    Each station is the tub's superellipse loop; points low on the loop are
+    pushed outward by SIDEPOD_EXTRA(x), fading out above the sidepod's top edge.
+    Separate sidepod lofts intersected the tub and left a reflection seam; one
+    loft has none. 48 stations x 40 points plus one Subdivision level.
+    """
+    from blendlib import smooth_curve
     stations = []
-    # 48 stations x 32 points plus one Subdivision level: at 15 stations the
-    # glossy paint showed wavy reflections from the facets and profile kinks.
     n = 48
     for i in range(n):
         x = X_REAR + 0.4 + (X_FRONT - 0.05 - (X_REAR + 0.4)) * i / (n - 1)
         hw, b, t = mono_profile(x)
-        stations.append((x, _superellipse(hw, b, t, n=32)))
+        extra = smooth_curve(x, SIDEPOD_EXTRA)
+        pod_top = smooth_curve(x, SIDEPOD_TOP)
+        pts = []
+        for y, z in _superellipse(hw, b, t, n=40):
+            w = _sidepod_weight(z, pod_top)
+            pts.append((y + math.copysign(extra * w, y) if abs(y) > 1e-6 else y, z))
+        stations.append((x, pts))
     body = loft_sections("Monocoque", stations)
     smooth(body)
     subsurf(body, levels=1, render_levels=2)
@@ -107,24 +136,66 @@ def sidepod_loft(side):
 
 
 def sidepods():
-    return [sidepod_loft(side) for side in (-1, 1)]
+    """Sidepods are built into monocoque(). This now returns the parts that sit
+    with them in the body colour: the floor plate. Kept under this name so older
+    scripts still run; sidepod_loft() remains for reference (it left a seam)."""
+    return [floor_plate()]
+
+
+def _bend_up(obj, angle_deg):
+    """Curve a span-wise element (long in Y) so its tips rise: Simple Deform BEND
+    about X, applied. Checked: the tips end up higher than the centre."""
+    from blendlib import add_mod, densify
+    densify(obj, levels=4)          # an 8-vertex box would only skew, not bend
+    add_mod(obj, 'SIMPLE_DEFORM', 'Bend', deform_method='BEND',
+            angle=math.radians(angle_deg), deform_axis='X')
+    apply_all_modifiers(obj)
+    vs = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    centre = [v.z for v in vs if abs(v.y - obj.location.y) < 0.1]
+    tips = [v.z for v in vs if abs(v.y - obj.location.y) > 0.8]
+    if tips and centre and max(tips) < max(centre):      # bent the wrong way: redo
+        for v in obj.data.vertices:
+            v.co.z = -v.co.z
+    return obj
 
 
 def front_wing():
+    """Main plane plus two flaps, each curving up toward the tips, and endplates."""
     parts = []
-    main = box("FrontWing_Main", (0.45, 2.0, 0.03), location=(X_FRONT - 0.25, 0, 0.20))
+    main = box("FrontWing_Main", (0.45, 2.0, 0.03), location=(X_FRONT - 0.25, 0, 0.18))
+    _bend_up(main, 8)
     parts.append(main)
-    for k, (dx, dz) in enumerate([(0.10, 0.03), (0.18, 0.06)]):
-        flap = box(f"FrontWing_Flap{k}", (0.22, 1.9, 0.02),
-                   location=(X_FRONT - 0.25 + dx, 0, 0.20 + dz))
+    # Bend first, THEN tilt for the angle of attack: tilting first and bending
+    # about world X folded the flaps like paper. Small angles: 8-14 degrees.
+    for k, (dx, dz, ang) in enumerate([(0.12, 0.05, 11), (0.22, 0.10, 14)]):
+        flap = box(f"FrontWing_Flap{k}", (0.20, 1.9, 0.02),
+                   location=(X_FRONT - 0.25 + dx, 0, 0.18 + dz))
+        _bend_up(flap, ang)
+        flap.rotation_euler[1] = math.radians(-12 - 8 * k)      # angle of attack
+        apply_transforms(flap)
         parts.append(flap)
     for side in (-1, 1):
-        plate = box(f"FrontWing_Endplate_{side}", (0.4, 0.02, 0.25),
-                    location=(X_FRONT - 0.25, side * 1.0, 0.28))
+        plate = box(f"FrontWing_Endplate_{side}", (0.46, 0.02, 0.30),
+                    location=(X_FRONT - 0.22, side * 1.0, 0.30))
         parts.append(plate)
     for p in parts:
         bevel(p, width=0.005, segments=2)
     return parts
+
+
+def floor_plate():
+    """The wide flat floor under the car, the F1's biggest shape seen from above.
+    A thin loft whose half-width follows smooth_curve: widest between the wheels."""
+    from blendlib import smooth_curve
+    HW = [(-2.2, 0.35), (-1.7, 0.70), (-0.6, 0.80), (0.6, 0.78), (1.3, 0.45), (1.6, 0.20)]
+    stations = []
+    for i in range(60):
+        x = -2.2 + 3.8 * i / 59
+        hw = smooth_curve(x, HW)
+        stations.append((x, _superellipse(hw, 0.04, 0.075, n=24, p=0.15)))
+    plate = loft_sections("Floor_Plate", stations)
+    smooth(plate)
+    return plate
 
 
 def rear_wing():
@@ -141,18 +212,55 @@ def rear_wing():
     return parts
 
 
+def _f1_wheel(x, side, radius):
+    """One F1 wheel: tyre ring, recessed rim, 10 spokes (radial_array), centre nut.
+
+    A solid tyre cylinder hides any rim inside it, so the tyre is a ring:
+    outer cylinder minus the rim opening. The rim disc sits recessed inside.
+    """
+    from mathutils import Matrix
+    from blendlib import boolean, radial_array
+    loc = (x, side * TRACK_HALF, radius)
+    rot = (math.radians(90), 0, 0)
+    rim_r = radius * 0.62
+
+    tyre = cylinder(f"Tire_{x}_{side}", radius, TIRE_W, location=loc, rotation=rot, vertices=64)
+    hole = cylinder(f"TireHole_{x}_{side}", rim_r, TIRE_W + 0.1, location=loc, rotation=rot,
+                    vertices=64)
+    boolean(tyre, hole, op='DIFFERENCE', solver='EXACT')
+    apply_all_modifiers(tyre)
+    bpy.data.objects.remove(hole, do_unlink=True)
+    bevel(tyre, width=0.035, segments=4)          # rounded shoulders
+    smooth(tyre)
+
+    face_y = TIRE_W / 2 - 0.035                   # rim face, recessed from the sidewall
+    rim = cylinder(f"Rim_{x}_{side}", rim_r + 0.002, 2 * face_y, location=loc, rotation=rot,
+                   vertices=64)
+    bevel(rim, width=0.006, segments=2)
+
+    parts = [rim]
+    for face in (-1, 1):                           # spokes on both faces
+        spoke = box(f"RimSpokes_{x}_{side}_{face}", (0.035, 0.016, 1.0), location=(0, 0, 0))
+        hub_r, length = 0.06, rim_r - 0.06 - 0.01
+        spoke.data.transform(Matrix.Translation((0, face * (face_y + 0.008), hub_r + length / 2))
+                             @ Matrix.Scale(length, 4, (0, 0, 1)))
+        spoke.location = loc
+        radial_array(spoke, loc, 10, axis='Y')
+        parts.append(spoke)
+        nut = cylinder(f"WheelNut_{x}_{side}_{face}", 0.045, 0.03,
+                       location=(loc[0], loc[1] + face * (face_y + 0.015), loc[2]), rotation=rot)
+        parts.append(nut)
+    return tyre, parts
+
+
 def wheels():
+    """Returns (tyres, metal parts). Metal = rims, spokes and nuts."""
     tires, rims = [], []
     for x, radius in ((FRONT_AXLE_X, WHEEL_R_FRONT), (REAR_AXLE_X, WHEEL_R_REAR)):
         for side in (-1, 1):
-            loc = (x, side * TRACK_HALF, radius)
-            t = cylinder(f"Tire_{x}_{side}", radius, TIRE_W, location=loc,
-                         rotation=(math.radians(90), 0, 0))
-            bevel(t, width=0.015, segments=2)
-            r = cylinder(f"Rim_{x}_{side}", radius * 0.62, TIRE_W * 1.02, location=loc,
-                         rotation=(math.radians(90), 0, 0))
+            t, parts = _f1_wheel(x, side, radius)
             tires.append(t)
-            rims.append(r)
+            rims += parts
     return tires, rims
 
 

@@ -81,7 +81,7 @@ def roadster_cockpit(body):
     bevel(cushion, width=0.035, segments=3)
     # Keep the back below the body line: the reel's seat sits low in the tub.
     back = box("SeatBack", (0.12, COCKPIT_RY * 1.6, 0.28),
-               location=(seat_x - 0.08, 0, floor_z + 0.24))
+               location=(seat_x - 0.08, 0, floor_z + 0.20))
     back.rotation_euler[1] = math.radians(-12)
     apply_transforms(back)
     bevel(back, width=0.04, segments=3)
@@ -90,7 +90,7 @@ def roadster_cockpit(body):
     n = 9
     span = COCKPIT_RY * 1.5
     pleat = box("SeatPleats", (0.03, 0.012, 0.24),
-                location=(seat_x - 0.02, -span / 2, floor_z + 0.24))
+                location=(seat_x - 0.02, -span / 2, floor_z + 0.20))
     pleat.rotation_euler[1] = math.radians(-12)
     apply_transforms(pleat)
     add_mod(pleat, 'ARRAY', 'Pleats', count=n, use_relative_offset=False,

@@ -5,8 +5,8 @@ Run:
 
 The reel's first and last frames show a whole classic car floating above a whole
 F1 car, both in grey clay, seen from a high three-quarter angle. This build:
-  - roadster v6: body, leather cockpit, cycle fenders, running boards, wire wheels,
-    barred grille, bent windscreen, lamps
+  - roadster v7: body, leather cockpit, pontoon fenders, wire wheels,
+    barred grille, framed windscreen, lamps
   - F1: monocoque with cockpit and halo, lofted sidepods, wings, wheels
   - the roadster is raised by GAP so its wheels clear the F1 halo
 Looks:
@@ -29,6 +29,7 @@ from qa_mesh import report
 import roadster_v4 as v4            # also applies the v3 (SSK) profile to roadster_blockout
 import roadster_v5 as v5            # wire wheels
 import roadster_v6 as v6            # leather cockpit, running boards
+import roadster_v7 as v7            # pontoon fenders, framed windscreen
 import roadster_v3 as v3
 import roadster_blockout as rb
 import f1_chassis_blockout as f1
@@ -44,7 +45,7 @@ SETBACK = float(sys.argv[sys.argv.index("--setback") + 1]) if "--setback" in sys
 def build_roadster():
     """The whole roadster v6 (leather cockpit, running boards, wire wheels...),
     grouped by material role."""
-    return v6.build_roadster_v6()
+    return v7.build_roadster_v7()
 
 
 def build_f1():
@@ -129,6 +130,10 @@ def main():
     else:
         world_color((0.02, 0.02, 0.025), 1.0)
         three_point(key=1100, fill=250, rim=900, target=(0, 0, 0.9), size=3.0)
+        # Reflection cards: invisible to the camera, give paint and glass something to show.
+        from blendlib import reflection_card
+        reflection_card("CardTop", (9, 3), (0, 0.5, 6.0), target=(0, 0.5, 0))
+        reflection_card("CardSide", (8, 2.5), (0.5, -6.0, 3.0), target=(0, 0, 0.8), strength=3.0)
 
     # Steeper, more top-down angle, like the reel's hero frame.
     camera((5.4, -7.6, 6.4), target=(-0.1, 0.6, 1.0), focal_mm=58)
