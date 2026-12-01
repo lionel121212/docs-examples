@@ -1,0 +1,176 @@
+"""Practice 2: open-wheel F1 chassis blockout, real-world meters.
+
+Run:
+    /root/.venvs/bpy/bin/python f1_chassis_blockout.py -- OUT_DIR
+
+Dimensions: length about 5.6 m, width 2.0 m, height 0.95 m, wheelbase 3.6 m.
+Builds the monocoque (lofted), nose, sidepods, front wing, rear wing with
+endplates, and four wheels. Runs QA, then renders a three-quarter view.
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+
+import bpy
+from blendlib import (new_scene, set_render, loft_sections, bevel, smooth, material,
+                      assign, box, cylinder, three_point, world_color, camera, render,
+                      active, apply_transforms, mirror)
+from qa_mesh import report
+
+OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else HERE
+FINAL = "--final" in sys.argv
+
+LENGTH = 5.6
+X_FRONT = 2.8          # nose tip
+X_REAR = -2.8          # rear of the car
+WHEELBASE = 3.6
+FRONT_AXLE_X = 1.8     # wheel centers at x = +-1.8
+REAR_AXLE_X = -1.8
+TRACK_HALF = 0.9       # wheel center at y = +-0.9
+WHEEL_R_FRONT, WHEEL_R_REAR = 0.335, 0.36
+TIRE_W = 0.36
+
+
+def _superellipse(half_w, bottom, top, n=24, p=0.4):
+    cz, hz = (bottom + top) / 2, (top - bottom) / 2
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        c, s = math.cos(a), math.sin(a)
+        pts.append((half_w * math.copysign(abs(c) ** p, c),
+                    cz + hz * math.copysign(abs(s) ** 0.5, s)))
+    return pts
+
+
+def mono_profile(x):
+    """(half_width, bottom_z, top_z) of the monocoque at longitudinal x."""
+    t = (x - X_REAR) / (X_FRONT - X_REAR)
+    t = min(max(t, 0.0), 1.0)
+    half_w = 0.30 + 0.12 * math.sin(math.pi * min(max(t, 0), 1)) ** 0.5
+    if t > 0.75:  # nose tapers
+        half_w = 0.30 * (1 - (t - 0.75) / 0.25) + 0.10 * (1 - (t - 0.75) / 0.25)
+    bottom = 0.12
+    top = 0.66 if t < 0.55 else 0.66 - 0.18 * (t - 0.55) / 0.45
+    if t < 0.15:
+        top = 0.66 - 0.10 * (0.15 - t) / 0.15
+    return max(half_w, 0.06), bottom, top
+
+
+def monocoque():
+    """Central tub: narrow waist, widening at the sidepods, tapering nose."""
+    stations = []
+    for i in range(15):
+        x = X_REAR + 0.4 + (X_FRONT - 0.05 - (X_REAR + 0.4)) * i / 14
+        hw, b, t = mono_profile(x)
+        stations.append((x, _superellipse(hw, b, t)))
+    body = loft_sections("Monocoque", stations)
+    smooth(body)
+    bevel(body, width=0.012, segments=2)
+    return body
+
+
+def sidepods():
+    pods = []
+    for side in (-1, 1):
+        pod = box(f"Sidepod_{side}", (2.0, 0.42, 0.42),
+                  location=(-0.25, side * 0.52, 0.42))
+        bevel(pod, width=0.04, segments=3)
+        pods.append(pod)
+    return pods
+
+
+def front_wing():
+    parts = []
+    main = box("FrontWing_Main", (0.45, 2.0, 0.03), location=(X_FRONT - 0.25, 0, 0.20))
+    parts.append(main)
+    for k, (dx, dz) in enumerate([(0.10, 0.03), (0.18, 0.06)]):
+        flap = box(f"FrontWing_Flap{k}", (0.22, 1.9, 0.02),
+                   location=(X_FRONT - 0.25 + dx, 0, 0.20 + dz))
+        parts.append(flap)
+    for side in (-1, 1):
+        plate = box(f"FrontWing_Endplate_{side}", (0.4, 0.02, 0.25),
+                    location=(X_FRONT - 0.25, side * 1.0, 0.28))
+        parts.append(plate)
+    for p in parts:
+        bevel(p, width=0.005, segments=2)
+    return parts
+
+
+def rear_wing():
+    parts = []
+    beam = box("RearWing_Beam", (0.35, 1.2, 0.08), location=(X_REAR + 0.2, 0, 0.88))
+    main = box("RearWing_Main", (0.42, 1.5, 0.06), location=(X_REAR + 0.1, 0, 0.98))
+    parts += [beam, main]
+    for side in (-1, 1):
+        plate = box(f"RearWing_Endplate_{side}", (0.5, 0.02, 0.55),
+                    location=(X_REAR + 0.1, side * 0.75, 0.80))
+        parts.append(plate)
+    for p in parts:
+        bevel(p, width=0.006, segments=2)
+    return parts
+
+
+def wheels():
+    tires, rims = [], []
+    for x, radius in ((FRONT_AXLE_X, WHEEL_R_FRONT), (REAR_AXLE_X, WHEEL_R_REAR)):
+        for side in (-1, 1):
+            loc = (x, side * TRACK_HALF, radius)
+            t = cylinder(f"Tire_{x}_{side}", radius, TIRE_W, location=loc,
+                         rotation=(math.radians(90), 0, 0))
+            bevel(t, width=0.015, segments=2)
+            r = cylinder(f"Rim_{x}_{side}", radius * 0.62, TIRE_W * 1.02, location=loc,
+                         rotation=(math.radians(90), 0, 0))
+            tires.append(t)
+            rims.append(r)
+    return tires, rims
+
+
+def main():
+    new_scene()
+    set_render(960, 540, samples=32 if not FINAL else 256, preview=not FINAL)
+
+    body = monocoque()
+    pods = sidepods()
+    fw = front_wing()
+    rw = rear_wing()
+    tires, rims = wheels()
+
+    paint = material("F1_Clay", (0.5, 0.5, 0.52, 1), roughness=0.6)
+    carbon = material("Carbon", (0.02, 0.02, 0.025, 1), roughness=0.4)
+    rubber = material("Rubber", (0.02, 0.02, 0.02, 1), roughness=0.8)
+    alu = material("Alu", (0.8, 0.8, 0.8, 1), metallic=1.0, roughness=0.35)
+    floor = material("Floor", (0.04, 0.04, 0.045, 1), roughness=0.6)
+
+    assign(body, paint)
+    for p in pods:
+        assign(p, paint)
+    for w in fw + rw:
+        assign(w, carbon)
+    for t in tires:
+        assign(t, rubber)
+    for r in rims:
+        assign(r, alu)
+
+    ground = box("Floor", (14, 14, 0.02), location=(0, 0, -0.01))
+    assign(ground, floor)
+
+    for obj in [body] + pods + fw + rw + tires + rims:
+        active(obj)
+
+    three_point(key=900, fill=250, rim=700, target=(0, 0, 0.4), size=3.0)
+    world_color((0.02, 0.02, 0.025), 1.0)
+    camera((8.6, -9.8, 3.4), target=(0, 0, 0.45), focal_mm=50)
+
+    report(bpy.context.scene.objects)
+
+    os.makedirs(OUT, exist_ok=True)
+    tag = "final" if FINAL else "preview"
+    render(os.path.join(OUT, f"f1_{tag}.png"))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "f1_chassis.blend"))
+
+
+if __name__ == "__main__":
+    main()

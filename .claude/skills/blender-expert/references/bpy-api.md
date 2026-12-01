@@ -21,3 +21,8 @@
 - Eevee requires a display or an OpenGL context. Use Cycles CPU in this environment.
 - `bpy.ops.render.render(write_still=True)` writes to `scene.render.filepath`.
 - Use `bpy.data` for new data. Use `bpy.ops` only when there is no data API, because operators depend on context.
+
+## Cross-version files
+- bpy 5.3 writes .blend files that Blender 4.0.2 cannot read ("not a blend file"). `compress=False` does not fix it.
+- Bridge: export GLB from bpy (`bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`) and import it in the 4.0 GUI with `--python-expr "bpy.ops.import_scene.gltf(filepath=...)"`. Names and transforms survive.
+- The default startup Cube, Camera, and Light show up next to imported objects. They come from `--factory-startup`, not from the model.

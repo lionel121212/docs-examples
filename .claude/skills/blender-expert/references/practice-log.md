@@ -31,3 +31,13 @@ Each entry: build, what changed, compare numbers, the lesson.
   - Double-click on a number field enters edit mode with the text selected. Use Ctrl+A, type, Enter.
   - The file browser path field did not take a double-click. Save to the default folder and move the file with a shell command, or use a single click on the path field.
   - Blender 4.0.2 (apt) is older than bpy 5.3 (pip). Scripted and GUI work do not share the same version, so check which version a script targets.
+
+## 4. F1 chassis blockout (done, round 2)
+- File: `practice/f1_chassis_blockout.py`. Monocoque (lofted from `mono_profile`), nose, sidepods, front wing on the nose (z 0.20), rear wing with endplates, four wheels with rims. QA: 0 warnings.
+- Round 1 problem: the front wing sat on the ground, 0.3 m ahead of the nose. Fix: the nose now reaches x 2.75, and the wing sits at z 0.20.
+- Still open: sidepods look like boxes; no halo or cockpit; the wheel rims are plain disks.
+
+## 5. Morph: roadster to F1 (done, round 1)
+- File: `practice/merge_morph.py`. This is the reel's idea. 27 stations, each a blend of a roadster loop and an F1 loop (same point count, so the indices match). The blend weight k is a smoothstep from t 0.25 to 0.85. Station x positions are blended too. Result: a continuous body from the tail to the nose, with the F1 wings and wheels attached. QA: 0 warnings. Final render: 256 samples, 34 s.
+- GUI review found: a kink in the roof behind the cabin, and the body sits lower than the wheel tops. Those are the next fixes.
+- Blender 4.0 cannot open .blend files saved by bpy 5.3 (header "BLENDER17-01", and a zstd-wrapped variant). Bridge: export GLB from bpy, then import it in the 4.0 GUI. The glTF importer needs numpy in the system Python (`apt install python3-numpy`).
