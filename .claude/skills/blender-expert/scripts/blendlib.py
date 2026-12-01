@@ -274,3 +274,37 @@ def save_blend(path):
     bpy.ops.wm.save_as_mainfile(filepath=path)
     print("SAVED", path)
     return path
+
+
+# ------------------------------------------------------------ guide mesh
+
+def shrinkwrap_to(obj, guide, offset=0.0, wrap='NEAREST_SURFACEPOINT'):
+    """Non-destructively constrain obj onto guide (guide-mesh workflow).
+
+    Build a coarse guide (the outer silhouette and panel layout), then model
+    the real surface on a copy that sits on it. offset pushes the surface out
+    along the normals (e.g. the sheet thickness). Add it after Subdivision in the
+    stack (evaluated later), so the wrap uses the smoothed cage.
+    """
+    mod = add_mod(obj, 'SHRINKWRAP', 'Shrinkwrap', target=guide,
+                  wrap_method=wrap, offset=offset)
+    return mod
+
+
+def crease_edges(obj, edges_fn, value=1.0):
+    """Mark edges with a sharpness crease (Subdivision keeps them sharp).
+
+    edges_fn(edge) -> bool selects which edges to crease. Works on the mesh
+    data, so it survives re-running a build script.
+    """
+    import bmesh as _bm
+    mesh = obj.data
+    bm = _bm.new()
+    bm.from_mesh(mesh)
+    layer = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
+    for e in bm.edges:
+        if edges_fn(e):
+            e[layer] = value
+    bm.to_mesh(mesh)
+    bm.free()
+    return obj

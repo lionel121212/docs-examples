@@ -26,3 +26,13 @@
 - bpy 5.3 writes .blend files that Blender 4.0.2 cannot read ("not a blend file"). `compress=False` does not fix it.
 - Bridge: export GLB from bpy (`bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`) and import it in the 4.0 GUI with `--python-expr "bpy.ops.import_scene.gltf(filepath=...)"`. Names and transforms survive.
 - The default startup Cube, Camera, and Light show up next to imported objects. They come from `--factory-startup`, not from the model.
+
+## Blender 5.x notes (from search snippets, NOT verified)
+The official 5.0 and 5.x pages were blocked from this session (docs.blender.org and developer.blender.org do not resolve). Treat these as leads to verify by running code, not as facts.
+- 5.0: Principled BSDF and Metallic BSDF gained thin-film iridescence for dielectrics. Source: [Blender 5.0 Cycles notes](https://developer.blender.org/docs/release_notes/5.0/cycles/) (not opened directly).
+- 5.0: six new Geometry-Nodes modifiers. Their names are not verified. Source: [CG Channel](https://www.cgchannel.com/2025/11/blender-5-0-is-out-check-out-its-5-key-features).
+- 5.0: Boolean modifier options were clarified. Details not verified.
+- 5.0: `bpy.types.Action` lost `fcurves` and `groups` (from the [5.0 change log](https://docs.blender.org/api/5.0/change_log.html) snippet). Our scripts do not use these.
+- 5.0: creating drivers from Python makes two keyframes, not an F-Curve modifier (from the Animation notes snippet).
+- 5.1: Python upgraded to 3.13. The `columns` parameter of `UILayout.template_list` is deprecated.
+- Our build uses bpy 5.3.0. Check every new API name with a headless run before depending on it.

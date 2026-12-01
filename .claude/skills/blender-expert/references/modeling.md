@@ -52,3 +52,17 @@
 - Build the roadster as a separate object, then the F1 chassis.
 - The merge is a cross-section blend. Loft from the roadster body's rear loop to the F1 chassis's front loop, or use a Shrinkwrap on a copy of the body to wrap the chassis.
 - Keep the two as separate objects until the final QA, so each can be checked.
+
+## Guide-mesh workflow (added from research, tested helpers)
+Source: [Master Car Creation review](https://www.carbodydesign.com/2018/09/master-car-creation-3d-course/2/) and forum practice. Vendor claims about "Class A" quality are not independently verified.
+
+1. Build a coarse guide: the outer silhouette and the panel lines as a low-poly cage. Keep it quads only.
+2. Duplicate the guide. Put Subdivision (levels 2) on the copy, then Shrinkwrap to the guide (`blendlib.shrinkwrap_to`). The copy follows the guide's shape without destructive edits.
+3. Model the surface on the wrapped copy. Keep edge loops at every crease you want sharp.
+4. Mark hard creases with `blendlib.crease_edges`, or use a bevel with a limit angle instead. Helper is tested headless; check the crease visually in the GUI before relying on it.
+5. Apply the stack only at the end, after QA passes.
+
+Topology rules from the same research:
+- Quads over triangles and n-gons. Triangles pinch under subdivision.
+- Shift+E crease sharpens an edge without adding loops.
+- A high-subdivision base can be retopologized onto with Shrinkwrap or surface snapping.

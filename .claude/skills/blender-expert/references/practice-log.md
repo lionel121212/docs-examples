@@ -41,3 +41,7 @@ Each entry: build, what changed, compare numbers, the lesson.
 - File: `practice/merge_morph.py`. This is the reel's idea. 27 stations, each a blend of a roadster loop and an F1 loop (same point count, so the indices match). The blend weight k is a smoothstep from t 0.25 to 0.85. Station x positions are blended too. Result: a continuous body from the tail to the nose, with the F1 wings and wheels attached. QA: 0 warnings. Final render: 256 samples, 34 s.
 - GUI review found: a kink in the roof behind the cabin, and the body sits lower than the wheel tops. Those are the next fixes.
 - Blender 4.0 cannot open .blend files saved by bpy 5.3 (header "BLENDER17-01", and a zstd-wrapped variant). Bridge: export GLB from bpy, then import it in the 4.0 GUI. The glTF importer needs numpy in the system Python (`apt install python3-numpy`).
+
+## 6. Plan: guide-mesh roadster (not started)
+- Next round: rebuild the roadster body as a guide mesh with Shrinkwrap, and compare it with the current lofts on the same camera.
+- Helpers added and tested headless: `blendlib.shrinkwrap_to`, `blendlib.crease_edges`. Crease rendering not yet checked in the GUI.
