@@ -648,10 +648,6 @@ local function buildWorld()
 				local orb = block("GateOrb", Vector3.new(4, 4, 4), CFrame.new(s * 44, FY + 33, -z.from - 3), accent, world, Enum.Material.Neon)
 				orb.Shape = Enum.PartType.Ball
 			end
-			brick("GateFrame", Vector3.new(84, 15, 1.6), CFrame.new(0, FY + 23, -z.from - 3), Color3.new(1, 1, 1), world)
-			local board = brick("Banner", Vector3.new(80, 12, 2), CFrame.new(0, FY + 23, -z.from - 3), deep, world)
-			signText2(board, Enum.NormalId.Back, string.upper(z.name), z.from .. " m", accent, deep)
-			signText2(board, Enum.NormalId.Front, string.upper(z.name), "", accent, deep)
 		end
 		-- wooden fences along the field
 		for _, s in ipairs({ -1, 1 }) do
@@ -1014,14 +1010,38 @@ do
 			end
 		end
 		for _, sx in ipairs({ -1, 1 }) do
-			local x = sx * (W / 2 + 70)
-			for k = 0, 5 do
-				local fall = block("Waterfall", Vector3.new(10, 4, 3), CFrame.new(x, FY + 1 + k * 4, mid + (g1 - g0) / 2 - 2), Color3.fromRGB(120, 200, 255), deco, Enum.Material.Glass)
-				fall.Transparency = 0.25
-				fall.CanCollide = false
+			-- the waterfall pours down the face of the cliff wall into the river
+			local EDGE = W / 2 + 100
+			local x = sx * (EDGE - 0.6)
+			local top = 35
+			local h = top - (FY - 2)
+			-- a sandy rock wall that the water runs down
+			brick("WaterfallWall", Vector3.new(14, h + 1, 24), CFrame.new(sx * (EDGE + 7), (top + FY - 2) / 2 - 0.5, mid), Color3.fromRGB(226, 190, 120), deco)
+			brick("WaterfallWallTop", Vector3.new(15, 2, 25), CFrame.new(sx * (EDGE + 7), top, mid), Color3.fromRGB(240, 210, 145), deco)
+			local fall = block("Waterfall", Vector3.new(1.2, h, 14), CFrame.new(x, (top + FY - 2) / 2, mid), Color3.fromRGB(120, 200, 255), deco, Enum.Material.Glass)
+			fall.Transparency = 0.2
+			fall.CanCollide = false
+			for k = 0, math.floor(h / 6) do
+				local streak = block("WaterfallStreak", Vector3.new(0.4, 3, 1.2), CFrame.new(x - sx * 0.8, FY + 1 + k * 6, mid + ((k % 3) - 1) * 4), Color3.new(1, 1, 1), deco)
+				streak.Transparency = 0.35
+				streak.CanCollide = false
 			end
-			brick("WaterfallRock", Vector3.new(16, 25, 6), CFrame.new(x, FY + 10, mid + (g1 - g0) / 2 + 2.5), Color3.fromRGB(130, 130, 145), deco)
-			local foam = block("Foam", Vector3.new(14, 1, 6), CFrame.new(x, FY - 1, mid + (g1 - g0) / 2 - 5), Color3.new(1, 1, 1), deco)
+			-- a little notch of water at the top of the cliff
+			local lip = block("WaterfallLip", Vector3.new(8, 1.2, 14), CFrame.new(x + sx * 4, top + 0.6, mid), Color3.fromRGB(70, 160, 240), deco, Enum.Material.Glass)
+			lip.Transparency = 0.15
+			lip.CanCollide = false
+			local spray = Instance.new("ParticleEmitter")
+			spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			spray.Color = ColorSequence.new(Color3.new(1, 1, 1))
+			spray.Size = NumberSequence.new(1.5, 3)
+			spray.Transparency = NumberSequence.new(0.5, 1)
+			spray.Lifetime = NumberRange.new(0.8, 1.2)
+			spray.Rate = 10
+			spray.Speed = NumberRange.new(6, 10)
+			spray.Acceleration = Vector3.new(0, -20, 0)
+			spray.EmissionDirection = Enum.NormalId.Bottom
+			spray.Parent = fall
+			local foam = block("Foam", Vector3.new(6, 1, 16), CFrame.new(x - sx * 3, FY - 1, mid), Color3.new(1, 1, 1), deco)
 			foam.CanCollide = false
 			local pe = Instance.new("ParticleEmitter")
 			pe.Texture = "rbxasset://textures/particles/smoke_main.dds"

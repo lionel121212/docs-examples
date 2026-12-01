@@ -1383,6 +1383,35 @@ local function launch(ball, startCF, result, mine)
 		h = 4 + result.dist * 0.22,
 		speed = 1.5 + result.dist / 120,
 	}
+	if result.perfect then
+		-- a PERFECT kick sets the ball on fire: big flames at the start that calm down in the air
+		local fp = Instance.new("Part")
+		fp.Name = "PerfectFire"
+		fp.Anchored, fp.CanCollide, fp.CanQuery, fp.CanTouch = true, false, false, false
+		fp.Transparency = 1
+		fp.Size = Vector3.new(1, 1, 1)
+		fp.CFrame = startCF
+		local fire = Instance.new("Fire")
+		fire.Size, fire.Heat = 14, 20
+		fire.Color, fire.SecondaryColor = Color3.fromRGB(255, 120, 20), Color3.fromRGB(255, 230, 80)
+		fire.Parent = fp
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/fire_main.dds"
+		pe.Color = ColorSequence.new(Color3.fromRGB(255, 220, 90), Color3.fromRGB(255, 70, 20))
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 0) })
+		pe.Transparency = NumberSequence.new(0.1, 1)
+		pe.Lifetime = NumberRange.new(0.35, 0.6)
+		pe.Rate = 90
+		pe.Speed = NumberRange.new(1, 3)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Parent = fp
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = Color3.fromRGB(255, 150, 50), 18, 3
+		light.Parent = fp
+		fp.Parent = workspace
+		f.fire = { part = fp, fire = fire, pe = pe, light = light }
+	end
 	table.insert(flights, f)
 	if mine then
 		camMode = "follow"
@@ -1811,6 +1840,11 @@ local function onLanded(f)
 	local animalPos = Vector3.new(f.land.X, Config.FIELD_Y, f.land.Z - 3)
 	f.ball.flying = false
 	f.ball.trail.Enabled = false
+	if f.fire then
+		f.fire.fire.Enabled, f.fire.pe.Enabled = false, false
+		game:GetService("Debris"):AddItem(f.fire.part, 1)
+		f.fire = nil
+	end
 	if f.mine then
 		if result.giant then
 			animalPos = animalPos + Vector3.new(0, 0, -6)
@@ -2544,6 +2578,15 @@ RunService.RenderStepped:Connect(function(dt)
 		)
 		f.ball:place(CFrame.new(pos) * AvatarAnim.ballSpin(f.spin))
 		f.pos = pos
+		if f.fire then
+			-- the flames calm down as the ball flies
+			local calm = 1 - math.min(1, t / 0.7)
+			f.fire.part.CFrame = CFrame.new(pos)
+			f.fire.fire.Size = 3 + 11 * calm
+			f.fire.fire.Heat = 4 + 16 * calm
+			f.fire.pe.Rate = 15 + 75 * calm
+			f.fire.light.Brightness = 1 + 2 * calm
+		end
 		if f.mine then
 			camTarget = pos
 			local d = math.max(0, Config.KICK_LINE_Z - pos.Z)
@@ -2553,7 +2596,11 @@ RunService.RenderStepped:Connect(function(dt)
 			if f.lastZone ~= z.id then
 				f.lastZone = z.id
 				zoneBanner.Text = z.name
-				zoneBanner.TextColor3 = z.color:Lerp(WHITE, 0.35)
+				zoneBanner.TextColor3 = z.color:Lerp(WHITE, 0.15)
+				local zs = zoneBanner:FindFirstChildOfClass("UIStroke")
+				if zs then
+					zs.Color = z.color:Lerp(Color3.new(0, 0, 0), 0.7)
+				end
 				zoneBanner.Size = UDim2.fromOffset(300, 40)
 				zoneBanner.Visible = true
 				TweenService:Create(zoneBanner, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(500, 70) }):Play()
