@@ -544,18 +544,15 @@ do
 	local function eggView(parent, props, stand, ca, cb)
 		local vp = new("ViewportFrame", props)
 		vp.BackgroundTransparency = 1
-		vp.Ambient = Color3.fromRGB(235, 225, 245)
+		vp.Ambient = Color3.fromRGB(200, 190, 225)
 		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(150, 90, 255), cb or Color3.fromRGB(255, 215, 70))
+		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(120, 70, 230), cb or Color3.fromRGB(255, 110, 220), stand and 0.22 or 0.4)
 		if stand then
-			-- a round stand with a glowing ring
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.7, 4.6, 4.6), CFrame = CFrame.new(0, -2.45, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 40, 130), Parent = vp })
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.25, 4.9, 4.9), CFrame = CFrame.new(0, -2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 150, 240), Material = Enum.Material.Neon, Parent = vp })
-			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.3, 3.8, 3.8), CFrame = CFrame.new(0, -2.05, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(230, 220, 255), Parent = vp })
+			BlockRig.eggStand(vp, CFrame.new(0, -2.75, 0), ca or Color3.fromRGB(120, 70, 230), cb or Color3.fromRGB(255, 110, 220))
 		end
-		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(0, 2.2, -11.5), Vector3.new(0, -0.6, 0)) or CFrame.lookAt(Vector3.new(0, 1.6, -11), Vector3.new(0, 0, 0)), Parent = vp })
+		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(-3.5, 3.4, -11.5), Vector3.new(0, -0.7, 0)) or CFrame.lookAt(Vector3.new(-2, 1.8, -10.5), Vector3.new(0, 0, 0)), Parent = vp })
 		vp.CurrentCamera = cam
 		table.insert(spin, { m = m, t = math.random() * 6 })
 		return vp, m
@@ -567,7 +564,7 @@ do
 				table.remove(spin, i)
 			else
 				e.t = e.t + dt
-				e.m:PivotTo(CFrame.new(0, math.sin(e.t * 2) * 0.12, 0) * CFrame.Angles(0, e.t * 0.9, math.sin(e.t * 1.3) * 0.06))
+				e.m:PivotTo(CFrame.new(0, 0.1 + math.sin(e.t * 2) * 0.15, 0) * CFrame.Angles(0, e.t * 0.6, math.sin(e.t * 1.3) * 0.05))
 			end
 		end
 	end)
@@ -591,7 +588,9 @@ do
 		label({ Text = "New!", Font = TITLE, Size = UDim2.new(1, -10, 1, -6), Position = UDim2.fromOffset(5, 3), StrokeT = 3, ZIndex = 16, Parent = newTag })
 		pill(box, "ODDS", { Size = UDim2.fromOffset(140, 40), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), BackgroundColor3 = Color3.fromRGB(20, 16, 40), BackgroundTransparency = 0 })
 		-- the egg standing on a glowing stand
-		eggView(box, { Size = UDim2.fromOffset(220, 280), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 200), ZIndex = 14 }, true)
+		local sun = new("Frame", { Size = UDim2.fromOffset(240, 240), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 190), BackgroundTransparency = 1, ZIndex = 12, Parent = box })
+		rays(sun, Color3.fromRGB(255, 220, 250), 12)
+		eggView(box, { Size = UDim2.fromOffset(230, 290), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(118, 198), ZIndex = 14 }, true)
 		-- what can hatch: bigger and brighter the rarer it is
 		local right = new("Frame", { Size = UDim2.new(1, -250, 0, 170), Position = UDim2.fromOffset(240, 66), BackgroundTransparency = 1, ZIndex = 13, Parent = box }, {
 			new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
