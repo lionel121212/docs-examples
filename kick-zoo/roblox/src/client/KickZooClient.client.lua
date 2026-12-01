@@ -555,7 +555,7 @@ do
 			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.25, 4.9, 4.9), CFrame = CFrame.new(0, -2.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 150, 240), Material = Enum.Material.Neon, Parent = vp })
 			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.3, 3.8, 3.8), CFrame = CFrame.new(0, -2.05, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(230, 220, 255), Parent = vp })
 		end
-		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(0, 2.4, -13), Vector3.new(0, -0.6, 0)) or CFrame.lookAt(Vector3.new(0, 1.6, -11), Vector3.new(0, 0, 0)), Parent = vp })
+		local cam = new("Camera", { FieldOfView = 30, CFrame = stand and CFrame.lookAt(Vector3.new(0, 2.2, -11.5), Vector3.new(0, -0.6, 0)) or CFrame.lookAt(Vector3.new(0, 1.6, -11), Vector3.new(0, 0, 0)), Parent = vp })
 		vp.CurrentCamera = cam
 		table.insert(spin, { m = m, t = math.random() * 6 })
 		return vp, m

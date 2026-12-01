@@ -258,9 +258,8 @@ function BlockRig.egg(parent, cf, a, b)
 		return part
 	end
 	-- egg shape: a round bottom and a taller, narrower top
-	local light = a:Lerp(Color3.new(1, 1, 1), 0.25)
 	blob("Bottom", Vector3.new(3, 2.9, 3), CFrame.new(0, -0.55, 0), a)
-	blob("Top", Vector3.new(2.62, 3.7, 2.62), CFrame.new(0, 0.1, 0), light)
+	blob("Top", Vector3.new(2.62, 3.7, 2.62), CFrame.new(0, 0.1, 0), a)
 	-- a ring of gems around the middle
 	local function surface(y, ang)
 		-- radius of the egg at height y (matches the two spheres closely enough)
@@ -276,12 +275,12 @@ function BlockRig.egg(parent, cf, a, b)
 		blob("Gem", Vector3.new(0.55, 0.55, 0.55), CFrame.new(pos), b, Enum.Material.Neon)
 	end
 	-- polka dots above and below the band
-	for k, d in ipairs({ { 1.05, 0.4 }, { 0.95, 2.4 }, { 1.2, 4.3 }, { -1.0, 1.3 }, { -1.1, 3.3 }, { -0.95, 5.2 } }) do
+	for _, d in ipairs({ { 1.05, 0.4 }, { 0.95, 2.4 }, { 1.2, 4.3 }, { -1.0, 1.3 }, { -1.1, 3.3 }, { -0.95, 5.2 } }) do
 		local pos = surface(d[1], d[2]) * 0.96
-		blob("Dot", Vector3.new(0.8, 0.8, 0.8), CFrame.new(pos), k % 2 == 0 and Color3.new(1, 1, 1) or b)
+		blob("Dot", Vector3.new(0.7, 0.7, 0.7), CFrame.new(pos), a:Lerp(Color3.new(1, 1, 1), 0.55))
 	end
 	-- a shine on the upper left
-	local shine = blob("Shine", Vector3.new(0.45, 0.9, 0.45), CFrame.new(surface(0.9, math.rad(240)) * 0.97) * CFrame.Angles(0, 0, math.rad(-20)), Color3.new(1, 1, 1), Enum.Material.Neon)
+	local shine = blob("Shine", Vector3.new(0.3, 0.7, 0.3), CFrame.new(surface(0.9, math.rad(240)) * 0.97) * CFrame.Angles(0, 0, math.rad(-20)), Color3.new(1, 1, 1), Enum.Material.Neon)
 	shine.Transparency = 0.25
 	model.WorldPivot = cf
 	model.Parent = parent
