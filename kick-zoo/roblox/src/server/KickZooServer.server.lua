@@ -952,10 +952,10 @@ do
 			brick("KickZoneEdge", Vector3.new(1, 0.5, KZ.maxZ - KZ.minZ + 1), CFrame.new(sx * (KZ.halfX + 0.5), 0.25, (KZ.minZ + KZ.maxZ) / 2), Color3.new(1, 1, 1), deco)
 		end
 		brick("KickZoneEdge", Vector3.new(KZ.halfX * 2 + 2, 0.5, 1), CFrame.new(0, 0.25, KZ.maxZ + 0.5), Color3.new(1, 1, 1), deco)
-		local sign = brick("KickZoneSign", Vector3.new(20, 4, 0.8), CFrame.new(0, 3.2, KZ.maxZ + 1.4), Color3.fromRGB(212, 156, 84), deco)
+		local sign = brick("KickZoneSign", Vector3.new(20, 4, 0.8), CFrame.new(0, 9.5, KZ.maxZ + 1.4), Color3.fromRGB(212, 156, 84), deco)
 		signText(sign, Enum.NormalId.Back, "KICK ZONE", Color3.fromRGB(212, 156, 84), Color3.fromRGB(255, 244, 214))
 		for _, sx in ipairs({ -8, 8 }) do
-			brick("KickZoneSignPost", Vector3.new(0.8, 3, 0.8), CFrame.new(sx, 1.2, KZ.maxZ + 1.4), Color3.fromRGB(170, 116, 58), deco)
+			brick("KickZoneSignPost", Vector3.new(0.8, 9.5, 0.8), CFrame.new(sx, 4.75, KZ.maxZ + 1.4), Color3.fromRGB(170, 116, 58), deco)
 		end
 
 		-- sand walls with grass on top along the rest of the edge
