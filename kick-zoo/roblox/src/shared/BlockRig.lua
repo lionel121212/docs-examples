@@ -236,57 +236,53 @@ function BlockRig.stepAll(dt)
 	end
 end
 
--- A voxel egg made of little cubes with a zigzag band and glowing gems.
--- Returns a Model centered on cf (about 4 studs tall). a = shell, b = band, step = cube size
-function BlockRig.egg(parent, cf, a, b, step)
-	local v = step or 0.32
+-- A smooth, glossy toy egg: two stretched spheres make the egg shape, with a band of
+-- round gems, polka dots and a shine. Returns a Model centered on cf (about 4 studs tall).
+-- a = shell, b = gems/dots
+function BlockRig.egg(parent, cf, a, b)
 	local model = Instance.new("Model")
 	model.Name = "Egg"
-	local H, R = 4, 1.5
-	local function radius(y) -- y from -H/2 to H/2
-		local t = y / (H / 2)
-		if t <= -1 or t >= 1 then
-			return 0
-		end
-		return R * math.sqrt(1 - t * t) * (1 - 0.2 * t)
+	local function blob(name, size, at, color, mat)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		part.Size = Vector3.new(1, 1, 1)
+		part.CFrame = cf * at
+		part.Color = color
+		part.Material = mat or Enum.Material.SmoothPlastic
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Scale = size
+		mesh.Parent = part
+		part.Parent = model
+		return part
 	end
-	local function inside(x, y, z)
-		local r = radius(y)
-		return x * x + z * z <= r * r
+	-- egg shape: a round bottom and a taller, narrower top
+	local light = a:Lerp(Color3.new(1, 1, 1), 0.25)
+	blob("Bottom", Vector3.new(3, 2.9, 3), CFrame.new(0, -0.55, 0), a)
+	blob("Top", Vector3.new(2.62, 3.7, 2.62), CFrame.new(0, 0.1, 0), light)
+	-- a ring of gems around the middle
+	local function surface(y, ang)
+		-- radius of the egg at height y (matches the two spheres closely enough)
+		local rb = 1.5 * math.sqrt(math.max(0, 1 - ((y + 0.55) / 1.45) ^ 2))
+		local rt = 1.31 * math.sqrt(math.max(0, 1 - ((y - 0.1) / 1.85) ^ 2))
+		local r = math.max(rb, rt)
+		return Vector3.new(math.cos(ang) * r, y, math.sin(ang) * r)
 	end
-	local n = math.ceil(R / v) + 1
-	local ny = math.ceil(H / 2 / v) + 1
-	for iy = -ny, ny do
-		local y = iy * v
-		for ix = -n, n do
-			for iz = -n, n do
-				local x, z = ix * v, iz * v
-				if inside(x, y, z) and not (inside(x + v, y, z) and inside(x - v, y, z) and inside(x, y + v, z) and inside(x, y - v, z) and inside(x, y, z + v) and inside(x, y, z - v)) then
-					local ang = math.atan2(z, x)
-					local band = math.abs(y - 0.25 - 0.32 * math.sin(ang * 4)) < 0.3
-					local hash = math.floor((math.abs(math.sin(ix * 12.9898 + iy * 78.233 + iz * 37.719)) * 43758.5453) % 1 * 100)
-					local c = a:Lerp(Color3.fromRGB(255, 170, 235), math.clamp((y + 2) / 4, 0, 1) * 0.55)
-					local neon = false
-					if band then
-						c = b
-					elseif hash < 4 and y < 1.4 then
-						c, neon = Color3.fromRGB(120, 240, 255), true
-					elseif hash < 22 then
-						c = c:Lerp(Color3.new(1, 1, 1), 0.18)
-					elseif hash > 85 then
-						c = c:Lerp(Color3.new(0, 0, 0), 0.12)
-					end
-					local part = Instance.new("Part")
-					part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-					part.Size = Vector3.new(v, v, v)
-					part.CFrame = cf * CFrame.new(x, y, z)
-					part.Color = c
-					part.Material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic
-					part.Parent = model
-				end
-			end
-		end
+	for k = 0, 11 do
+		local ang = k * math.pi / 6
+		local y = -0.2 + 0.28 * math.sin(k * math.pi / 2)
+		local pos = surface(y, ang) * 0.97
+		blob("Gem", Vector3.new(0.55, 0.55, 0.55), CFrame.new(pos), b, Enum.Material.Neon)
 	end
+	-- polka dots above and below the band
+	for k, d in ipairs({ { 1.05, 0.4 }, { 0.95, 2.4 }, { 1.2, 4.3 }, { -1.0, 1.3 }, { -1.1, 3.3 }, { -0.95, 5.2 } }) do
+		local pos = surface(d[1], d[2]) * 0.96
+		blob("Dot", Vector3.new(0.8, 0.8, 0.8), CFrame.new(pos), k % 2 == 0 and Color3.new(1, 1, 1) or b)
+	end
+	-- a shine on the upper left
+	local shine = blob("Shine", Vector3.new(0.45, 0.9, 0.45), CFrame.new(surface(0.9, math.rad(240)) * 0.97) * CFrame.Angles(0, 0, math.rad(-20)), Color3.new(1, 1, 1), Enum.Material.Neon)
+	shine.Transparency = 0.25
 	model.WorldPivot = cf
 	model.Parent = parent
 	return model

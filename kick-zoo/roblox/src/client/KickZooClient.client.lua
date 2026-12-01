@@ -548,7 +548,7 @@ do
 		vp.LightColor = Color3.fromRGB(255, 250, 240)
 		vp.LightDirection = Vector3.new(-1, -1, -1.2)
 		vp.Parent = parent
-		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(150, 90, 255), cb or Color3.fromRGB(255, 215, 70), stand and 0.3 or 0.5)
+		local m = BlockRig.egg(vp, CFrame.new(), ca or Color3.fromRGB(150, 90, 255), cb or Color3.fromRGB(255, 215, 70))
 		if stand then
 			-- a round stand with a glowing ring
 			new("Part", { Shape = Enum.PartType.Cylinder, Anchored = true, Size = Vector3.new(0.7, 4.6, 4.6), CFrame = CFrame.new(0, -2.45, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(60, 40, 130), Parent = vp })
@@ -577,11 +577,12 @@ do
 			corner(18), stroke(5, Color3.fromRGB(255, 200, 255)), grad(Color3.fromRGB(110, 60, 230), Color3.fromRGB(40, 30, 120), 90),
 		})
 		-- a glowing band across the sky and a few twinkling stars
-		new("Frame", { Size = UDim2.new(1.2, 0, 0, 90), Position = UDim2.new(-0.1, 0, 0, 50), Rotation = -4, BackgroundColor3 = WHITE, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 12, Parent = box }, {
-			new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 230)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 220, 110)) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }),
+		new("Frame", { Size = UDim2.new(1.2, 0, 0, 90), Position = UDim2.new(-0.1, 0, 0, 50), Rotation = -4, BackgroundColor3 = WHITE, BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 12, Parent = box }, {
+			new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 230)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 230, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 220, 110)) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90 }),
 		})
-		for _, st in ipairs({ { 0.33, 0.2, 34 }, { 0.62, 0.17, 22 }, { 0.9, 0.36, 26 }, { 0.05, 0.3, 24 }, { 0.47, 0.32, 18 } }) do
-			label({ Text = "✦", Size = UDim2.fromOffset(st[3], st[3]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(st[1], st[2]), TextColor3 = Color3.fromRGB(255, 240, 200), StrokeT = 0, ZIndex = 13, Parent = box })
+		for _, st in ipairs({ { 0.36, 0.2, 22 }, { 0.6, 0.16, 14 }, { 0.93, 0.33, 18 }, { 0.04, 0.32, 16 }, { 0.5, 0.3, 10 }, { 0.78, 0.2, 12 }, { 0.2, 0.9, 14 } }) do
+			local star = new("Frame", { Size = UDim2.fromOffset(st[3], st[3]), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(st[1], st[2]), Rotation = 45, BackgroundColor3 = Color3.fromRGB(255, 245, 210), BorderSizePixel = 0, ZIndex = 13, Parent = box }, { corner(3) })
+			new("Frame", { Size = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 13, Parent = star })
 		end
 		label({ Text = "MYSTERY EGG", Font = TITLE, Size = UDim2.fromOffset(280, 44), Position = UDim2.fromOffset(18, 10), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 235, 255), StrokeT = 4, ZIndex = 15, Parent = box })
 		local newTag = new("Frame", { Size = UDim2.fromOffset(92, 34), Position = UDim2.fromOffset(292, 16), BackgroundColor3 = WHITE, ZIndex = 15, Parent = box }, {
