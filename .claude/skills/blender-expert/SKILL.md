@@ -26,6 +26,17 @@ python3 -m venv /root/.venvs/bpy
   (use `sys.argv[sys.argv.index("--")+1]` for args).
 - Renders: Cycles CPU only. There is no GPU and no display. Use `set_render(preview=True)` while iterating (16 samples) and the final settings for the deliverable.
 
+## Working in the real Blender UI (hybrid)
+
+Blender 4.0.2 from apt runs on a virtual display, so you can work in its real interface.
+
+- `scripts/gui/gui.sh start` starts Xvfb (:99) and Blender with `--factory-startup`.
+- `gui.sh shot NAME` captures the screen. Read the PNG to see the state.
+- `gui.sh click X Y`, `dclick`, `rclick`, `drag`, `scroll`, `key KEYS`, `type TEXT` act on it.
+- Hover first, then click. Blender ignores a click that comes with the mouse move.
+- Use the GUI for work that needs judgment (choosing a bevel, checking proportions, sculpting). Use bpy scripts for exact repeatable numbers and for batch steps. A good result usually uses both.
+- Every GUI step needs a screenshot check before the next one.
+
 ## The loop (do not skip steps)
 
 1. **Reference first.** Write down the target in numbers: real-world length, width, height, wheelbase, track, and the key proportions. Extract reference frames and look at them before modeling. The only reference we have is the reel in `/tmp/claude-0/-home-user-docs-examples/f13d1be3-1b99-55fb-985c-bf7d2c960039/scratchpad/frames/`. Its frames are 720 px and show finished renders, not modeling steps.

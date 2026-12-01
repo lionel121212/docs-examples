@@ -21,3 +21,13 @@ Each entry: build, what changed, compare numbers, the lesson.
   - Grille still reads as a block. Needs a recess and a vertical bar pattern.
   - Windscreen is a flat slab. Needs curvature and a frame.
   - Silhouette is not compared with the reel yet. The reel frames use a different camera and background, so `compare.py` numbers would mean nothing until a matching camera and background are set up.
+
+## 3. First GUI round: bevelled block in the real Blender UI (done)
+- Ran Blender 4.0.2 with its real interface on a virtual display (Xvfb :99). Drove it with `scripts/gui/gui.sh`: clicks, typed values, key shortcuts, and screenshots I read back.
+- Steps, all done in the UI: typed Scale 2.4 / 1.2 / 0.8 in Object properties, applied scale (Ctrl+A > Scale), added a Bevel modifier by searching "bevel" in Add Modifier, set Amount 0.02 m and Segments 3 by typing, rendered with F12 (EEVEE, about 9 seconds), and saved the render with Save As Image.
+- Output: `out/gui/gui_bevel_block.png` in the work folder (not committed; it is a binary render).
+- Lessons for the GUI path:
+  - Blender ignores a click that arrives with the mouse move. Hover first, then click (`gui.sh click` now does this).
+  - Double-click on a number field enters edit mode with the text selected. Use Ctrl+A, type, Enter.
+  - The file browser path field did not take a double-click. Save to the default folder and move the file with a shell command, or use a single click on the path field.
+  - Blender 4.0.2 (apt) is older than bpy 5.3 (pip). Scripted and GUI work do not share the same version, so check which version a script targets.
