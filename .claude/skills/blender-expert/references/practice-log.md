@@ -94,3 +94,4 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Final: gap 1.3 m, 256 samples, 1080x1350.
 - GUI review (Blender 4.0 via GLB): profile reads as a classic roadster over a low F1 car. The cockpit cutter is hidden and was not exported.
 - Gap to the reel, modelling: the reel's classic car has flowing pontoon fenders joined to the body, a tan interior, wire wheels, and many small parts. Its F1 is wider and lower, with detailed wings and floor. Those need more rounds; materials and camera are now close.
+- Studio look (same script, `--look studio`): dark metallic roadster over a silver F1 with a red helmet, 256 samples. The glossy paint shows wavy reflections on the F1 body, which comes from the loft's low station count. A denser loft or a guide mesh would smooth them out. Final clay vs reel: mean abs diff 0.172.
