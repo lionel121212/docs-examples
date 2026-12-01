@@ -71,3 +71,8 @@ Topology rules from the same research:
 - For width and height along a body, interpolate control points with a monotone cubic: `blendlib.smooth_curve` (PCHIP).
 - Do not use per-segment smoothstep or linear segments. Smoothstep puts a zero slope at every control point, and those plateaus read as waves in glossy reflections. Linear segments read as creases.
 - Test a body for this with glossy paint (metallic 0.9, roughness 0.18) and a strong key light before judging it in clay. Clay hides waves.
+
+## Radial repeats (spokes, bolts, vents)
+- Model one element with its object origin at the centre of rotation. Add an Array modifier: relative offset off, object offset on, offset object = an empty at the same centre, rotated 360/N about the axis. Count N. Apply when final.
+- For laced spokes, make two sets and offset the second by half a step.
+- When building the element with matrices, write shear as an explicit matrix. `Matrix.Shear` axis naming is easy to get wrong (practice log round 15).

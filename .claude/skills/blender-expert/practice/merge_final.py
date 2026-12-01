@@ -5,7 +5,7 @@ Run:
 
 The reel's first and last frames show a whole classic car floating above a whole
 F1 car, both in grey clay, seen from a high three-quarter angle. This build:
-  - roadster v4: body, cycle fenders, wheels, barred grille, bent windscreen, lamps
+  - roadster v5: body, cycle fenders, wire wheels, barred grille, bent windscreen, lamps
   - F1: monocoque with cockpit and halo, lofted sidepods, wings, wheels
   - the roadster is raised by GAP so its wheels clear the F1 halo
 Looks:
@@ -26,6 +26,7 @@ from blendlib import (new_scene, set_render, material, assign, box, three_point,
 from qa_mesh import report
 
 import roadster_v4 as v4            # also applies the v3 (SSK) profile to roadster_blockout
+import roadster_v5 as v5            # wire wheels
 import roadster_v3 as v3
 import roadster_blockout as rb
 import f1_chassis_blockout as f1
@@ -41,14 +42,14 @@ def build_roadster():
     """All roadster v4 parts, returned grouped by material role."""
     body = rb.build_body()
     fenders = v3.build_fenders()
-    tires, rims = v3.build_wheels()
+    tires, wheel_metal = v5.build_wire_wheels()
     for d in rb.build_details():
         if d.name in ("Grille", "Windscreen"):
             bpy.data.objects.remove(d, do_unlink=True)
     lamps = [o for o in bpy.context.scene.objects if o.name.startswith("Lamp_")]
     grille = v4.build_grille()
     windscreen = v4.build_windscreen()
-    return {"paint": [body] + fenders, "chrome": lamps + grille[1:] + rims,
+    return {"paint": [body] + fenders, "chrome": lamps + grille[1:] + wheel_metal,
             "dark": [grille[0]], "rubber": tires, "glass": [windscreen]}
 
 

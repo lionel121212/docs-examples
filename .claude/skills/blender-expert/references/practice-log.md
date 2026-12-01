@@ -102,3 +102,10 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Cause: the profile curves. Per-segment smoothstep forces a zero slope at every control point. Each control point becomes a small plateau in width or height, and glossy paint shows it as a wave.
 - Fix: `blendlib.smooth_curve`, a monotone cubic (PCHIP). The slope is continuous across control points, it flattens only at real peaks, and it does not overshoot. The same 4-variant test with PCHIP showed one clean highlight line.
 - Applied to the F1 monocoque profile and the roadster profile. Regression: all 8 practice builds pass QA with 0 warnings.
+
+## 15. Roadster v5: wire wheels (done)
+- File: `practice/roadster_v5.py`. Tire is a torus (round vintage section). Rim is a thin torus, hub a short cylinder.
+- Spokes: one spoke plus an Array modifier with an object offset. The offset object is an empty at the hub, rotated 360/24 degrees about the wheel axis. Two laced sets of 24 (48 spokes per wheel), the second offset half a step. Each set leans from the hub flange on one side to the rim on the other.
+- Bug found: `Matrix.Shear('XZ', ...)` did not lean the spoke along Y (QA showed the spoke set only 9 mm deep). An explicit matrix with y += lean * z fixed it (59 mm deep).
+- The object origin of the spoke stays on the axle, so rotating about it sweeps the spoke around the wheel. That is the condition that makes the Array rotation work.
+- The hero scene (`merge_final.py`) now uses the wire wheels.
