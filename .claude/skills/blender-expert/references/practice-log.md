@@ -67,3 +67,8 @@ Each entry: build, what changed, compare numbers, the lesson.
 - File: `practice/roadster_v3.py`. Wheelbase 2.95 m (was 2.5 m), body 1.6 m wide (was 1.4 m), height peak 1.15 m. Source figures in `references/research.md`.
 - Fenders: a ring over each wheel (outer minus inner cylinder, EXACT boolean), with the lower half cut away, then bevelled. These are separate standing fenders, not cuts in the body. QA: 0 warnings.
 - The fenders read clearly in the render. The grille is still a block, the windscreen is small, and the sidepods and cockpit are not in this build.
+
+## 10. F1 sidepods as lofts (done)
+- `f1_chassis_blockout.py`: sidepods are lofts now, low and narrow at the inlet, tall at the rear, bevelled. They replace the boxes. QA: 0 warnings.
+- The stacked merge (`merge_stacked.py`) uses the same sidepods. Final re-render at gap 0.35 m.
+- Still open: the cockpit or halo, a shaped windscreen, and a grille that is not a bar.

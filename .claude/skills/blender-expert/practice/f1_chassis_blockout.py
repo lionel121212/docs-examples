@@ -72,14 +72,32 @@ def monocoque():
     return body
 
 
+def _smoothstep(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def sidepod_loft(side):
+    """One sidepod as a loft: a low, narrow inlet at the front, opening to full
+    height at the rear. Replaces the old boxes."""
+    stations = []
+    for i in range(9):
+        t = i / 8
+        x = -2.0 + 2.4 * t
+        k = _smoothstep(t)
+        hw = 0.26 + 0.08 * k          # narrow inlet, fuller at the rear
+        bottom = 0.14
+        top = 0.36 + 0.24 * k         # low inlet, tall rear
+        pts = [(side * 0.52 + y, z) for y, z in _superellipse(hw, bottom, top, n=20, p=0.5)]
+        stations.append((x, pts))
+    pod = loft_sections(f"Sidepod_{side}", stations)
+    smooth(pod)
+    bevel(pod, width=0.02, segments=2)
+    return pod
+
+
 def sidepods():
-    pods = []
-    for side in (-1, 1):
-        pod = box(f"Sidepod_{side}", (2.0, 0.42, 0.42),
-                  location=(-0.25, side * 0.52, 0.42))
-        bevel(pod, width=0.04, segments=3)
-        pods.append(pod)
-    return pods
+    return [sidepod_loft(side) for side in (-1, 1)]
 
 
 def front_wing():
