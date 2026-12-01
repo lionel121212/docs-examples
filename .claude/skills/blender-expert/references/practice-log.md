@@ -50,3 +50,15 @@ Each entry: build, what changed, compare numbers, the lesson.
 - GUI review found: the guide was still visible in the viewport and in the GLB export, because `hide_render` does not affect either. Fix: `hide_viewport = True` as well.
 - Open: the chrome grille reads as a bar. The wheel arches are still missing. The surface is still a clay blockout.
 - Helpers added and tested headless: `blendlib.shrinkwrap_to`, `blendlib.crease_edges`. Crease rendering not yet checked in the GUI.
+
+## 7. Merge round 2: morph with guide and arches (tested, not adopted)
+- File: `practice/merge_v2.py`. Tried the guide mesh on the morph body, then wheel arches with EXACT booleans, then F1 wings and wheels.
+- Result: the guide shrank the morph. Subdivision on a coarse 9-station cage pulled the body inward, and Shrinkwrap carried that over. QA reported 657 zero-area faces and 7 non-manifold edges. The dense loft (27 x 32) keeps the shape. `USE_GUIDE = False` is now the default.
+- Arches cut without errors, but they are not visible. The morph body is only about 0.7 m wide at the wheels, and the F1 wheels sit at 0.9 m, so the cut hits nothing. Arches need a body that is wide at the wheels.
+- Lesson: a morph blends the shapes and loses the roadster's width. The reel's first frame shows the roadster body on the F1 chassis, not a blend.
+
+## 8. Stacked merge (done)
+- File: `practice/merge_stacked.py`. The roadster body (with windscreen, grille, lamps), raised by a gap, sits above the F1 chassis (monocoque, sidepods, wings, wheels). Each piece is a separate object, so QA stays per part.
+- Gap 0.70 m reads as an exploded view. Gap 0.35 m reads as one car. The 0.35 m version is the current result. Final render: 256 samples.
+- GUI check (Blender 4.0, via GLB): the scene loads, object names are correct, and the side view shows the stack. No hidden guide objects this time.
+- Open: the roadster body still has no wheel arches. The chassis blocks the view of the body's underside. The sidepods are still boxes.
