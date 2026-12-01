@@ -66,3 +66,8 @@ Topology rules from the same research:
 - Quads over triangles and n-gons. Triangles pinch under subdivision.
 - Shift+E crease sharpens an edge without adding loops.
 - A high-subdivision base can be retopologized onto with Shrinkwrap or surface snapping.
+
+## Profile curves (learned the hard way, practice log round 14)
+- For width and height along a body, interpolate control points with a monotone cubic: `blendlib.smooth_curve` (PCHIP).
+- Do not use per-segment smoothstep or linear segments. Smoothstep puts a zero slope at every control point, and those plateaus read as waves in glossy reflections. Linear segments read as creases.
+- Test a body for this with glossy paint (metallic 0.9, roughness 0.18) and a strong key light before judging it in clay. Clay hides waves.

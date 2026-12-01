@@ -30,16 +30,10 @@ NOSE = 1.6  # x where the hood ends and the grille starts (front of car is +X)
 
 
 def _piecewise(t, pts):
-    """Linear interpolation over (t, value) control points."""
-    if t <= pts[0][0]:
-        return pts[0][1]
-    for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
-        if t0 <= t <= t1:
-            k = (t - t0) / (t1 - t0)
-            # smoothstep so the surface has no kinks between control points
-            k = k * k * (3 - 2 * k)
-            return v0 + (v1 - v0) * k
-    return pts[-1][1]
+    """Profile curve through (t, value) control points, via PCHIP
+    (blendlib.smooth_curve). Per-segment smoothstep caused wavy reflections."""
+    from blendlib import smooth_curve
+    return smooth_curve(t, pts)
 
 
 HALF_WIDTH = [(0.0, 0.42), (0.15, 0.62), (0.45, 0.70), (0.75, 0.66), (0.92, 0.55), (1.0, 0.40)]

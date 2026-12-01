@@ -308,3 +308,42 @@ def crease_edges(obj, edges_fn, value=1.0):
     bm.to_mesh(mesh)
     bm.free()
     return obj
+
+
+# ------------------------------------------------------------- profile curves
+
+def smooth_curve(t, pts):
+    """Monotone cubic (PCHIP) interpolation through (t, value) control points.
+
+    Use this for body profiles (width, height along the car). Per-segment
+    smoothstep forces a zero slope at EVERY control point, which makes small
+    plateaus that glossy paint shows as waves. PCHIP keeps the slope continuous
+    and only flattens at real peaks and valleys, with no overshoot.
+    """
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    n = len(pts)
+    if t <= xs[0]:
+        return ys[0]
+    if t >= xs[-1]:
+        return ys[-1]
+    h = [xs[k + 1] - xs[k] for k in range(n - 1)]
+    d = [(ys[k + 1] - ys[k]) / h[k] for k in range(n - 1)]
+    m = [0.0] * n
+    m[0], m[-1] = d[0], d[-1]
+    for k in range(1, n - 1):
+        if d[k - 1] * d[k] <= 0:
+            m[k] = 0.0
+        else:
+            w1 = 2 * h[k] + h[k - 1]
+            w2 = h[k] + 2 * h[k - 1]
+            m[k] = (w1 + w2) / (w1 / d[k - 1] + w2 / d[k])
+    for k in range(n - 1):
+        if xs[k] <= t <= xs[k + 1]:
+            s = (t - xs[k]) / h[k]
+            h00 = 2 * s**3 - 3 * s**2 + 1
+            h10 = s**3 - 2 * s**2 + s
+            h01 = -2 * s**3 + 3 * s**2
+            h11 = s**3 - s**2
+            return h00 * ys[k] + h10 * h[k] * m[k] + h01 * ys[k + 1] + h11 * h[k] * m[k + 1]
+    return ys[-1]

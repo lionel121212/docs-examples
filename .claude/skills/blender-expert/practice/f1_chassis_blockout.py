@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
 
 import bpy
-from blendlib import (new_scene, set_render, loft_sections, bevel, smooth, material,
+from blendlib import (subsurf, new_scene, set_render, loft_sections, bevel, smooth, material,
                       assign, box, cylinder, three_point, world_color, camera, render,
                       active, apply_transforms, mirror)
 from qa_mesh import report
@@ -45,29 +45,39 @@ def _superellipse(half_w, bottom, top, n=24, p=0.4):
     return pts
 
 
+MONO_HALF_WIDTH = [(0.0, 0.26), (0.15, 0.36), (0.5, 0.42), (0.75, 0.30), (0.9, 0.16), (1.0, 0.08)]
+MONO_TOP = [(0.0, 0.56), (0.15, 0.66), (0.55, 0.66), (0.8, 0.56), (1.0, 0.48)]
+MONO_BOTTOM = 0.12
+
+
+def _piecewise_smooth(t, pts):
+    """Profile curve through control points. Uses PCHIP (blendlib.smooth_curve):
+    per-segment smoothstep made zero-slope plateaus at every control point,
+    which showed as waves in glossy reflections (see practice log round 14)."""
+    from blendlib import smooth_curve
+    return smooth_curve(t, pts)
+
+
 def mono_profile(x):
     """(half_width, bottom_z, top_z) of the monocoque at longitudinal x."""
-    t = (x - X_REAR) / (X_FRONT - X_REAR)
-    t = min(max(t, 0.0), 1.0)
-    half_w = 0.30 + 0.12 * math.sin(math.pi * min(max(t, 0), 1)) ** 0.5
-    if t > 0.75:  # nose tapers
-        half_w = 0.30 * (1 - (t - 0.75) / 0.25) + 0.10 * (1 - (t - 0.75) / 0.25)
-    bottom = 0.12
-    top = 0.66 if t < 0.55 else 0.66 - 0.18 * (t - 0.55) / 0.45
-    if t < 0.15:
-        top = 0.66 - 0.10 * (0.15 - t) / 0.15
-    return max(half_w, 0.06), bottom, top
+    t = min(max((x - X_REAR) / (X_FRONT - X_REAR), 0.0), 1.0)
+    return (_piecewise_smooth(t, MONO_HALF_WIDTH), MONO_BOTTOM,
+            _piecewise_smooth(t, MONO_TOP))
 
 
 def monocoque():
     """Central tub: narrow waist, widening at the sidepods, tapering nose."""
     stations = []
-    for i in range(15):
-        x = X_REAR + 0.4 + (X_FRONT - 0.05 - (X_REAR + 0.4)) * i / 14
+    # 48 stations x 32 points plus one Subdivision level: at 15 stations the
+    # glossy paint showed wavy reflections from the facets and profile kinks.
+    n = 48
+    for i in range(n):
+        x = X_REAR + 0.4 + (X_FRONT - 0.05 - (X_REAR + 0.4)) * i / (n - 1)
         hw, b, t = mono_profile(x)
-        stations.append((x, _superellipse(hw, b, t)))
+        stations.append((x, _superellipse(hw, b, t, n=32)))
     body = loft_sections("Monocoque", stations)
     smooth(body)
+    subsurf(body, levels=1, render_levels=2)
     bevel(body, width=0.012, segments=2)
     return body
 

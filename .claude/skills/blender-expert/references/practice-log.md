@@ -95,3 +95,10 @@ Each entry: build, what changed, compare numbers, the lesson.
 - GUI review (Blender 4.0 via GLB): profile reads as a classic roadster over a low F1 car. The cockpit cutter is hidden and was not exported.
 - Gap to the reel, modelling: the reel's classic car has flowing pontoon fenders joined to the body, a tan interior, wire wheels, and many small parts. Its F1 is wider and lower, with detailed wings and floor. Those need more rounds; materials and camera are now close.
 - Studio look (same script, `--look studio`): dark metallic roadster over a silver F1 with a red helmet, 256 samples. The glossy paint shows wavy reflections on the F1 body, which comes from the loft's low station count. A denser loft or a guide mesh would smooth them out. Final clay vs reel: mean abs diff 0.172.
+
+## 14. Wavy reflections: diagnosed and fixed (done)
+- Symptom: the glossy studio render showed waves along the F1 body. 48 stations x 32 points plus Subdivision did not remove them.
+- Experiment (`/root/blender-skill-work/exp/wavy_test.py`, not committed): four monocoques side by side in glossy paint, A) bevel with harden normals, B) no bevel, C) bevel without harden, D) no smooth-by-angle. All four showed the same wave, so bevel and shading were not the cause.
+- Cause: the profile curves. Per-segment smoothstep forces a zero slope at every control point. Each control point becomes a small plateau in width or height, and glossy paint shows it as a wave.
+- Fix: `blendlib.smooth_curve`, a monotone cubic (PCHIP). The slope is continuous across control points, it flattens only at real peaks, and it does not overshoot. The same 4-variant test with PCHIP showed one clean highlight line.
+- Applied to the F1 monocoque profile and the roadster profile. Regression: all 8 practice builds pass QA with 0 warnings.
