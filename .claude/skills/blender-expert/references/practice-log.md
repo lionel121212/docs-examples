@@ -161,3 +161,4 @@ Each entry: build, what changed, compare numbers, the lesson.
 - The final studio frame showed dents in the F1 reflections where the sidepod lobe met the tub. The weight fade was only 0.14 m tall, with 40 points per loop.
 - Fix: a 0.26 m fade (top - 0.18 .. top + 0.08) and 56 points per loop. The gloss test shows one continuous reflection from the tub into the sidepod.
 - Regression: all 9 older practice builds pass QA after the round 20-22 changes.
+- Final frames after round 23: clay and studio hero, 256 samples. Clay vs reel: mean abs diff 0.164, silhouette IoU 0.212. GUI review (Blender 4.0, GLB, front ortho): the roadster profile shows the flowing fenders, the lamp on its stalk, the seat and the framed windscreen; the F1 shows the floor, wings and wheels; no helper objects in the export.
