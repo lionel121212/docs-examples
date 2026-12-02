@@ -99,3 +99,59 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: Keep as a benchmark: re-run both after big skill changes
 - evidence: Without: boxes, a sphere nose, seats on a closed lid, a straight bar through the seats, car wheels. With: one lofted body and nose, opening with dark interior, U bars, measured road/guide/upstop wheels, studio light
 - status: project
+
+### 2026-12-01 | f1-reel-match | vehicles | Camera solved from the near wheels alone came out as a 400 mm lens 50 
+- symptom: Camera solved from the near wheels alone came out as a 400 mm lens 50 m away
+- cause: All near-wheel points lie in one plane: depth and focal length are not constrained
+- fix: Add an off-plane point (the far rear tyre's band) - camera_match then converged to 50 mm, rms 5.8 px
+- evidence: rms 2.5 px but lens 400 (degenerate) vs 5.8 px lens 50 with the far tyre; overlay matched wheels and body
+- status: promoted (promoted to: SKILL.md: match a reference frame)
+
+### 2026-12-01 | f1-reel-match | vehicles | Body heights from the 2022 rules sat 0.15-0.25 m below the reference s
+- symptom: Body heights from the 2022 rules sat 0.15-0.25 m below the reference silhouette
+- cause: The reference artist's model is taller over the wheels than the rules (T-cam back-projects to 1.21 m, rules about 1.0 m)
+- fix: When the goal is a frame, read heights off the frame with camera_match.backproject and model to them
+- evidence: Overlay before/after: top outline gap 40 px -> under 8 px; IoU 0.50 -> 0.90
+- status: promoted (promoted to: SKILL.md: match a reference frame)
+
+### 2026-12-01 | f1-reel-match | materials | Position pass rendered all zeros
+- symptom: Position pass rendered all zeros
+- cause: Cycles emission clamps negative colours
+- fix: Encode positions as v/(2R)+0.5 before emitting; decode after (trace_paint does this)
+- evidence: Test cube: emitted y=-1 read back as 0; encoded pass decoded to the right coordinates
+- status: promoted (promoted to: SKILL.md mistakes table; scripts/trace_paint.py)
+
+### 2026-12-01 | f1-reel-match | materials | Traced livery copied sky reflections and the wall behind the car as wh
+- symptom: Traced livery copied sky reflections and the wall behind the car as white paint
+- cause: Raw reference colours include lighting; silhouettes differ at the edges
+- fix: Classify each pixel into a palette, drop light classes on up-facing surfaces, erode the mask, exclude UI boxes, fill only small holes; then redraw key shapes as vectors at the traced positions
+- evidence: Streaks and blotches gone in body_side.png; compare 0.232 -> 0.13 with clean shapes
+- status: promoted (promoted to: scripts/trace_paint.py; SKILL.md)
+
+### 2026-12-01 | f1-reel-match | lighting | Dark asphalt and a black floor rendered mid-grey (139 vs 63 in the ref
+- symptom: Dark asphalt and a black floor rendered mid-grey (139 vs 63 in the reference)
+- cause: Fresnel reflection of a bright sky at grazing angles, even on dark rough materials
+- fix: Lower Specular IOR Level (0.1-0.15) on ground and undertray materials
+- evidence: Asphalt region 139 -> 119 -> matched band; compare 0.131 -> 0.118
+- status: promoted (promoted to: SKILL.md mistakes table)
+
+### 2026-12-01 | f1-reel-match | animation | Cycles warned 'Topology differs, disabling motion blur for object Body
+- symptom: Cycles warned 'Topology differs, disabling motion blur for object Body'
+- cause: A live boolean modifier re-evaluates per motion step
+- fix: Apply booleans (apply_all_modifiers) before motion blur
+- evidence: Warning gone after applying
+- status: promoted (promoted to: SKILL.md mistakes table)
+
+### 2026-12-01 | f1-reel-match | lighting | Tracking shot: car must be sharp, background smeared
+- symptom: Tracking shot: car must be sharp, background smeared
+- cause: Motion blur needs relative motion
+- fix: Parent car and camera to one moving empty (rig_motion), spin wheels at v/r, keep scenery static, shutter 0.5
+- evidence: Background smear 0.42 m at 20 m/s as in the reference; car sharp
+- status: promoted (promoted to: SKILL.md: match a reference frame)
+
+### 2026-12-01 | f1-reel-match | general | Hard to see which parts of a model differ from a reference photo
+- symptom: Hard to see which parts of a model differ from a reference photo
+- cause: Side-by-side images hide small offsets
+- fix: Overlay: render with a transparent film at the matched camera, draw the alpha outline on the reference; plus a block error grid (errgrid)
+- evidence: Overlay showed the engine cover 0.15 m low and the rear wing 0.2 m back; both fixed
+- status: promoted (promoted to: SKILL.md: match a reference frame)

@@ -110,6 +110,10 @@ ImageMagick were present).
 | **animation.py** (only when asked) | `keyframe(obj, path, value, frame)`, `animate_along_path(obj, points, start, end, closed)`, `render_animation(out, start, end, fps)` |
 | **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body) |
 | **environment.py** | `terrain(name, size, height)`, `scatter(surface, obj, density, seed, scale, clear=[(x, y, r)])`, `instance_count(obj)` |
+| Loft any rings / lathe | `loft_rings(name, rings)` (wings: airfoils stacked along Y), `revolve(name, [(r, h)], segments, axis, location)` (tyres, bottles, lamps) |
+| **camera_match.py** | `solve_camera(pairs, (w, h), guess, fix_lens)`, `apply_camera(res)`, `backproject(res, size, px, py, axis, value)` |
+| **trace_paint.py** | `surface_passes(objs, out, size)`, `trace_livery(ref, passes, out, prefix, palette, x_range, z_range, y_range, rules, top_drop, exclude)` |
+| Livery without UVs | `looks.projected_livery(mat, side_png, top_png, x_range, z_range, y_range)` |
 
 Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scripts/gui/gui.sh`
 (GUI driver), `scripts/add_lesson.py` (learning loop), `templates/build_template.py`.
@@ -140,6 +144,25 @@ Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scri
 - **Matching a reference look:** darken materials and world before touching lights; compare
   after each change. For "A over B" shots, raise and set back.
 
+## Match a reference frame (a photo or a video frame, 1:1)
+
+Proven on the reel's final F1 frame (`practice/f1_w14.py`, compare 0.232 -> 0.125).
+1. **Solve the camera** with `camera_match.solve_camera` from 8+ point pairs you can find on
+   both: wheel/tyre rings, a mast top, wing corners. Include points OFF the main plane (the
+   far tyre): coplanar points alone give a nonsense lens. Fix the lens and compare rms.
+2. **Overlay** the model's outline on the frame (transparent film, alpha edges) and fix the
+   proportions to the frame. Read heights and lengths off the frame with `backproject`
+   (pixel -> plane): the artist's model may not follow real specs.
+3. **Trace the paint** with `trace_paint` (palette classes, not colours, so lighting is not
+   baked in), then redraw the key shapes and lettering as crisp vectors at the traced
+   positions; project them with `looks.projected_livery`.
+4. **Rebuild the background** from measured rows (`backproject` on the wall/building
+   planes) and calibrate region colours (wall, ground, body) against the frame.
+5. **Motion** for tracking shots: parent car and camera to one moving empty, spin wheels at
+   v/r, scenery static, Cycles motion blur.
+6. **Measure every round**: `compare.py --crop` on the same box, a block error grid, and
+   zoomed stacks per zone (front / middle / rear). Render only the box (render border).
+
 ## Animation: only when the user asks
 
 Stills are the default deliverable. Build animation (keyframes, motion along a path, turntables,
@@ -156,7 +179,7 @@ into an empty scene and checks object count and size). Game engines: `target='un
 
 | Domain | Status | Read |
 |---|---|---|
-| Vehicles, hard-surface bodies | Practiced (25 rounds) | `references/vehicles.md`, `practice/` |
+| Vehicles, hard-surface bodies | Practiced (25 rounds + a 1:1 frame match) | `references/vehicles.md`, `practice/` |
 | Products, props | Partly (3 skill checks) | `references/domains.md`, `examples/product_*.py` |
 | Architecture, interiors | Practiced once (a small house) | `references/domains.md` (verified items marked), `examples/architecture_house.py` |
 | Organic, characters | Practiced once (a skin-modifier creature) | `references/domains.md`, `examples/organic_environment.py` |
@@ -198,6 +221,11 @@ In an unpracticed domain, test every note before relying on it, and record what 
 | Scattered objects grow through the subject | The scatter does not know where the subject stands | `scatter(..., clear=[(x, y, r)])`; count instances inside the zone |
 | Edge wear lightens whole faces | Pointiness is per vertex; large faces interpolate it | `edge_wear` (Bevel-node normal mask, density independent); measure edge vs centre pixels |
 | Physical sky washes the image out | Sky is in physical units | `sky_world` strength about 0.05, no extra sun lamp |
+| Camera solve gives a 400 mm lens 50 m away | All points in one plane (near wheels only) | Add off-plane points (far tyre, mast top); fix the lens and compare rms |
+| A position/normal pass reads 0 | Emission clamps negative colours | Encode v/(2R)+0.5 before emitting (`trace_paint` does) |
+| Traced paint shows sky reflections and background as white | Raw colours include lighting; silhouettes differ | Palette classes, drop light classes on top faces, erode, exclude UI, small hole fill only |
+| Dark asphalt or undertray renders mid-grey | Fresnel sky reflection at grazing angles | Specular IOR Level 0.1-0.15 on those materials |
+| "Topology differs, disabling motion blur" | A live boolean re-evaluates per motion step | Apply booleans before rendering with motion blur |
 | Colour-based pixel counts read 0% or the wrong part | AgX tone-maps flat colours, and PNGs are sRGB while materials are linear | Render masks with view transform Standard; convert expected colours to sRGB |
 | An object on a smooth path is off its points; a loop starts mid-way | A NURBS curve runs inside its control points; a closed curve starts where it starts | More points or a POLY path for exact positions; check positions at frames |
 

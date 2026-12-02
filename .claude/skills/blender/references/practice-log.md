@@ -177,3 +177,14 @@ Each entry: build, what changed, compare numbers, the lesson.
 - Used only SKILL.md: a lofted hull, a chrome rail (`surface_points` DOWN + closed `tube_along`) with `strut` posts, side vents (`detail_strips` + `surface_detail`), and a waterline groove (`surface_points` NEAREST, sunk, + `tube_along`).
 - Bug found in the library: a post shot 3 m into the sky. When a DOWN ray missed the hull, `surface_points` silently returned the input point. Fix: `on_miss='raise'` by default (it names the missed indices) or `'skip'`. With skip, the posts sit on the deck. QA 0 warnings.
 - Added to the mistakes table.
+
+## 26. The reel's final frame, 1:1 (practice/f1_w14.py)
+- Target: the Mercedes F1 car on the pit straight (reel end, frame e_015), not the clay merge.
+- Camera solved from the near tyres' red bands plus the far rear tyre (50 mm, rms 5.8 px).
+- Body heights back-projected from the frame: the artist's car is about 15 % taller over the
+  wheels than the 2022 rules (T-cam 1.21 m). Profiles follow the frame.
+- Livery traced through position passes into side/top images, then redrawn as vectors.
+- Pit straight from measured rows: wall 1.18 m at y 8, fence 1.5 m, building at y 22.
+- Compare on the car box (0,700)-(1080,1290): 0.232 (first livery) -> 0.118 (ground and
+  background calibrated) -> 0.125 after detail rounds (sharper details shift pixels; judged
+  by zoomed zone stacks, not only the number).
