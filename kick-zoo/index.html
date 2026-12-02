@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Kick Zoo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #8fd3ff;
+    --ink: #ffffff;
+    --ink-shadow: #1b2a4a;
+    --panel: #1f2747ee;
+    --panel-line: #3b4677;
+    --accent: #ffcf33;
+    --accent-ink: #3a2500;
+    --good: #44d16b;
+    --money: #7dff8a;
+    --btn: #ff6b1a;
+    --btn-dark: #c24700;
+    --locked: #2a3156;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #2a4d6e; }
+  }
+  :root[data-theme="dark"] { --bg: #2a4d6e; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); font-family: "Rubik", system-ui, sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .stroke { text-shadow: 0 2px 0 var(--ink-shadow), 2px 0 0 var(--ink-shadow), -2px 0 0 var(--ink-shadow), 0 -2px 0 var(--ink-shadow), 0 4px 8px #0006; }
+
+  #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px; }
+  .chip { background: #0008; border: 2px solid #fff3; border-radius: 14px; padding: 6px 12px; font-weight: 900; pointer-events: auto; }
+  #money { font-size: 26px; color: var(--money); }
+  #rate { font-size: 14px; opacity: .9; font-weight: 700; color: #fff; }
+  #distance { font-size: 18px; text-align: center; }
+  #zoneName { font-size: 13px; font-weight: 700; opacity: .85; }
+
+  #meter { position: fixed; left: 16px; top: 50%; transform: translateY(-50%); width: 34px; height: min(46vh, 320px); border-radius: 18px; border: 3px solid #fff; background: linear-gradient(to top, #e8333b 0%, #ff9b29 45%, #ffe14a 78%, #44d16b 88%, #44d16b 100%); box-shadow: 0 6px 16px #0005; }
+  #meter .perfect { position: absolute; left: -3px; right: -3px; top: 0; height: 12%; border: 3px dashed #fff; border-radius: 16px 16px 4px 4px; }
+  #marker { position: absolute; left: -12px; right: -12px; height: 8px; background: #fff; border-radius: 4px; box-shadow: 0 0 0 2px var(--ink-shadow); bottom: 0; }
+  #meterLabel { position: absolute; bottom: -26px; left: 50%; transform: translateX(-50%); font-weight: 900; font-size: 14px; white-space: nowrap; }
+
+  #bottom { position: fixed; left: 16px; right: 16px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 10px; align-items: flex-end; justify-content: center; }
+  button { font-family: inherit; font-weight: 900; border: none; cursor: pointer; color: #fff; }
+  #kick { flex: 0 1 220px; height: 76px; font-size: 32px; border-radius: 22px; background: var(--btn); box-shadow: 0 7px 0 var(--btn-dark), 0 10px 20px #0005; }
+  #kick:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--btn-dark); }
+  #kick[disabled] { background: #8a93b8; box-shadow: 0 7px 0 #5d6588, 0 10px 20px #0005; }
+  .side { width: 64px; height: 64px; border-radius: 18px; background: #2f6bff; box-shadow: 0 6px 0 #1c3fa3; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
+  .side svg { width: 28px; height: 28px; }
+  .side.zoo { background: #23b35a; box-shadow: 0 6px 0 #137537; }
+  .side .dot { position: absolute; transform: translate(26px,-26px); width: 14px; height: 14px; background: #ff3b3b; border-radius: 50%; border: 2px solid #fff; display: none; }
+
+  #popup { position: fixed; left: 50%; top: 18%; transform: translate(-50%, -20px) scale(.8); opacity: 0; transition: all .35s cubic-bezier(.2,1.6,.4,1); text-align: center; pointer-events: none; width: min(92vw, 360px); }
+  #popup.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  #popup .odds { display: inline-block; background: var(--accent); color: var(--accent-ink); font-weight: 900; border-radius: 999px; padding: 4px 14px; font-size: 18px; text-shadow: none; }
+  #popup .name { font-size: 40px; font-weight: 900; margin: 6px 0 2px; }
+  #popup .new { font-size: 16px; font-weight: 900; color: var(--accent); }
+  #popup .earn { font-size: 20px; color: var(--money); font-weight: 900; }
+  #perfect { position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(.5); font-size: 46px; font-weight: 900; color: var(--accent); opacity: 0; transition: all .25s; pointer-events: none; }
+  #perfect.show { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(-6deg); }
+
+  .sheet { position: fixed; inset: 0; background: #0007; display: none; align-items: flex-end; justify-content: center; z-index: 10; }
+  .sheet.open { display: flex; }
+  .sheet .card { width: min(100%, 520px); max-height: 82vh; overflow: auto; background: var(--panel); border: 2px solid var(--panel-line); border-radius: 24px 24px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet h2 { margin: 0 0 12px; font-size: 24px; display: flex; justify-content: space-between; align-items: center; }
+  .close { background: #fff2; width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
+  .up { display: flex; align-items: center; gap: 12px; background: #fff1; border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .up .info { flex: 1; }
+  .up .t { font-weight: 900; font-size: 18px; }
+  .up .d { font-size: 13px; opacity: .8; }
+  .buy { background: var(--good); box-shadow: 0 4px 0 #22863f; border-radius: 12px; padding: 10px 14px; font-size: 16px; min-width: 96px; }
+  .buy[disabled] { background: #6b7395; box-shadow: 0 4px 0 #4b5275; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .animal { background: #fff1; border-radius: 16px; padding: 10px; text-align: center; border: 2px solid transparent; }
+  .animal.locked { background: var(--locked); opacity: .8; }
+  .animal .sw { width: 44px; height: 44px; margin: 0 auto 6px; border-radius: 12px; border: 3px solid #fff; }
+  .animal .n { font-weight: 900; font-size: 16px; }
+  .animal .m { font-size: 12px; opacity: .85; }
+  .zonehead { grid-column: 1 / -1; font-weight: 900; margin-top: 8px; font-size: 15px; opacity: .9; }
+
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--bg); z-index: 20; gap: 14px; font-weight: 900; font-size: 34px; }
+  #loading .bar { width: 220px; height: 14px; border-radius: 8px; background: #fff4; overflow: hidden; }
+  #loading .bar i { display: block; height: 100%; width: 0; background: #fff; transition: width .2s; }
+  #hint { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); font-weight: 900; font-size: 16px; opacity: .95; white-space: nowrap; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="chip"><div id="money" class="stroke">$0</div><div id="rate">$0 לשנייה</div></div>
+  <div class="chip"><div id="distance" class="stroke">0 מ׳</div><div id="zoneName">אחו</div></div>
+</div>
+
+<div id="meter"><div class="perfect"></div><div id="marker"></div><div id="meterLabel" class="stroke">כוח</div></div>
+
+<div id="perfect" class="stroke">מושלם!</div>
+<div id="popup" class="stroke"><span class="odds" id="pOdds"></span><div class="name" id="pName"></div><div class="new" id="pNew"></div><div class="earn" id="pEarn"></div></div>
+<div id="hint" class="stroke">לחצו "בעט!" כשהסמן למעלה</div>
+
+<div id="bottom">
+  <button class="side zoo" id="zooBtn" aria-label="גן החיות">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="9" r="2"/><circle cx="18" cy="9" r="2"/><circle cx="9.5" cy="5" r="2"/><circle cx="14.5" cy="5" r="2"/><path d="M12 12c-3 0-5 3-5 5.5 0 1.5 1.2 2.5 2.6 2.5 1 0 1.6-.5 2.4-.5s1.4.5 2.4.5c1.4 0 2.6-1 2.6-2.5C17 15 15 12 12 12z"/></svg>
+    חיות<span class="dot" id="zooDot"></span>
+  </button>
+  <button id="kick">בעט!</button>
+  <button class="side" id="upBtn" aria-label="שדרוגים">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    שדרוג
+  </button>
+</div>
+
+<div class="sheet" id="upSheet"><div class="card">
+  <h2>שדרוגים <button class="close" data-close>✕</button></h2>
+  <div id="upList"></div>
+</div></div>
+<div class="sheet" id="zooSheet"><div class="card">
+  <h2><span>גן החיות שלי <small id="zooCount" style="opacity:.7;font-size:15px"></small></span> <button class="close" data-close>✕</button></h2>
+  <div class="grid" id="zooGrid"></div>
+</div></div>
+
+<div id="loading"><div class="stroke">Kick Zoo ⚽</div><div class="bar"><i id="loadBar"></i></div></div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
