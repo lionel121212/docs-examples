@@ -9,7 +9,7 @@
     "start": "nodemon server/server.js",
     "format": "npx prettier --write **/*.{js,md}",
     "format:check": "npx prettier --check **/*.{js,md}",
-    "lint": "npx eslint server/*.js --env=node && npx eslint client/*.js --env=browser"
+    "lint": "npx --yes eslint@8.57.1 server client"
   },
   "license": "Apache-2.0",
   "dependencies": {
@@ -19,6 +19,7 @@
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
+    "eslint": "^8.57.1",
     "nodemon": "^3.0.1"
   }
 }
