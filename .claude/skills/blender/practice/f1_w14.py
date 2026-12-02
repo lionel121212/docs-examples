@@ -203,8 +203,10 @@ def pod_inlets(b):
         angs = [2 * math.pi * i / 24 for i in range(24)]
 
         def oval(x):
-            return [(x, s * (0.47 + 0.15 * math.cos(a)), 0.47 + 0.08 * math.sin(a)) for a in angs]
-        cut = loft_rings("PodInlet", [oval(-0.95), oval(-0.55)])
+            c = [math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a)) for a in angs]
+            return [(x, s * (0.53 + 0.16 * cc), 0.655 + 0.045 * math.copysign(
+                abs(math.sin(a)) ** 0.5, math.sin(a))) for a, cc in zip(angs, c)]
+        cut = loft_rings("PodInlet", [oval(-0.95), oval(-0.52)])
         boolean(b, cut, transfer_material=True)
         hide_helper(cut)
         parts.append(cut)
@@ -413,11 +415,12 @@ def build():
     pod_inlets(b)
     apply_all_modifiers(b)          # baked: a live boolean breaks motion blur (topology per frame)
     rw, light = rear_wing()
+    fl = floor()
     wh = wheels()
     parts = {
-        "paint": [b] + front_wing() + rw + floor(),
+        "paint": [b] + front_wing() + rw + fl[:1],
         "hoop": ab["body"],
-        "black": suspension() + mirrors() + ab["black"] + cp["interior"],
+        "black": suspension() + mirrors() + ab["black"] + cp["interior"] + fl[1:],
         "halo": halo(),
         "helmet": cp["helmet"], "visor": cp["visor"], "opening": ab["opening"],
         "tyre": wh["tyre"], "rim": wh["rim"], "nut": wh["nut"], "light": [light],
@@ -437,7 +440,7 @@ def materials():
 
     def paint(name, prefix):
         m = material(name, (0.03, 0.035, 0.04, 1),
-                     roughness=float(os.environ.get("W14_ROUGH", 0.2)), coat=1.0, coat_roughness=0.04)
+                     roughness=float(os.environ.get("W14_ROUGH", 0.15)), coat=1.0, coat_roughness=0.04)
         side = os.path.join(LIVERY_DIR, f"{prefix}_side.png")
         if os.path.exists(side):
             projected_livery(m, side, os.path.join(LIVERY_DIR, f"{prefix}_top.png"), **lv,
@@ -632,14 +635,14 @@ def draw_body_livery():
     for box_ in [(-0.15, 0.76, 0.32, 1.15), (-0.85, 0.66, -0.6, 0.78), (-1.95, 0.44, -1.55, 0.6),
                  (-3.25, 0.08, -2.7, 0.24), (-1.62, 0.15, -1.5, 0.25), (-0.5, 0.36, 1.6, 0.82),
                  (-1.6, 0.55, -0.8, 0.72), (1.4, 0.76, 1.6, 0.92), (1.62, 0.78, 1.75, 0.9),
-                 (0.25, 0.95, 0.75, 1.06), (-2.85, 0.28, -2.5, 0.43), (-1.38, 0.15, -0.55, 0.38)]:
+                 (0.25, 0.95, 0.75, 1.06), (-2.85, 0.28, -2.5, 0.43), (-1.45, 0.15, -0.55, 0.40)]:
         erase(*box_)
     F = lambda name, h: ImageFont.truetype(name, max(8, int(h * ppm)))
     inter_b = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
     inter_x = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
     serif = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
     # teal swoosh with silver speed stripes (sidepod)
-    swoosh = [(-0.32, 0.64), (-0.26, 0.70), (0.0, 0.79), (0.45, 0.77), (0.9, 0.715), (1.2, 0.61),
+    swoosh = [(-0.45, 0.62), (-0.36, 0.69), (0.0, 0.79), (0.45, 0.77), (0.9, 0.715), (1.2, 0.61),
               (1.50, 0.47), (1.21, 0.455), (0.6, 0.49), (-0.02, 0.535), (-0.25, 0.58)]
     d.polygon([P(*q) for q in swoosh], fill=col["teal"])
     for k in range(5):        # wide silver bars, dark gaps, teal showing at the ends
@@ -670,11 +673,11 @@ def draw_body_livery():
     cx_, cz_ = P(0.42, 0.43)
     im.paste(Image.new("RGB", pet.size, col["white"]),
              (int(cx_ - pet.size[0] / 2), int(cz_ - pet.size[1] / 2)), pet)
-    sf = F(inter_x, 0.085)
-    d.ellipse([P(-1.135, 0.282), P(-1.05, 0.197)], outline=col["white"], width=int(0.012 * ppm))
-    d.text(P(-1.0925, 0.2395), "S", font=F(inter_x, 0.06), fill=col["white"], anchor="mm")
-    d.text(P(-1.04, 0.2395), "ignify", font=sf, fill=col["white"], anchor="lm")
-    d.polygon([P(*q) for q in [(-1.0, 0.31), (-0.84, 0.345), (-0.68, 0.31), (-0.84, 0.33)]],
+    sf = F(inter_x, 0.11)                      # Signify: circled S + "ignify", 0.6 m long
+    d.ellipse([P(-1.30, 0.30), P(-1.19, 0.19)], outline=col["white"], width=int(0.015 * ppm))
+    d.text(P(-1.245, 0.245), "S", font=F(inter_x, 0.075), fill=col["white"], anchor="mm")
+    d.text(P(-1.175, 0.245), "ignify", font=sf, fill=col["white"], anchor="lm")
+    d.polygon([P(*q) for q in [(-1.15, 0.33), (-0.97, 0.37), (-0.79, 0.33), (-0.97, 0.35)]],
               fill=col["white"])
     d.text(P(-2.68, 0.34), "IWC", font=F(serif, 0.075), fill=col["white"], anchor="mm")
 
@@ -781,7 +784,19 @@ def track_scene():
     Placed from the matched camera: wall base at y = 8 lands on the reference's wall base."""
     from looks import sky_world
     sky_world(sun_elevation_deg=55, sun_rotation_deg=150,
-              strength=float(os.environ.get("W14_SKY", 0.07)))
+              strength=float(os.environ.get("W14_SKY", 0.065)))
+    gk = float(os.environ.get("W14_GLOSSY_SKY", 0))
+    if gk > 0:      # reflections see a brighter, overcast sky; lighting stays the same
+        w = bpy.context.scene.world
+        nt = w.node_tree
+        bg = nt.nodes["Background"]
+        sky_out = bg.inputs["Color"].links[0].from_socket
+        lp = nt.nodes.new("ShaderNodeLightPath")
+        mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = 'RGBA'
+        nt.links.new(lp.outputs["Is Glossy Ray"], mx.inputs["Factor"])
+        nt.links.new(sky_out, mx.inputs[6])
+        mx.inputs[7].default_value = (0.8 * gk, 0.85 * gk, 0.9 * gk, 1)
+        nt.links.new(mx.outputs[2], bg.inputs["Color"])
     asphalt = material("Asphalt", (0.018, 0.026, 0.038, 1), roughness=0.82)
     _mat_noise(asphalt, (0.032, 0.04, 0.052, 1), 40)
     asphalt.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
