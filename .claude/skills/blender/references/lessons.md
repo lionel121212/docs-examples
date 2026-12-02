@@ -155,3 +155,10 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: Overlay: render with a transparent film at the matched camera, draw the alpha outline on the reference; plus a block error grid (errgrid)
 - evidence: Overlay showed the engine cover 0.15 m low and the rear wing 0.2 m back; both fixed
 - status: promoted (promoted to: SKILL.md: match a reference frame)
+
+### 2026-12-02 | f1-reel-match | vehicles | Front wing read as a black block below the nose in the matched frame
+- symptom: Front wing read as a black block below the nose in the matched frame
+- cause: Wing and endplate built at rule heights (endplate from 0.04 m); the artist's wing sits higher and thinner
+- fix: Check each zone with the outline overlay and move parts until the outline sits on the reference (wing raised about 0.1 m, endplate 0.19-0.28 m)
+- evidence: Overlay: wing outline 65 px (zoomed) below the reference plate before, on it after
+- status: promoted (promoted to: SKILL.md: match a reference frame (overlay per zone))

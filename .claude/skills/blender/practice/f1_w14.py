@@ -82,7 +82,8 @@ def _sup(y, z, hw, c, hh, n):
 def section(x, npts=72, k=11.0):
     """One closed cross-section loop (y, z) at station x."""
     hw, bot, top = sc(x, TUB_HW), sc(x, TUB_BOT), sc(x, TUB_TOP)
-    shapes = [(hw, (top + bot) / 2, (top - bot) / 2, 2.6)]
+    n_tub = sc(x, [(NOSE, 4.5), (-2.2, 4.0), (-1.6, 2.6)])    # flat-sided nose, round tub
+    shapes = [(hw, (top + bot) / 2, (top - bot) / 2, n_tub)]
     shw = sc(x, SPINE_HW) if SPINE_HW[0][0] < x < SPINE_HW[-1][0] else 0.0
     if shw > 0.01:
         stop = sc(x, SPINE_TOP)
@@ -217,11 +218,11 @@ def pod_inlets(b):
 
 def floor():
     """Floor plate with an upturned edge; ground clearance 3 cm."""
-    plan = [(-1.35, .26), (-1.0, .45), (-0.75, .58), (0.9, .58), (1.25, .52), (1.45, .48),
+    plan = [(-1.15, .26), (-0.9, .45), (-0.7, .58), (0.9, .58), (1.25, .52), (1.45, .48),
             (2.2, .44)]
     rings = []
     for i in range(61):
-        x = -1.35 + (2.2 + 1.35) * i / 60
+        x = -1.15 + (2.2 + 1.15) * i / 60
         hw = sc(x, plan)
         z0 = 0.03 + 0.10 * max(0, (x - 1.55) / 0.65) ** 1.5          # diffuser kick-up
         rings.append([(x, -hw, z0), (x, hw, z0), (x, hw, z0 + 0.025), (x, -hw, z0 + 0.025)])
@@ -275,10 +276,10 @@ def front_wing():
     hs = 0.97
     # four elements: main plane low in the middle, flaps rising toward the tips
     spec = [  # chord, x_le centre, z centre, rise at tip, x shift at tip, pitch
-        (0.28, -3.12, 0.085, 0.12, 0.25, -0.05),
-        (0.15, -2.88, 0.115, 0.17, 0.30, 0.25),
-        (0.12, -2.77, 0.145, 0.19, 0.34, 0.45),
-        (0.10, -2.68, 0.175, 0.20, 0.38, 0.65),
+        (0.28, -3.12, 0.12, 0.08, 0.25, -0.05),
+        (0.15, -2.88, 0.15, 0.10, 0.30, 0.25),
+        (0.12, -2.77, 0.175, 0.10, 0.34, 0.45),
+        (0.10, -2.68, 0.20, 0.08, 0.38, 0.65),
     ]
     for k, (c, x0, z0, rise, xs, pitch) in enumerate(spec):
         def zf(ay, z0=z0, rise=rise):
@@ -290,8 +291,8 @@ def front_wing():
         parts.append(wing_element(f"FW{k}", hs, cf, xf, zf, lambda ay, p=pitch: p))
     for s in (-1, 1):                                # endplates
         ep = loft_rings("FWEndplate", [
-            [(x, s * hs, z) for (x, z) in [(-2.95, 0.19), (-2.28, 0.19), (-2.24, 0.26), (-2.36, 0.38), (-2.70, 0.37), (-2.92, 0.26)]],
-            [(x, s * (hs + 0.012), z) for (x, z) in [(-2.95, 0.19), (-2.28, 0.19), (-2.24, 0.26), (-2.36, 0.38), (-2.70, 0.37), (-2.92, 0.26)]]])
+            [(x, s * hs, z) for (x, z) in [(-2.98, 0.19), (-2.30, 0.19), (-2.27, 0.235), (-2.40, 0.275), (-2.85, 0.265), (-2.98, 0.235)]],
+            [(x, s * (hs + 0.012), z) for (x, z) in [(-2.98, 0.19), (-2.30, 0.19), (-2.27, 0.235), (-2.40, 0.275), (-2.85, 0.265), (-2.98, 0.235)]]])
         parts.append(ep)
     return parts
 
@@ -307,8 +308,8 @@ def rear_wing():
                         camber=0.06)
     parts += [main, flap]
     for s in (-1, 1):                                # endplates, rounded top
-        outline = [(2.15, 0.40), (2.55, 0.40), (2.58, 0.75), (2.52, 1.04), (2.36, 1.10),
-                   (2.05, 1.12), (1.90, 1.02), (1.92, 0.72)]
+        outline = [(2.25, 0.40), (2.55, 0.40), (2.58, 0.75), (2.52, 1.04), (2.36, 1.10),
+                   (2.05, 1.12), (1.90, 1.02), (1.97, 0.80), (2.12, 0.58)]
         ep = loft_rings("RWEndplate", [[(x, s * hs, z) for x, z in outline],
                                        [(x, s * (hs + 0.014), z) for x, z in outline]])
         parts.append(ep)
@@ -354,7 +355,7 @@ def wheel(x, side, width):
                                    (0.0, -side * (hw - 0.03))],
                     segments=48, axis='Y', location=(x, y, TYRE_R))
     smooth(cover)
-    nut = cylinder("WheelNut", 0.022, 0.01, (x, y + side * (hw - 0.025), TYRE_R),
+    nut = cylinder("WheelNut", 0.015, 0.01, (x, y + side * (hw - 0.025), TYRE_R),
                    (math.pi / 2, 0, 0), 20)
     return t, cover, nut
 
@@ -468,7 +469,7 @@ def materials():
             "tyre": tyre, "tyre_far": tyre_r,
             "rim": rim,
             "nut": material("Nut", (0.2, 0.9, 0.2, 1), roughness=0.3, emission=(0.3, 1.0, 0.2, 1),
-                            emission_strength=1.5),
+                            emission_strength=0.6),
             "light": material("RainLightMat", (0.3, 0.0, 0.0, 1), roughness=0.3),
             "interior": material("Interior", (0.01, 0.01, 0.01, 1), roughness=0.7)}
 
@@ -517,8 +518,8 @@ def _tyre_band(mat, side=0):
     ln = n.new("ShaderNodeVectorMath")
     ln.operation = 'LENGTH'
     L(comb.outputs["Vector"], ln.inputs[0])
-    lo = n.new("ShaderNodeMath"); lo.operation = 'GREATER_THAN'; lo.inputs[1].default_value = 0.288
-    hi = n.new("ShaderNodeMath"); hi.operation = 'LESS_THAN'; hi.inputs[1].default_value = 0.336
+    lo = n.new("ShaderNodeMath"); lo.operation = 'GREATER_THAN'; lo.inputs[1].default_value = 0.296
+    hi = n.new("ShaderNodeMath"); hi.operation = 'LESS_THAN'; hi.inputs[1].default_value = 0.332
     L(ln.outputs["Value"], lo.inputs[0]); L(ln.outputs["Value"], hi.inputs[0])
     band = n.new("ShaderNodeMath"); band.operation = 'MULTIPLY'
     L(lo.outputs[0], band.inputs[0]); L(hi.outputs[0], band.inputs[1])
@@ -533,7 +534,7 @@ def _tyre_band(mat, side=0):
     mix = n.new("ShaderNodeMix"); mix.data_type = 'RGBA'
     L(band.outputs[0], mix.inputs["Factor"])
     mix.inputs[6].default_value = (0.025, 0.025, 0.027, 1)
-    mix.inputs[7].default_value = (0.75, 0.02, 0.02, 1)
+    mix.inputs[7].default_value = (0.42, 0.012, 0.012, 1)
     L(mix.outputs[2], nt.nodes["Principled BSDF"].inputs["Base Color"])
 
 
@@ -600,11 +601,6 @@ def draw_wing_livery():
         f = ImageFont.truetype(font, int(h * ppm))
         d.text(((x - x0) * ppm, (z1 - z) * ppm), t, font=f, fill=fill, anchor="mm")
     text("Snapdragon", 2.40, 0.955, 0.075)
-    text("Microsoft", -2.43, 0.33, 0.045)
-    for i, col in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
-        cx, cz = -2.60 + 0.02 * (i % 2), 0.345 - 0.02 * (i // 2)
-        d.rectangle([((cx - x0) * ppm, (z1 - cz) * ppm), ((cx + 0.018 - x0) * ppm,
-                                                          (z1 - cz + 0.018) * ppm)], fill=col)
     d.ellipse([((2.155 - x0) * ppm, (z1 - 0.99) * ppm), ((2.215 - x0) * ppm, (z1 - 0.93) * ppm)],
               fill=(235, 238, 240))
     text("CROWDSTRIKE", 2.375, 0.84, 0.05, font=black, fill=(200, 205, 210))
@@ -662,9 +658,13 @@ def draw_body_livery():
     # nose: teal line along the upper edge, AMG panel
     pts = [(x, sc(x, TUB_TOP) - 0.045) for x in [-2.95 + 0.05 * i for i in range(42)]]
     d.line([P(*q) for q in pts], fill=col["teal"], width=int(0.02 * ppm))
-    d.polygon([P(*q) for q in [(-1.56, 0.60), (-0.86, 0.645), (-0.86, 0.69), (-1.5, 0.655)]],
+    band = [(x, sc(x, TUB_TOP) - 0.02) for x in [-1.95 + 0.05 * i for i in range(27)]]
+    band += [(x, sc(x, TUB_TOP) - 0.02 - 0.06 * sc(x, [(-1.95, 0.2), (-1.4, 1.0), (-0.7, 0.6)]))
+             for x in [-0.65 - 0.05 * i for i in range(27)]]
+    d.polygon([P(*q) for q in band], fill=col["teal"])
+    d.polygon([P(*q) for q in [(-1.50, 0.585), (-0.95, 0.62), (-0.95, 0.66), (-1.45, 0.635)]],
               fill=(95, 105, 112))
-    d.text(P(-1.2, 0.648), "AMG", font=F(inter_x, 0.04), fill=(40, 44, 48), anchor="mm")
+    d.text(P(-1.2, 0.625), "AMG", font=F(inter_x, 0.04), fill=(40, 44, 48), anchor="mm")
     # sponsor wordmarks
     pet = Image.new("L", (int(1.2 * ppm), int(0.25 * ppm)), 0)      # wide, heavy wordmark
     ImageDraw.Draw(pet).text((pet.size[0] / 2, pet.size[1] / 2), "PETRONAS",
@@ -680,6 +680,10 @@ def draw_body_livery():
     d.polygon([P(*q) for q in [(-1.15, 0.33), (-0.97, 0.37), (-0.79, 0.33), (-0.97, 0.35)]],
               fill=col["white"])
     d.text(P(-2.68, 0.34), "IWC", font=F(serif, 0.075), fill=col["white"], anchor="mm")
+    d.text(P(-2.84, 0.185), "Microsoft", font=F(inter_b, 0.042), fill=col["white"], anchor="mm")
+    for i, c in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
+        cx, cz = -3.0 + 0.019 * (i % 2), 0.2 - 0.019 * (i // 2)
+        d.rectangle([P(cx, cz), P(cx + 0.017, cz - 0.017)], fill=c)
 
     d.text(P(0.52, 1.0), "Microsoft", font=F(inter_b, 0.075), fill=col["white"], anchor="mm")
     for i, c in enumerate([(242, 80, 34), (127, 186, 0), (0, 164, 239), (255, 185, 0)]):
