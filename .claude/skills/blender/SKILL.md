@@ -108,6 +108,7 @@ ImageMagick were present).
 | **looks.py** realism layer | `roughness_variation(mat)`, `edge_wear(mat, color, radius)`, `carbon_weave()`, `text_decal(text, target, loc, size, facing)`, `sky_world(elev, rot)`, `motion_blur()` |
 | **export.py** | `export_model(path, objs, target='generic'/'unity'/'unreal')` (.glb .fbx .usdc .obj), `verify_export(path, count, dims)` |
 | **animation.py** (only when asked) | `keyframe(obj, path, value, frame)`, `animate_along_path(obj, points, start, end, closed)`, `render_animation(out, start, end, fps)` |
+| **sound.py** (with animation) | `rpm_curve(dur, [(t, rpm)])`, `engine_sound(rpm, cylinders)`, `write_wav(path, mono, pan)`, `mux_audio(video, wav, out)` |
 | **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body) |
 | **environment.py** | `terrain(name, size, height)`, `scatter(surface, obj, density, seed, scale, clear=[(x, y, r)])`, `instance_count(obj)` |
 | Band or frame with a flat section along a path | `sweep_profile(name, path, rounded_rect(w, h, r), up)` (stays level, unlike `tube_along`) |
@@ -169,6 +170,13 @@ Proven on the reel's final F1 frame (`practice/f1_w14.py`, compare 0.232 -> 0.12
 Stills are the default deliverable. Build animation (keyframes, motion along a path, turntables,
 rendered sequences) only when the user asks for it. When they do, use `animation.py`: it works
 for any object on any path, not one subject. Render a few low-sample frames first.
+- Tracking shots (vehicles): parent the subject and the camera to one moving empty, key
+  it linearly one frame outside the shot (frame 0 and N+1) so motion blur works on frame 1,
+  spin wheels at v/r per frame, keep the scenery static and long (speed x duration + margin),
+  repeat road furniture with Array modifiers. Move the camera around the subject with a
+  Track To on an empty and Bezier keys (camera, target, lens). Example: practice/f1_highway.py.
+- Sound: `sound.py` synthesizes engines (check the FFT peak against rpm/60 x cylinders/2),
+  `mux_audio` adds it to the MP4.
 
 ## Export
 

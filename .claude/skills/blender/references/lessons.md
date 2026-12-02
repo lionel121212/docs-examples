@@ -176,3 +176,24 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: sweep_profile with a rounded-rect section along a quarter-ellipse plan and swept-back legs; place from backprojected points
 - evidence: Cockpit zone stack: shape matches the reference band; close-up shows a smooth wishbone
 - status: promoted (promoted to: blendlib.sweep_profile, rounded_rect; SKILL.md library)
+
+### 2026-12-02 | f1-highway | animation | First frame of a moving shot had no motion blur
+- symptom: First frame of a moving shot had no motion blur
+- cause: Keys started at frame 1; motion blur samples half a frame before, where the extrapolation is constant
+- fix: Key moving objects one frame outside the shot (frame 0 and N+1), linear
+- evidence: Test frame 1: road streaks absent before, present after
+- status: promoted (promoted to: SKILL.md: Animation section)
+
+### 2026-12-02 | f1-highway | animation | QA warned 'unapplied rotation' on spinning wheels
+- symptom: QA warned 'unapplied rotation' on spinning wheels
+- cause: The rotation is the animation, not a modelling leftover
+- fix: qa_mesh skips the rotation check on objects with an action
+- evidence: 8 warnings -> 0 on the highway scene
+- status: promoted (promoted to: scripts/qa_mesh.py)
+
+### 2026-12-02 | f1-highway | animation | Video needed sound but no audio assets exist
+- symptom: Video needed sound but no audio assets exist
+- cause: Headless container, no sample library
+- fix: sound.py: synthesize an engine from an rpm curve (firing frequency harmonics, soft clip, combustion noise, wind), write WAV, mux with ffmpeg AAC
+- evidence: FFT peak 565 Hz = expected firing frequency 565 Hz at 11,300 rpm (6 cyl)
+- status: promoted (promoted to: scripts/sound.py; SKILL.md library table)

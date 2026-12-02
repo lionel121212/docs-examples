@@ -58,7 +58,8 @@ def report(objects, strict=False):
         s = obj.scale
         if any(abs(v - 1.0) > 1e-4 for v in s):
             issues.append(f"unapplied scale {tuple(round(v, 4) for v in s)}")
-        if any(abs(r) > 1e-4 for r in obj.rotation_euler):
+        animated = bool(obj.animation_data and obj.animation_data.action)
+        if any(abs(r) > 1e-4 for r in obj.rotation_euler) and not animated:   # spinning wheels
             issues.append("unapplied rotation (apply it or keep it deliberate)")
         info = _analyze(obj)
         if info["loose_verts"]:
