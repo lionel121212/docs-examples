@@ -197,3 +197,38 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: sound.py: synthesize an engine from an rpm curve (firing frequency harmonics, soft clip, combustion noise, wind), write WAV, mux with ffmpeg AAC
 - evidence: FFT peak 565 Hz = expected firing frequency 565 Hz at 11,300 rpm (6 cyl)
 - status: promoted (promoted to: scripts/sound.py; SKILL.md library table)
+
+### 2026-12-02 | kickzoo-decor | organic | Cartoon tree canopy and bush looked faceted, with creases at blob join
+- symptom: Cartoon tree canopy and bush looked faceted, with creases at blob joins
+- cause: Separate icosphere blobs (320 tris each) with noise: low resolution at the silhouette, hard intersections between blobs
+- fix: organic.fuse: join the blobs, voxel remesh (soft fillets, no insides), light smooth, decimate to a triangle budget
+- evidence: Oak hero round 1 vs round 2: facets gone; glossy test clean; canopy 10k tris within Roblox 20k per mesh
+- status: promoted (promoted to: scripts/organic.py fuse/blob; SKILL.md library table + techniques)
+
+### 2026-12-02 | kickzoo-decor | organic | Tree root flare rendered as thin flat fins with a jagged edge at the g
+- symptom: Tree root flare rendered as thin flat fins with a jagged edge at the ground
+- cause: Steep radius flare plus root lobes right at z=0; voxel fuse + smooth thinned the bottom ring into a skirt
+- fix: Start the trunk 0.35 m underground with the ground radius, gentle flare profile, rounded lobes abs(cos)^1.5; clamp the bottom at -5 cm
+- evidence: Roots close-up: fins before, round foot after (check_view_roots)
+- status: promoted (promoted to: references/domains.md (stylised game props))
+
+### 2026-12-02 | kickzoo-decor | environments | Rocks read as boxes; a moss cap from solidified upward faces looked li
+- symptom: Rocks read as boxes; a moss cap from solidified upward faces looked like a slab with a jagged rim
+- cause: Convex hull + chamfer keeps big flat sides; cutting faces by normal gives a ragged outline
+- fix: Rock: noisy icosphere (subdiv 2), flat bottom, Decimate DISSOLVE 14 deg for big facets, bevel + subsurf 1. Moss: blob cushions dropped onto the top with surface_points(mode=DOWN), fused
+- evidence: Rocks hero round 1 vs 3: soft faceted stones, moss pads read as moss
+- status: promoted (promoted to: references/domains.md (stylised game props))
+
+### 2026-12-02 | kickzoo-decor | general | In a lineup render the fence and sign fell apart: posts, rails and nai
+- symptom: In a lineup render the fence and sign fell apart: posts, rails and nails apart
+- cause: Moved a joined object by assigning location; a joined object keeps the origin of its first piece, so assigning moved the mesh by that origin
+- fix: Offset with o.location += offset, then apply the location
+- evidence: Lineup render: broken fence/sign before, intact after
+- status: promoted (promoted to: SKILL.md mistakes table)
+
+### 2026-12-02 | kickzoo-decor | rendering | run_checks role map gave nonsense visual weights (bush berries 77%)
+- symptom: run_checks role map gave nonsense visual weights (bush berries 77%)
+- cause: Scene used looks.sky_world: the sky texture is linked into the Background colour, so _world_color's flat colour was ignored, and the sun lamp put highlights on the emissive role colours
+- fix: checks._world_color unlinks the Background input and hides lamps; _world_restore puts both back
+- evidence: Bush shares 77% berries -> 91% leaf / 9% berries; rocks 76/14/9
+- status: promoted (promoted to: scripts/checks.py)

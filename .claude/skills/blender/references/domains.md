@@ -18,6 +18,29 @@ Three skill checks touched this: a jet nacelle, a go-kart, a speedboat (log roun
   texture. Image textures were not tested here.
 - Studio: a seamless backdrop (a plane bent with a large-radius curve), `reflection_card`s.
 
+## Stylised game props (practiced once: KickZoo map decorations, 2026-12-02)
+Nine toy-look props for a Roblox game (`examples/props_stylized_decor.py`): oak, pine, bush,
+rocks, flower patch, mushrooms, fence, sign, arched bridge.
+- VERIFIED: one flat colour per role, each role joined into ONE mesh; in the engine each
+  mesh becomes a part coloured from a table (no textures needed). Export FBX per prop plus
+  a layout table (centre and size per role, engine axes and units).
+- VERIFIED: canopies and bushes as `organic.blob` clusters, then `organic.fuse` (voxel
+  0.03 to 0.035, decimate to 6k to 10k tris). Separate blobs looked faceted.
+- VERIFIED: tree trunks as a loft of rings with a PCHIP radius, bark ridges (radius x
+  (1 + 0.05 sin 7th)) and root lobes (abs(cos 2.5th) ** 1.5) that fade out by 0.75 m. Start the
+  trunk underground; a flare at z = 0 fused into thin fins.
+- VERIFIED: pine tiers and mushroom caps as a lathe whose radius depends on the angle too
+  (scalloped rims: 1 + 0.09 sin 9th). Poles merged, smooth shading, no subdivision needed.
+- VERIFIED: rocks: noisy icosphere (subdiv 2), flat bottom, Decimate DISSOLVE 14 deg,
+  bevel 12% + subsurf 1. Convex hull + chamfer read as boxes. Moss: blob cushions dropped
+  with `surface_points(mode='DOWN')`, fused. Faces cut by normal gave ragged slabs.
+- VERIFIED: wood (fences, signs, bridges) as boxes with a rounded bevel (2 to 3.5 cm,
+  3 to 4 segments, applied) and nails; slight random tilt per plank. Bridge: planks on an
+  arch (cos profile), side beams and handrails with `sweep_profile`.
+- Budget per mesh: Roblox allows 20k tris; measure per role and fail the build above it.
+- Look: AgX "Punchy" with `sky_world` + a sun lamp gives bright toy colours; a large
+  green ground plane shows contact shadows.
+
 ## Architecture and interiors (practiced once: a small house, lessons journal 2026-12-01)
 - VERIFIED: walls as boxes in meters (0.25 m thick, storey 2.9 m). Openings by boolean with
   the cutter hidden (`hide_helper`); a whole window row from ONE cutter with an Array.

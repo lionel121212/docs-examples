@@ -48,12 +48,37 @@ def _set_all(objs, mat):
 
 
 def _world_color(rgb, strength):
+    """Flat world colour for the silhouette and role passes. A sky texture (looks.sky_world)
+    drives the Background's Color through a link, which wins over default_value: unlink it
+    here and remember it, so _world_restore can put it back. Lamps are hidden too, so the
+    emissive role colours carry no sun highlights (a bush's leaves counted as berries)."""
     w = bpy.context.scene.world
-    bg = w.node_tree.nodes.get("Background")
-    old = (tuple(bg.inputs["Color"].default_value), bg.inputs["Strength"].default_value)
+    nt = w.node_tree
+    bg = nt.nodes.get("Background")
+    links = [(l.from_socket, l.to_socket) for l in nt.links if l.to_node == bg]
+    for l in [l for l in nt.links if l.to_node == bg]:
+        nt.links.remove(l)
+    lamps = [o for o in bpy.context.scene.objects if o.type == 'LIGHT' and not o.hide_render]
+    for o in lamps:
+        o.hide_render = True
+    old = (tuple(bg.inputs["Color"].default_value), bg.inputs["Strength"].default_value, links, lamps)
     bg.inputs["Color"].default_value = (*rgb, 1)
     bg.inputs["Strength"].default_value = strength
     return old
+
+
+def _world_restore(old):
+    w = bpy.context.scene.world
+    nt = w.node_tree
+    bg = nt.nodes.get("Background")
+    for l in [l for l in nt.links if l.to_node == bg]:
+        nt.links.remove(l)
+    bg.inputs["Color"].default_value = old[0]
+    bg.inputs["Strength"].default_value = old[1]
+    for a, b in old[2]:
+        nt.links.new(a, b)
+    for o in old[3]:
+        o.hide_render = False
 
 
 def _emit(name, rgb):
@@ -170,7 +195,7 @@ def run_checks(parts, out_dir, views, measure_fn=None, hero="hero"):
         print("[check] visual weight (share of the subject's pixels, hero view):")
         for role, share in sorted(shares.items(), key=lambda kv: -kv[1]):
             print(f"[check]   {role:<12} {share * 100:5.1f}%")
-        _world_color(old_world[0][:3], old_world[1])
+        _world_restore(old_world)
     finally:
         _restore_materials(objs, saved)
 

@@ -109,7 +109,7 @@ ImageMagick were present).
 | **export.py** | `export_model(path, objs, target='generic'/'unity'/'unreal')` (.glb .fbx .usdc .obj), `verify_export(path, count, dims)` |
 | **animation.py** (only when asked) | `keyframe(obj, path, value, frame)`, `animate_along_path(obj, points, start, end, closed)`, `render_animation(out, start, end, fps)` |
 | **sound.py** (with animation) | `rpm_curve(dur, [(t, rpm)])`, `engine_sound(rpm, cylinders)`, `write_wav(path, mono, pan)`, `mux_audio(video, wav, out)` |
-| **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body) |
+| **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body), `blob(name, center, radii, seed, amp)` (lumpy ball), `fuse(obj, voxel, target_tris)` (overlapping parts -> one smooth surface within a triangle budget) |
 | **environment.py** | `terrain(name, size, height)`, `scatter(surface, obj, density, seed, scale, clear=[(x, y, r)])`, `instance_count(obj)` |
 | Band or frame with a flat section along a path | `sweep_profile(name, path, rounded_rect(w, h, r), up)` (stays level, unlike `tube_along`) |
 | Loft any rings / lathe | `loft_rings(name, rings)` (wings: airfoils stacked along Y), `revolve(name, [(r, h)], segments, axis, location)` (tyres, bottles, lamps) |
@@ -130,6 +130,9 @@ Also: `scripts/qa_mesh.py` (QA), `scripts/compare.py` (reference compare), `scri
   outward by a PCHIP width curve with a tall fade. Intersections show as seams in gloss.
 - **Cut with an interior:** cutter carries the interior material, `transfer_material=True`, plus
   a liner insert (part of a cut floor can keep the outer material).
+- **Clusters into one surface** (canopies, bushes, trunk + branches, moss): join the pieces,
+  then `organic.fuse` (voxel remesh, smooth, decimate to a budget). Soft fillets at the joins,
+  no hidden insides, and a predictable triangle count for game engines.
 - **Radial repeats:** one element, origin on the axis, `radial_array`. Laced sets: two, offset
   by half a step. Build leaning elements with an explicit matrix.
 - **Bends:** `densify`, then Simple Deform BEND (8 to 14 degrees), applied, then tilt. Measure.
@@ -190,6 +193,7 @@ into an empty scene and checks object count and size). Game engines: `target='un
 |---|---|---|
 | Vehicles, hard-surface bodies | Practiced (25 rounds + a 1:1 frame match) | `references/vehicles.md`, `practice/` |
 | Products, props | Partly (3 skill checks) | `references/domains.md`, `examples/product_*.py` |
+| Stylised game props (toy look, for Roblox) | Practiced once (9 map props, KickZoo) | `references/domains.md` (stylised game props), `examples/props_stylized_decor.py` |
 | Architecture, interiors | Practiced once (a small house) | `references/domains.md` (verified items marked), `examples/architecture_house.py` |
 | Organic, characters | Practiced once (a skin-modifier creature) | `references/domains.md`, `examples/organic_environment.py` |
 | Animation (only when asked) | Practiced once (path follow, keys, MP4) | `references/domains.md`, `examples/animation_path.py` |
@@ -226,6 +230,8 @@ In an unpracticed domain, test every note before relying on it, and record what 
 | `.blend` from bpy 5.x fails in Blender 4.0 | Newer file format | Export GLB (`use_visible=True`); importer needs numpy |
 | Render far brighter than the reference | AgX with strong lights and a light world | Darken materials and world first |
 | `Matrix.Shear` result looks wrong | Axis naming | Write the matrix out explicitly |
+| A joined part jumps away when moved (a fence falls apart) | A joined object keeps its first piece's origin; assigning `location` moves the mesh by it | Offset with `location +=`, then apply |
+| Role-map shares are nonsense with a sky world | A linked sky texture overrides the flat world colour; lamps light the emissive roles | Fixed in `checks.py` (unlinks the sky, hides lamps, restores both) |
 | A subject floats over terrain although "lowest z" checked out | Measured against z = 0, not the ground under it | `place_on_surface`; it reports the spread under the feet (flatten or pick a flatter spot above 5 cm) |
 | Scattered objects grow through the subject | The scatter does not know where the subject stands | `scatter(..., clear=[(x, y, r)])`; count instances inside the zone |
 | Edge wear lightens whole faces | Pointiness is per vertex; large faces interpolate it | `edge_wear` (Bevel-node normal mask, density independent); measure edge vs centre pixels |
