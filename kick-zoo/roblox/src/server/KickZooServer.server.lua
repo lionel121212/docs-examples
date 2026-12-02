@@ -14,6 +14,7 @@ local ModelData = require(Shared.ModelData)
 require(Shared.EggPets) -- adds the Mystery Egg animals to ModelData
 local BlockRig = require(Shared.BlockRig)
 local HouseData = require(Shared.HouseData)
+local Decor = require(Shared.Decor) -- smooth Blender decorations (trees, rocks, fences...)
 
 -------------------------------------------------------------------- remotes
 local remotes = Instance.new("Folder")
@@ -219,6 +220,19 @@ local function brick(name, size, cframe, color, parent)
 	return p
 end
 
+-- a block prop (Tree, Pine, Bush) as its smooth Blender version when it has been uploaded;
+-- the factor matches the smooth model's size to the old block prop
+local DECOR_FOR = { Tree = { "OakTree", 0.7 }, Pine = { "PineTree", 0.8 }, Bush = { "Bush", 0.75 } }
+local function decorProp(name, cf, parent, scale, label)
+	local d = DECOR_FOR[name]
+	if d and Decor.has(d[1]) then
+		return Decor.place(d[1], cf, parent, scale * d[2], function(m)
+			BlockRig.buildStatic(ModelData.props[name], cf, m, label or name, { studs = true, scale = scale })
+		end)
+	end
+	return BlockRig.buildStatic(ModelData.props[name], cf, parent, label or name, { studs = true, scale = scale })
+end
+
 -- a dirt cliff with a grass top and grass "drips" down its face.
 -- side = +1: the cliff is on the +X side of x (its inner face looks at -X); -1 the opposite.
 -- axis = "Z" runs along Z, "X" runs along X (then side is +1 for +Z)
@@ -268,6 +282,16 @@ local function fence(parent, a, b, gap)
 	local d = b - a
 	local len = d.Magnitude
 	local dir = d.Unit
+	if Decor.has("Fence") then
+		-- smooth wooden segments, 1.6x the Blender size (about 13 studs, 5.4 tall)
+		local n = math.max(1, math.floor(len / 12.8 + 0.5))
+		local seg = len / n
+		for i = 0, n - 1 do
+			local mid = a + dir * (seg * (i + 0.5))
+			Decor.place("Fence", CFrame.lookAt(mid, mid + dir) * CFrame.Angles(0, math.pi / 2, 0), parent, seg / 8)
+		end
+		return
+	end
 	local n = math.max(1, math.floor(len / gap + 0.5))
 	for i = 0, n do
 		local p = a + dir * (len * i / n)
@@ -458,7 +482,7 @@ local function buildBiome(parent, rng, z, W, SIDE)
 		return Vector3.new(x, FY, -d)
 	end
 	local function prop(name, pos, scale)
-		BlockRig.buildStatic(ModelData.props[name], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), folder, name, { studs = true, scale = scale })
+		decorProp(name, CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), folder, scale)
 	end
 	-- lots of the zone's own props (trees, cacti, pines, rocks, crystals), big and small
 	local count = math.floor((z.to - z.from) / (z.from >= 800 and 13 or 7))
@@ -477,6 +501,10 @@ local function buildBiome(parent, rng, z, W, SIDE)
 				pond.Transparency = 0.15
 				for _ = 1, 6 do
 					local fp = pos + Vector3.new(rng:NextNumber(-14, 14), 0.5, rng:NextNumber(-14, 14))
+					if Decor.has("Flowers") then
+						Decor.place("Flowers", CFrame.new(fp - Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), folder, 1.2 + rng:NextNumber() * 0.6)
+						continue
+					end
 					brick("Flower", Vector3.new(1, 1, 1), CFrame.new(fp), ({ Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(160, 110, 255) })[rng:NextInteger(1, 4)], folder)
 				end
 			elseif z.id == "desert" then
@@ -620,6 +648,12 @@ local function buildWorld()
 				brick("RiverBank", Vector3.new(full, 5, 2), CFrame.new(0, FY - 2.5, -zz), Color3.fromRGB(150, 150, 160), world)
 			end
 			for _, bx in ipairs({ -W / 4, W / 4 }) do
+				if Decor.has("Bridge") then
+					-- smooth arched bridge along Z; its deck ends (0.62 studs up at scale 1) meet the banks
+					local bs = (gl + 2) / 16
+					Decor.place("Bridge", CFrame.new(bx, FY - 0.62 * bs, -(g0 + gl / 2)) * CFrame.Angles(0, math.pi / 2, 0), world, bs)
+					continue
+				end
 				for k = 0, math.floor(gl / 2) - 1 do
 					brick("Bridge", Vector3.new(12, 0.8, 1.8), CFrame.new(bx, FY - 0.2 + math.sin(k / (gl / 2) * math.pi) * 2.5, -(g0 + 1 + k * 2)), (k % 2 == 0) and WOOD or WOOD2, world)
 				end
@@ -723,12 +757,18 @@ local function buildWorld()
 			end
 			for k = 0, math.floor(BD / 9) - 1 do
 				local fz = Config.BASE_Z + 6 + k * 9
+				if Decor.has("Flowers") then
+					for _, sx in ipairs({ -6.5, 6.5 }) do
+						Decor.place(k % 3 == 1 and "Bush" or "Flowers", CFrame.new(gx + sx, 0, fz) * CFrame.Angles(0, (k + i) * 1.7, 0), basesFolder, k % 3 == 1 and 0.55 or 1.7)
+					end
+					continue
+				end
 				for _, sx in ipairs({ -4.5, 4.5, -9, 9 }) do
 					brick("Flower", Vector3.new(1.2, 1.2, 1.2), CFrame.new(gx + sx, 0.6, fz), ({ Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 110, 255) })[(k + i) % 4 + 1], basesFolder)
 				end
 			end
-			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + BD - 6), basesFolder, "Tree", { studs = true, scale = 1.4 })
-			BlockRig.buildStatic(ModelData.props.Tree, CFrame.new(gx, 0, Config.BASE_Z + 8), basesFolder, "Tree", { studs = true, scale = 1.2 })
+			decorProp("Tree", CFrame.new(gx, 0, Config.BASE_Z + BD - 6), basesFolder, 1.4)
+			decorProp("Tree", CFrame.new(gx, 0, Config.BASE_Z + 8) * CFrame.Angles(0, 2, 0), basesFolder, 1.2)
 		end
 		buildBaseTreadmill(i, 1)
 	end
@@ -748,6 +788,20 @@ local function buildWorld()
 		if d >= z.from + 5 and d <= z.to - 5 then
 			block("Line", Vector3.new(W, 0.05, 0.5), CFrame.new(0, FY + 0.03, -d), Color3.new(1, 1, 1), world).Transparency = 0.5
 			for _, sx in ipairs({ -1, 1 }) do
+				if Decor.has("Sign") then
+					-- a wooden sign facing the kicker (+Z), the distance on an invisible plate over the board
+					local S = 2.2
+					local cf = CFrame.new(sx * (W / 2 + 6), FY, -d) * CFrame.Angles(0, math.pi, 0)
+					Decor.place("Sign", cf, world, S)
+					local bd = Decor.part("Sign", "Board")
+					local plate = block("MarkerText", Vector3.new(bd.s[1] * 0.9 * S, bd.s[2] * 0.8 * S, 0.1), cf * CFrame.new(bd.c[1] * S, bd.c[2] * S, (bd.c[3] - bd.s[3] / 2) * S - 0.12), Color3.new(1, 1, 1), world)
+					plate.Transparency = 1
+					plate.CanCollide = false
+					plate.CanQuery = false
+					local lbl = signText(plate, Enum.NormalId.Front, d .. " m", nil, Color3.fromRGB(255, 214, 140))
+					lbl.Parent.Panel:Destroy() -- the wooden board is the panel
+					continue
+				end
 				brick("MarkerPost", Vector3.new(1, 5, 1), CFrame.new(sx * (W / 2 + 5), FY + 2.5, -d), Color3.new(1, 1, 1), world)
 				local sign = brick("Marker", Vector3.new(8, 4, 0.8), CFrame.new(sx * (W / 2 + 5), FY + 6.5, -d), z.color:Lerp(Color3.new(0, 0, 0), 0.5), world)
 				signText(sign, Enum.NormalId.Back, d .. " m", z.color:Lerp(Color3.new(0, 0, 0), 0.5), z.color:Lerp(Color3.new(1, 1, 1), 0.3))
@@ -863,6 +917,10 @@ do
 	-- little decorations: flowers, rocks, bushes, mushrooms
 	local FLOWERS = { Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 230, 60), Color3.new(1, 1, 1), Color3.fromRGB(160, 110, 255), Color3.fromRGB(255, 140, 40), Color3.fromRGB(90, 190, 255) }
 	local function flower(pos)
+		if Decor.has("Flowers") then
+			Decor.place("Flowers", CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), deco, 1.1 + rng:NextNumber() * 0.7)
+			return
+		end
 		local c = FLOWERS[rng:NextInteger(1, #FLOWERS)]
 		local h = 1 + rng:NextNumber() * 1.2
 		block("Stem", Vector3.new(0.3, h, 0.3), CFrame.new(pos + Vector3.new(0, h / 2, 0)), Color3.fromRGB(60, 170, 50), deco).CanCollide = false
@@ -871,11 +929,19 @@ do
 		block("BloomMid", Vector3.new(0.5, 0.2, 0.5), CFrame.new(pos + Vector3.new(0, h + 0.55, 0)), Color3.fromRGB(255, 220, 80), deco).CanCollide = false
 	end
 	local function rock(pos, s, color)
+		if Decor.has("Rocks") then
+			Decor.place("Rocks", CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), deco, 0.55 * s)
+			return
+		end
 		color = color or Color3.fromRGB(150, 150, 160)
 		brick("Rock", Vector3.new(3, 2, 2.6) * s, CFrame.new(pos + Vector3.new(0, s, 0)) * CFrame.Angles(0, rng:NextNumber() * 3, 0), color, deco)
 		brick("Rock", Vector3.new(1.8, 1.4, 1.8) * s, CFrame.new(pos + Vector3.new(0.6 * s, 2.4 * s, 0.2 * s)) * CFrame.Angles(0, rng:NextNumber() * 3, 0), color:Lerp(Color3.new(1, 1, 1), 0.15), deco)
 	end
 	local function bush(pos, s)
+		if Decor.has("Bush") then
+			Decor.place("Bush", CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), deco, 0.6 * s)
+			return
+		end
 		local g = Color3.fromRGB(70, 180, 60):Lerp(Color3.fromRGB(40, 130, 50), rng:NextNumber())
 		brick("Bush", Vector3.new(3.6, 2.4, 3.2) * s, CFrame.new(pos + Vector3.new(0, 1.2 * s, 0)), g, deco)
 		brick("Bush", Vector3.new(2.4, 1.6, 2.4) * s, CFrame.new(pos + Vector3.new(-0.4 * s, 2.9 * s, 0.2 * s)), g:Lerp(Color3.new(1, 1, 1), 0.12), deco)
@@ -884,6 +950,10 @@ do
 		end
 	end
 	local function mushroom(pos)
+		if Decor.has("Mushrooms") then
+			Decor.place("Mushrooms", CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), deco, 1.1 + rng:NextNumber() * 0.4)
+			return
+		end
 		block("MushStem", Vector3.new(0.8, 1.4, 0.8), CFrame.new(pos + Vector3.new(0, 0.7, 0)), Color3.fromRGB(250, 240, 220), deco)
 		brick("MushCap", Vector3.new(2.2, 0.8, 2.2), CFrame.new(pos + Vector3.new(0, 1.7, 0)), Color3.fromRGB(235, 60, 60), deco)
 		block("MushDot", Vector3.new(0.4, 0.1, 0.4), CFrame.new(pos + Vector3.new(0.4, 2.12, 0.3)), Color3.new(1, 1, 1), deco)
@@ -906,7 +976,9 @@ do
 		if free(x, z) then
 			local r = rng:NextNumber()
 			local pos = Vector3.new(x, 0, z)
-			if r < 0.5 then
+			if r < 0.5 and Decor.has("Flowers") then
+				flower(pos) -- one smooth flower patch is already a little bed
+			elseif r < 0.5 then
 				for k = 1, rng:NextInteger(2, 5) do
 					flower(pos + Vector3.new(rng:NextNumber() * 4 - 2, 0, rng:NextNumber() * 4 - 2))
 				end
@@ -918,7 +990,7 @@ do
 				mushroom(pos)
 			else
 				local names = { "Tree", "Pine", "Bush" }
-				BlockRig.buildStatic(ModelData.props[names[rng:NextInteger(1, 3)]], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6, 0), deco, "Tree", { studs = true, scale = 1.1 + rng:NextNumber() * 0.9 })
+				decorProp(names[rng:NextInteger(1, 3)], CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber() * 6, 0), deco, 1.1 + rng:NextNumber() * 0.9, "Tree")
 			end
 		end
 	end
@@ -929,7 +1001,9 @@ do
 		local pos = Vector3.new(s * (W / 2 + 4 + rng:NextNumber() * 60), FY, -(8 + rng:NextNumber() * 104))
 		if rng:NextNumber() < 0.6 then
 			flower(pos)
-			flower(pos + Vector3.new(1.5, 0, 1))
+			if not Decor.has("Flowers") then
+				flower(pos + Vector3.new(1.5, 0, 1))
+			end
 		else
 			bush(pos, 1 + rng:NextNumber())
 		end
