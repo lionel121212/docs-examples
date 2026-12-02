@@ -607,3 +607,39 @@ def revolve(name, profile, segments=64, axis='Y', location=(0, 0, 0)):
     obj = from_bmesh(name, build)
     obj.location = location
     return obj
+
+
+def sweep_profile(name, path, profile, up=(0, 0, 1), closed=False, cap=True):
+    """Sweep a 2D cross-section along a 3D path (halos, rails, handles, frames, pipes with
+    a flat or wing-shaped section). profile: closed list of (u, v): u across the path
+    (horizontal, along cross(up, tangent)), v along the local up. Keeps the section level
+    with `up`, so a flat band stays flat on top (a tube_along cannot)."""
+    P = [Vector(p) for p in path]
+    U = Vector(up)
+    rings = []
+    n = len(P)
+    for i, p in enumerate(P):
+        a = P[(i - 1) % n] if (closed or i > 0) else p
+        b = P[(i + 1) % n] if (closed or i < n - 1) else p
+        t = (b - a).normalized()
+        side = U.cross(t)
+        if side.length < 1e-6:
+            side = Vector((0, 1, 0)).cross(t)
+        side.normalize()
+        lup = t.cross(side).normalized()
+        rings.append([tuple(p + side * u + lup * v) for (u, v) in profile])
+    if closed:
+        rings.append(rings[0])
+    return loft_rings(name, rings, cap=cap and not closed)
+
+
+def rounded_rect(w, h, r=None, seg=4):
+    """Closed (u, v) profile of a w x h rectangle with rounded corners (for sweep_profile)."""
+    r = min(w, h) / 2 * 0.9 if r is None else r
+    pts = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
+                       (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for k in range(seg + 1):
+            a = math.radians(a0 + 90 * k / seg)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts

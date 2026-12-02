@@ -123,6 +123,7 @@ def body():
     secs = [(x, section(x)) for x in xs]
     # taper the end caps to a point-ish so they do not show a flat plate
     b = loft_sections("Body", secs)
+    assign(b, material("BodyPaintSlot", (0.03, 0.035, 0.04, 1)))   # slot 0, replaced later
     smooth(b)
     return b
 
@@ -138,18 +139,20 @@ def cockpit(b):
             pts.append((-0.42 + 0.40 * math.cos(a) * (1.0 if math.cos(a) < 0 else 0.95),
                         0.235 * math.sin(a), z))
         return pts
+    cut_mat = material("Interior", (0.01, 0.01, 0.01, 1), roughness=0.7)
     cut = loft_rings("CockpitCut", [ring(0.60), ring(1.5)])
+    assign(cut, cut_mat)            # cut faces keep a dark interior, not the livery
     boolean(b, cut, transfer_material=True)
     hide_helper(cut)
     helmet = revolve("Helmet", [(0, -0.14), (0.07, -0.135), (0.115, -0.10), (0.135, -0.03),
                                 (0.135, 0.03), (0.115, 0.09), (0.07, 0.125), (0, 0.13)],
-                     segments=40, axis='Z', location=(-0.33, 0, 0.80))
+                     segments=40, axis='Z', location=(-0.15, 0, 0.85))
     helmet.scale = (1.15, 0.95, 1.0)
     apply_transforms(helmet, scale=True)
     smooth(helmet)
-    visor = box("Visor", (0.04, 0.20, 0.06), (-0.47, 0, 0.83))
+    visor = box("Visor", (0.04, 0.19, 0.055), (-0.30, 0, 0.875))
     bevel(visor, 0.015, 4)
-    head = box("Headrest", (0.30, 0.44, 0.12), (-0.18, 0, 0.76))
+    head = box("Headrest", (0.22, 0.46, 0.12), (0.0, 0, 0.78))
     bevel(head, 0.04, 4)
     wheel = box("SteeringWheel", (0.04, 0.27, 0.13), (-0.66, 0, 0.76))
     bevel(wheel, 0.03, 3)
@@ -180,21 +183,40 @@ def airbox(b):
 
 
 def halo():
-    pts = []
-    for i in range(25):                          # the ring, front to back on each side
-        t = i / 24
-        a = math.pi * t
-        x = -0.83 + 0.70 * (1 - math.cos(a)) / 2
-        y = 0.30 * math.sin(a) ** 0.6
-        z = 0.95 - 0.10 * t ** 1.6
-        pts.append((x, y, z))
-    ring = [(x, -y, z) for (x, y, z) in reversed(pts)] + pts[1:]
-    hoop = tube_along("Halo", ring, radius=0.04, resolution=16)
-    pillar = tube_along("HaloPillar", [(-0.83, 0, 0.95), (-0.93, 0, 0.83), (-0.98, 0, 0.74)],
-                        radius=0.026, resolution=16)
-    smooth(hoop)
+    """Halo as the reference shows it: a wide flat band (not a round tube) from the rear
+    legs on the cockpit sides, over the driver, to the front, plus the central pillar.
+    Points from camera_match.backproject: front top (-0.80, 0.97), rear top (-0.18, 1.0),
+    pillar base (-0.96, 0.78)."""
+    side = []
+    for i in range(25):                          # rear top -> front: a quarter ellipse in plan
+        th = math.pi / 2 * i / 24
+        x = -0.18 - 0.62 * math.sin(th)
+        y = 0.30 * math.cos(th)
+        z = 1.00 - 0.03 * math.sin(th)
+        side.append((x, y, z))
+    leg = [(0.10, 0.31, 0.79), (0.04, 0.31, 0.85), (-0.03, 0.305, 0.92), (-0.10, 0.30, 0.97)]
+    left = [(x, -y, z) for (x, y, z) in leg] + [(x, -y, z) for (x, y, z) in side]
+    right = [(x, y, z) for (x, y, z) in reversed(side)] + list(reversed(leg))
+    path = left + right[1:]
+    band = sweep_profile("Halo", path, rounded_rect(0.09, 0.06, 0.024))
+    pillar = sweep_profile("HaloPillar", [(-0.79, 0, 0.975), (-0.86, 0, 0.90), (-0.92, 0, 0.83),
+                                          (-0.96, 0, 0.77)],
+                           rounded_rect(0.055, 0.05, 0.02), up=(0, 1, 0))
+    smooth(band)
     smooth(pillar)
-    return [hoop, pillar]
+    return [band, pillar]
+
+
+def cockpit_rim(b):
+    """Rounded padded rim around the cockpit opening (the reference's bright edge)."""
+    pts = []
+    for i in range(48):
+        a = 2 * math.pi * i / 48
+        pts.append((-0.42 + 0.43 * math.cos(a), 0.258 * math.sin(a), 1.5))
+    on = surface_points(b, pts, offset=0.004, mode='DOWN', on_miss='skip')
+    rim = tube_along("CockpitRim", on, radius=0.012, closed=True)
+    smooth(rim)
+    return rim
 
 
 def pod_inlets(b):
@@ -208,6 +230,7 @@ def pod_inlets(b):
             return [(x, s * (0.53 + 0.16 * cc), 0.655 + 0.045 * math.copysign(
                 abs(math.sin(a)) ** 0.5, math.sin(a))) for a, cc in zip(angs, c)]
         cut = loft_rings("PodInlet", [oval(-0.95), oval(-0.52)])
+        assign(cut, material("Interior", (0.01, 0.01, 0.01, 1), roughness=0.7))
         boolean(b, cut, transfer_material=True)
         hide_helper(cut)
         parts.append(cut)
@@ -395,15 +418,14 @@ def suspension():
 
 
 def mirrors():
+    """Mirror housings on short stalks beside the cockpit front (reference: x -0.52, z 0.83)."""
     parts = []
     for s in (-1, 1):
-        h = revolve("Mirror", [(0, -0.09), (0.03, -0.085), (0.04, -0.03), (0.04, 0.05),
-                               (0.03, 0.09), (0, 0.095)], segments=24, axis='Y',
-                    location=(-0.62, s * 0.52, 0.86))
-        h.scale = (1.0, 1.0, 0.75)
-        apply_transforms(h, scale=True)
-        smooth(h)
-        parts += [h, strut("MirrorStalk", (-0.60, s * 0.40, 0.80), (-0.60, s * 0.49, 0.84), 0.012)]
+        h = box("Mirror", (0.07, 0.15, 0.05), (-0.52, s * 0.46, 0.80))
+        bevel(h, 0.02, 4)
+        glass = box("MirrorGlass", (0.004, 0.13, 0.035), (-0.485, s * 0.46, 0.80))
+        parts += [h, glass, strut("MirrorStalk", (-0.54, s * 0.34, 0.75), (-0.53, s * 0.41, 0.79),
+                                  0.012)]
     return parts
 
 
@@ -412,6 +434,7 @@ def mirrors():
 def build():
     b = body()
     cp = cockpit(b)
+    rim = cockpit_rim(b)
     ab = airbox(b)
     pod_inlets(b)
     apply_all_modifiers(b)          # baked: a live boolean breaks motion blur (topology per frame)
@@ -422,7 +445,7 @@ def build():
         "paint": [b] + front_wing() + rw + fl[:1],
         "hoop": ab["body"],
         "black": suspension() + mirrors() + ab["black"] + cp["interior"] + fl[1:],
-        "halo": halo(),
+        "halo": halo() + [rim],
         "helmet": cp["helmet"], "visor": cp["visor"], "opening": ab["opening"],
         "tyre": wh["tyre"], "rim": wh["rim"], "nut": wh["nut"], "light": [light],
     }
@@ -460,7 +483,8 @@ def materials():
     carbon = material("Carbon", (0.004, 0.0045, 0.005, 1), roughness=0.95)
     carbon.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.1
     return {"body": body, "hoop": body,
-            "halo": material("HaloMat", (0.05, 0.055, 0.06, 1), metallic=0.7, roughness=0.08), "wings": paint("WingLivery", "wings"),
+            "halo": material("HaloMat", (0.05, 0.055, 0.06, 1), metallic=0.3, roughness=0.12,
+                             coat=1.0), "wings": paint("WingLivery", "wings"),
             "paint": carbon,
             "black": material("BlackGloss", (0.015, 0.016, 0.018, 1), roughness=0.12, coat=0.8),
             "helmet": material("Helmet", (0.8, 0.82, 0.84, 1), roughness=0.2, coat=1.0),
@@ -569,7 +593,7 @@ VIEWS = {
     "front": ((-6.5, -4.5, 1.6), (-0.4, 0, 0.4), 45),
     "rear": ((6.0, -3.5, 1.8), (0.8, 0, 0.5), 45),
     "top": ((0, -0.01, 9.0), (0, 0, 0), 40),
-    "cockpit": ((-1.6, -1.6, 1.5), (-0.4, 0, 0.7), 40),
+    "cockpit": ((-1.2, -2.2, 1.7), (-0.3, 0, 0.85), 45),
 }
 
 

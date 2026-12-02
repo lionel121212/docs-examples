@@ -110,6 +110,7 @@ ImageMagick were present).
 | **animation.py** (only when asked) | `keyframe(obj, path, value, frame)`, `animate_along_path(obj, points, start, end, closed)`, `render_animation(out, start, end, fps)` |
 | **organic.py** | `skin_body(name, verts, edges, radii)` (skeleton -> Skin -> smooth body) |
 | **environment.py** | `terrain(name, size, height)`, `scatter(surface, obj, density, seed, scale, clear=[(x, y, r)])`, `instance_count(obj)` |
+| Band or frame with a flat section along a path | `sweep_profile(name, path, rounded_rect(w, h, r), up)` (stays level, unlike `tube_along`) |
 | Loft any rings / lathe | `loft_rings(name, rings)` (wings: airfoils stacked along Y), `revolve(name, [(r, h)], segments, axis, location)` (tyres, bottles, lamps) |
 | **camera_match.py** | `solve_camera(pairs, (w, h), guess, fix_lens)`, `apply_camera(res)`, `backproject(res, size, px, py, axis, value)` |
 | **trace_paint.py** | `surface_passes(objs, out, size)`, `trace_livery(ref, passes, out, prefix, palette, x_range, z_range, y_range, rules, top_drop, exclude)` |
@@ -225,6 +226,7 @@ In an unpracticed domain, test every note before relying on it, and record what 
 | A position/normal pass reads 0 | Emission clamps negative colours | Encode v/(2R)+0.5 before emitting (`trace_paint` does) |
 | Traced paint shows sky reflections and background as white | Raw colours include lighting; silhouettes differ | Palette classes, drop light classes on top faces, erode, exclude UI, small hole fill only |
 | Dark asphalt or undertray renders mid-grey | Fresnel sky reflection at grazing angles | Specular IOR Level 0.1-0.15 on those materials |
+| Inside of a cut shows the outer paint (livery in the cockpit) | The cutter had no material; cut faces took the body's | Assign the interior material to the cutter before `boolean(..., transfer_material=True)` |
 | "Topology differs, disabling motion blur" | A live boolean re-evaluates per motion step | Apply booleans before rendering with motion blur |
 | Colour-based pixel counts read 0% or the wrong part | AgX tone-maps flat colours, and PNGs are sRGB while materials are linear | Render masks with view transform Standard; convert expected colours to sRGB |
 | An object on a smooth path is off its points; a loop starts mid-way | A NURBS curve runs inside its control points; a closed curve starts where it starts | More points or a POLY path for exact positions; check positions at frames |

@@ -162,3 +162,17 @@ The first project (classic roadster over an F1 car, 25 rounds) is recorded in fu
 - fix: Check each zone with the outline overlay and move parts until the outline sits on the reference (wing raised about 0.1 m, endplate 0.19-0.28 m)
 - evidence: Overlay: wing outline 65 px (zoomed) below the reference plate before, on it after
 - status: promoted (promoted to: SKILL.md: match a reference frame (overlay per zone))
+
+### 2026-12-02 | f1-reel-match | materials | Cockpit interior showed teal livery paint
+- symptom: Cockpit interior showed teal livery paint
+- cause: Boolean cut faces took the body's projected livery (transfer_material with an unmaterialled cutter)
+- fix: Give the cutter its own interior material before the boolean (cut faces get it via transfer_material)
+- evidence: Close-up: teal walls inside the cockpit before, black after
+- status: promoted (promoted to: SKILL.md mistakes table)
+
+### 2026-12-02 | f1-reel-match | vehicles | Halo looked like a cage / wire frame
+- symptom: Halo looked like a cage / wire frame
+- cause: A round tube with vertical rear legs and a squared front; the real part is a wide flat band sweeping back and down
+- fix: sweep_profile with a rounded-rect section along a quarter-ellipse plan and swept-back legs; place from backprojected points
+- evidence: Cockpit zone stack: shape matches the reference band; close-up shows a smooth wishbone
+- status: promoted (promoted to: blendlib.sweep_profile, rounded_rect; SKILL.md library)
