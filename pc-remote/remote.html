@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f2a">
+<title>שליטה במחשב</title>
+<style>
+  :root { --bg:#12151c; --card:#1d2230; --line:#2a3142; --text:#e8ecf4; --muted:#8b93a7; --accent:#4f8cff; --star:#ffc247; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, Arial, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  header { position:sticky; top:0; background:var(--bg); padding:12px 14px 8px; border-bottom:1px solid var(--line); z-index:2; }
+  .row { display:flex; gap:8px; align-items:center; }
+  h1 { font-size:18px; margin:0 0 8px; flex:1; }
+  button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  input[type=search], input[type=text], input[type=password] {
+    width:100%; font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; outline:none;
+  }
+  .tabs { display:flex; gap:6px; margin-top:8px; }
+  .tab { flex:1; text-align:center; }
+  .tab.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:8px 12px 40px; }
+  .item { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; margin:8px 0; }
+  .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; }
+  .star { font-size:20px; background:none; border:none; padding:4px 6px; color:var(--muted); }
+  .star.on { color:var(--star); }
+  .open { padding:8px 14px; }
+  .empty, .status { color:var(--muted); text-align:center; padding:24px 8px; }
+  .status.err { color:var(--bad); }
+  #toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#2c3446; padding:10px 16px; border-radius:10px; display:none; max-width:90%; }
+  #settings { display:none; padding:14px; }
+  #settings.show { display:block; }
+  #settings label { display:block; color:var(--muted); font-size:14px; margin:10px 0 4px; }
+  .hint { color:var(--muted); font-size:13px; line-height:1.5; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>שליטה במחשב</h1>
+    <button id="btnSettings" title="הגדרות">הגדרות</button>
+    <button id="btnReindex" title="רענון רשימת האפליקציות">↻</button>
+  </div>
+  <input type="search" id="q" placeholder="חפש אפליקציה…" autocomplete="off">
+  <div class="tabs">
+    <button class="tab on" data-tab="fav">מועדפים</button>
+    <button class="tab" data-tab="all">כל האפליקציות</button>
+  </div>
+</header>
+
+<section id="settings">
+  <label for="base">כתובת המחשב (לדוגמה http://192.168.43.1:8765)</label>
+  <input type="text" id="base" dir="ltr" autocomplete="off">
+  <label for="token">טוקן גישה (מופיע בזמן ההתקנה)</label>
+  <input type="password" id="token" dir="ltr" autocomplete="off">
+  <div class="row" style="margin-top:12px">
+    <button class="primary" id="btnSave">שמור והתחבר</button>
+  </div>
+  <p class="hint">הכתובת נשמרת בטלפון. אם פתחת את הדף ישירות מהמחשב, אין צורך למלא כתובת.</p>
+</section>
+
+<main>
+  <div id="list"></div>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const isServed = location.protocol.startsWith('http');
+let base = localStorage.getItem('pcr.base') || (isServed ? location.origin : '');
+let token = localStorage.getItem('pcr.token') || '';
+let tab = 'fav';
+let favIds = new Set();
+let searchTimer = null;
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (t.style.display = 'none'), 2200);
+}
+
+async function api(path, opts = {}) {
+  if (!base) throw new Error('לא הוגדרה כתובת מחשב. פתח הגדרות.');
+  const res = await fetch(base + path, {
+    ...opts,
+    headers: { 'X-Token': token, 'Content-Type': 'application/json' },
+  });
+  if (res.status === 401) throw new Error('טוקן שגוי. בדוק בהגדרות.');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'שגיאה ' + res.status);
+  return data;
+}
+
+function render(items, emptyText) {
+  const list = $('#list');
+  list.textContent = '';
+  if (!items.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = emptyText;
+    list.appendChild(e);
+    return;
+  }
+  for (const app of items) {
+    const row = document.createElement('div');
+    row.className = 'item';
+
+    const star = document.createElement('button');
+    const on = favIds.has(app.id);
+    star.className = 'star' + (on ? ' on' : '');
+    star.textContent = on ? '★' : '☆';
+    star.title = on ? 'הסר ממועדפים' : 'הוסף למועדפים';
+    star.onclick = () => toggleFav(app.id, !on);
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = app.name;
+
+    const open = document.createElement('button');
+    open.className = 'open primary';
+    open.textContent = 'פתח';
+    open.onclick = () => launch(app);
+
+    row.append(star, name, open);
+    list.appendChild(row);
+  }
+}
+
+async function loadFavs() {
+  const data = await api('/api/favorites');
+  favIds = new Set(data.favorites.map((a) => a.id));
+  return data.favorites;
+}
+
+async function refresh() {
+  try {
+    if (tab === 'fav') {
+      const favs = await loadFavs();
+      render(favs, 'אין מועדפים עדיין. לחץ על ☆ ליד אפליקציה כדי להוסיף.');
+    } else {
+      const q = $('#q').value.trim();
+      const [data] = await Promise.all([api('/api/apps?q=' + encodeURIComponent(q)), loadFavs()]);
+      const note = data.total > data.apps.length ? `מוצגות ${data.apps.length} מתוך ${data.total}. צמצם את החיפוש.` : 'לא נמצאו אפליקציות.';
+      render(data.apps, note);
+    }
+  } catch (err) {
+    const list = $('#list');
+    list.textContent = '';
+    const s = document.createElement('div');
+    s.className = 'status err';
+    s.textContent = err.message;
+    list.appendChild(s);
+  }
+}
+
+async function toggleFav(id, add) {
+  try {
+    await api('/api/favorites', { method: 'POST', body: JSON.stringify({ id, action: add ? 'add' : 'remove' }) });
+    refresh();
+  } catch (err) { toast(err.message); }
+}
+
+async function launch(app) {
+  try {
+    await api('/api/launch', { method: 'POST', body: JSON.stringify({ id: app.id }) });
+    toast('נפתח: ' + app.name);
+  } catch (err) { toast(err.message); }
+}
+
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+  $('#q').style.display = tab === 'all' ? 'block' : 'none';
+  refresh();
+});
+
+$('#q').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(refresh, 250); };
+
+$('#btnReindex').onclick = async () => {
+  try { const d = await api('/api/reindex', { method: 'POST', body: '{}' }); toast('נמצאו ' + d.apps + ' אפליקציות'); refresh(); }
+  catch (err) { toast(err.message); }
+};
+
+$('#btnSettings').onclick = () => {
+  $('#base').value = base;
+  $('#token').value = token;
+  $('#settings').classList.toggle('show');
+};
+
+$('#btnSave').onclick = async () => {
+  base = $('#base').value.trim().replace(/\/+$/, '');
+  token = $('#token').value.trim();
+  localStorage.setItem('pcr.base', base);
+  localStorage.setItem('pcr.token', token);
+  try {
+    const s = await api('/api/status');
+    toast('מחובר ל-' + s.host + ' (' + s.apps + ' אפליקציות)');
+    $('#settings').classList.remove('show');
+    refresh();
+  } catch (err) { toast(err.message); }
+};
+
+if (!base) $('#settings').classList.add('show');
+$('#q').style.display = 'none';
+refresh();
+</script>
+</body>
+</html>
